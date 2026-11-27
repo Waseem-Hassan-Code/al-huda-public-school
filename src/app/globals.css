@@ -85,6 +85,14 @@ body {
     size: 80mm auto;
     margin: 0;
   }
+  @page cert-landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+  @page cert-portrait {
+    size: A4 portrait;
+    margin: 0;
+  }
 
   html,
   body {
@@ -172,6 +180,48 @@ body {
   #fee-voucher-print *,
   #bulk-voucher-print * {
     visibility: visible !important;
+  }
+
+  /* Certificates: many pages that flow one after another (A4 landscape for
+     awards, A4 portrait for leaving/character certificates) */
+  html:has(.cert-print),
+  body:has(.cert-print) {
+    overflow: visible !important;
+    width: auto !important;
+  }
+  body:has(.cert-print) *:has(.cert-print) {
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  .cert-print {
+    display: block !important;
+    visibility: visible !important;
+  }
+  .cert-print * {
+    visibility: visible !important;
+  }
+  .cert-print .cert-page {
+    break-after: page;
+    page-break-after: always;
+  }
+  .cert-print .cert-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .cert-print .cert-landscape {
+    page: cert-landscape;
+  }
+  .cert-print .cert-portrait {
+    page: cert-portrait;
   }
 
   /* A4 documents (experience letter, salary slip): print on an A4 printer */

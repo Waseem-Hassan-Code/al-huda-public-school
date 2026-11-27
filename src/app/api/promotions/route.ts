@@ -62,12 +62,54 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
+    // Final-term result per student (latest final exam of each class in this
+    // session), so failing students can be retained in the same class.
+    const finals = await prisma.exam.findMany({
+      where: { academicYearId: fromAcademicYearId, examType: "FINAL_TERM" },
+      select: { id: true, name: true, classId: true, totalMarks: true, passingMarks: true, startDate: true, createdAt: true },
+      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+    });
+    const finalByClass = new Map<string, (typeof finals)[number]>();
+    for (const e of finals) if (!finalByClass.has(e.classId)) finalByClass.set(e.classId, e);
+    const examIds = [...finalByClass.values()].map((e) => e.id);
+    const marks = examIds.length
+      ? await prisma.studentMark.findMany({
+          where: { examId: { in: examIds }, studentId: { in: students.map((s) => s.id) } },
+          select: { examId: true, studentId: true, marksObtained: true, totalMarks: true, isAbsent: true },
+        })
+      : [];
+    const resultOf = new Map<string, { exam: string; percentage: number; failedSubjects: number; passed: boolean }>();
+    for (const st of students) {
+      const exam = st.classId ? finalByClass.get(st.classId) : undefined;
+      if (!exam) continue;
+      const mine = marks.filter((m) => m.studentId === st.id && m.examId === exam.id);
+      if (mine.length === 0) continue;
+      const passRatio = exam.totalMarks > 0 ? exam.passingMarks / exam.totalMarks : 0.33;
+      let got = 0;
+      let total = 0;
+      let failedSubjects = 0;
+      for (const m of mine) {
+        const o = m.isAbsent ? 0 : m.marksObtained ?? 0;
+        got += o;
+        total += m.totalMarks;
+        if (m.totalMarks > 0 && o / m.totalMarks < passRatio) failedSubjects++;
+      }
+      const percentage = total > 0 ? Math.round((got / total) * 1000) / 10 : 0;
+      resultOf.set(st.id, {
+        exam: exam.name,
+        percentage,
+        failedSubjects,
+        passed: percentage >= passRatio * 100 && failedSubjects === 0,
+      });
+    }
+    const withResult = (s: (typeof students)[number]) => ({ ...s, result: resultOf.get(s.id) ?? null });
+
     return NextResponse.json({
       classes: classes.map((c) => ({
         ...c,
-        students: students.filter((s) => s.classId === c.id),
+        students: students.filter((s) => s.classId === c.id).map(withResult),
       })),
-      unassigned: students.filter((s) => !s.classId || !classes.some((c) => c.id === s.classId)),
+      unassigned: students.filter((s) => !s.classId || !classes.some((c) => c.id === s.classId)).map(withResult),
       processed: Object.fromEntries(processed.map((p) => [p.action, p._count._all])),
     });
   } catch (err) {

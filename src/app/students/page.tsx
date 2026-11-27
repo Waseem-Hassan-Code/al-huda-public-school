@@ -46,6 +46,7 @@ import {
   School as SchoolIcon,
   ViewList as ViewListIcon,
   GridView as GridViewIcon,
+  UploadFile as UploadIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
@@ -456,6 +457,16 @@ export default function StudentsPage() {
             >
               Export
             </Button>
+            {canCreateStudent && (
+              <Button
+                variant="outlined"
+                startIcon={<UploadIcon />}
+                onClick={() => router.push("/students/import")}
+                sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
+              >
+                Bulk Import
+              </Button>
+            )}
             {canCreateStudent && (
               <Button
                 variant="contained"

@@ -784,6 +784,20 @@ export default function SettingsPage() {
           Changes to settings will take effect immediately after saving.
         </Alert>
 
+        <Alert
+          severity="success"
+          icon={<SchoolIcon />}
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" href="/students/import">
+              Open import
+            </Button>
+          }
+        >
+          <strong>Bulk import students:</strong> download the Excel template, fill in your students (classes, fee plan,
+          previous balance) and upload it to add them all at once.
+        </Alert>
+
         <Grid container spacing={3}>
           {/* School Information */}
           <Grid size={{ xs: 12, lg: 6 }}>

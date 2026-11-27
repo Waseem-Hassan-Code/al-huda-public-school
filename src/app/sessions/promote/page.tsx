@@ -57,6 +57,8 @@ interface PStudent {
   classId: string | null;
   sectionId: string | null;
   section: { name: string } | null;
+  /** Final-term result in this session, if marks were entered */
+  result?: { exam: string; percentage: number; failedSubjects: number; passed: boolean } | null;
 }
 interface PClass {
   id: string;
@@ -160,7 +162,9 @@ export default function PromoteStudentsPage() {
     (cls: PClass, target: PClass | undefined) => {
       const next: Record<string, RowChoice> = {};
       for (const st of cls.students) {
-        const action: Action = cls.id === NO_CLASS ? "RETAIN" : target ? "PROMOTE" : "GRADUATE";
+        // Failing students stay in the same class by default
+        const failed = st.result && !st.result.passed;
+        const action: Action = cls.id === NO_CLASS || failed ? "RETAIN" : target ? "PROMOTE" : "GRADUATE";
         next[st.id] = {
           action,
           toSectionId: action === "PROMOTE" ? sectionFor(target, st.section?.name) : st.sectionId ?? "",
@@ -196,6 +200,8 @@ export default function PromoteStudentsPage() {
     });
 
   const setAll = (action: Action) => selectedClass?.students.forEach((s) => setRow(s.id, { action }));
+  const failedStudents = (selectedClass?.students ?? []).filter((s) => s.result && !s.result.passed);
+  const retainFailed = () => failedStudents.forEach((s) => setRow(s.id, { action: "RETAIN" }));
 
   const changeTarget = (id: string) => {
     setTargetClassId(id);
@@ -461,7 +467,18 @@ export default function PromoteStudentsPage() {
                           {ACTION_LABELS[a].split(" ")[0]}
                         </Button>
                       ))}
+                    {failedStudents.length > 0 && (
+                      <Button size="small" color="error" variant="outlined" onClick={retainFailed} sx={{ ml: 1 }}>
+                        Retain {failedStudents.length} failed
+                      </Button>
+                    )}
                   </Box>
+                  {failedStudents.length > 0 && (
+                    <Alert severity="warning" sx={{ mb: 2 }}>
+                      {failedStudents.length} student{failedStudents.length === 1 ? "" : "s"} failed the final exam and
+                      {failedStudents.length === 1 ? " is" : " are"} set to stay in the same class. Change any of them below if needed.
+                    </Alert>
+                  )}
 
                   <TableContainer>
                     <Table size="small">
@@ -469,6 +486,7 @@ export default function PromoteStudentsPage() {
                         <TableRow>
                           <TableCell>Student</TableCell>
                           <TableCell>Section</TableCell>
+                          <TableCell>Final result</TableCell>
                           <TableCell>Action</TableCell>
                           <TableCell>New section</TableCell>
                         </TableRow>
@@ -498,6 +516,22 @@ export default function PromoteStudentsPage() {
                                 </Box>
                               </TableCell>
                               <TableCell>{st.section?.name ?? "-"}</TableCell>
+                              <TableCell>
+                                {st.result ? (
+                                  <Chip
+                                    size="small"
+                                    color={st.result.passed ? "success" : "error"}
+                                    label={`${st.result.passed ? "Passed" : "Failed"} · ${st.result.percentage}%${
+                                      st.result.failedSubjects ? ` · ${st.result.failedSubjects} subject(s) below pass` : ""
+                                    }`}
+                                    title={st.result.exam}
+                                  />
+                                ) : (
+                                  <Typography variant="caption" color="text.disabled">
+                                    No final marks
+                                  </Typography>
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <Select
                                   size="small"
