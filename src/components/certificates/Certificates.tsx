@@ -242,10 +242,10 @@ export function AwardCertificate({
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <tr>
-      <Box component="td" sx={{ py: "2.6mm", pr: "4mm", width: "62mm", fontWeight: 700, color: "#0d2a5c", verticalAlign: "top", whiteSpace: "nowrap" }}>
+      <Box component="td" sx={{ py: "1.8mm", pr: "4mm", width: "62mm", fontWeight: 700, color: "#0d2a5c", verticalAlign: "top", whiteSpace: "nowrap" }}>
         {label}
       </Box>
-      <Box component="td" sx={{ py: "2.6mm", borderBottom: "1px dotted #8a96ad", verticalAlign: "top" }}>
+      <Box component="td" sx={{ py: "1.8mm", borderBottom: "1px dotted #8a96ad", verticalAlign: "top" }}>
         {children || " "}
       </Box>
     </tr>
@@ -321,7 +321,7 @@ export function FormalCertificate({
 
         {isLeaving ? (
           <>
-            <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "16.5px" }}>
+            <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "15.5px" }}>
               <tbody>
                 <Row label="Name of student">
                   <strong>{name}</strong>

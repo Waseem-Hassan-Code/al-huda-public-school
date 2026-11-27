@@ -65,7 +65,11 @@ import {
   Archive as ArchiveIcon,
   Unarchive as UnarchiveIcon,
   DeleteForever as DeleteForeverIcon,
+  TrendingUp as PromoteIcon,
+  ExitToApp as LeaveIcon,
+  WorkspacePremium as CertificateIcon,
 } from "@mui/icons-material";
+import { LeaveDialog, PromoteDialog } from "@/components/students/StudentProgressDialogs";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ImageUpload from "@/components/common/ImageUpload";
@@ -296,6 +300,7 @@ export default function StudentProfilePage({
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   // Archive / restore / permanent delete
   const [lifecycleMode, setLifecycleMode] = useState<LifecycleMode | null>(null);
+  const [progressDialog, setProgressDialog] = useState<"promote" | "leave" | null>(null);
   const [feePlanOpen, setFeePlanOpen] = useState(false);
   const [creatingSessionVoucher, setCreatingSessionVoucher] = useState(false);
   const { can } = usePermissions();
@@ -974,6 +979,23 @@ export default function StudentProfilePage({
               Print
             </Button>
             <Button
+              variant="outlined"
+              startIcon={<CertificateIcon />}
+              onClick={() => router.push(`/students/certificates?students=${id}`)}
+            >
+              Certificates
+            </Button>
+            {can(Permission.PROMOTE_STUDENT) && student.status === "ACTIVE" && (
+              <Button variant="outlined" color="success" startIcon={<PromoteIcon />} onClick={() => setProgressDialog("promote")}>
+                Promote / Graduate
+              </Button>
+            )}
+            {can(Permission.UPDATE_STUDENT) && student.status === "ACTIVE" && (
+              <Button variant="outlined" color="error" startIcon={<LeaveIcon />} onClick={() => setProgressDialog("leave")}>
+                Leaving School
+              </Button>
+            )}
+            <Button
               variant="contained"
               startIcon={<Edit />}
               onClick={() => router.push(`/students/${id}/edit`)}
@@ -1031,6 +1053,25 @@ export default function StudentProfilePage({
             app login is blocked. Existing dues can still be received.
           </Alert>
         )}
+
+        <PromoteDialog
+          open={progressDialog === "promote"}
+          student={student}
+          onClose={() => setProgressDialog(null)}
+          onDone={() => {
+            setProgressDialog(null);
+            fetchStudent();
+          }}
+        />
+        <LeaveDialog
+          open={progressDialog === "leave"}
+          student={{ ...student, outstanding: totalBalance }}
+          onClose={() => setProgressDialog(null)}
+          onDone={() => {
+            setProgressDialog(null);
+            fetchStudent();
+          }}
+        />
 
         <StudentLifecycleDialog
           open={!!lifecycleMode}

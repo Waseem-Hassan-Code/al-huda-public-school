@@ -106,11 +106,14 @@ const SEGMENT_LABELS: Record<string, string> = {
   settings: "Settings",
   "firebase-sync": "Firebase Sync",
   profile: "My Profile",
+  certificates: "Certificates",
+  import: "Bulk Import",
+  promote: "Promotions",
 };
 
 function pageCrumbs(pathname: string | null): string[] {
   const parts = (pathname ?? "").split("/").filter(Boolean);
-  const labels = parts.map((p) => SEGMENT_LABELS[p] ?? (p.length > 20 || /\d/.test(p) ? "Details" : p));
+  const labels = parts.map((p) => SEGMENT_LABELS[p] ?? (p.length > 20 || /\d/.test(p) ? "Details" : p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())));
   return labels.filter((l, i) => l !== labels[i - 1]);
 }
 

@@ -43,6 +43,9 @@ import {
   CalendarMonth as CalendarMonthIcon,
   AccountBalanceWallet as AccountBalanceWalletIcon,
   Logout as LogoutIcon,
+  WorkspacePremium as CertificateIcon,
+  TrendingUp as PromoteIcon,
+  UploadFile as ImportIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -111,7 +114,18 @@ export default function Sidebar() {
 
   const menuItems: MenuItem[] = [
     { section: "Overview", text: t("common.dashboard"), icon: <DashboardIcon />, path: "/dashboard", permission: Permission.VIEW_DASHBOARD },
-    { section: "People", text: t("common.students"), icon: <SchoolIcon />, path: "/students", permission: Permission.VIEW_STUDENTS },
+    {
+      section: "People",
+      text: t("common.students"),
+      icon: <SchoolIcon />,
+      permission: Permission.VIEW_STUDENTS,
+      children: [
+        { text: "All Students", icon: <SchoolIcon />, path: "/students", permission: Permission.VIEW_STUDENTS },
+        { text: "Certificates", icon: <CertificateIcon />, path: "/students/certificates", permission: Permission.VIEW_STUDENTS },
+        { text: "Promotions", icon: <PromoteIcon />, path: "/sessions/promote", permission: Permission.PROMOTE_STUDENT },
+        { text: "Bulk Import", icon: <ImportIcon />, path: "/students/import", permission: Permission.CREATE_STUDENT },
+      ],
+    },
     {
       text: t("common.teachers"),
       icon: <PersonIcon />,
