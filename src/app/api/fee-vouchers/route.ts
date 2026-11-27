@@ -176,21 +176,23 @@ export async function POST(request: NextRequest) {
 
     // ── Special path: create an opening balance voucher ──────────────────────
     if (isOpeningBalance && studentId && customFeeItems?.length > 0) {
-      const amount = customFeeItems.reduce(
-        (s: number, f: any) => s + (f.amount || 0),
-        0
+      const amount = round2(
+        customFeeItems.reduce((s: number, f: any) => s + (parseFloat(f.amount) || 0), 0)
       );
-      if (amount <= 0) {
-        return NextResponse.json(
-          { error: "Opening balance amount must be greater than 0" },
-          { status: 400 }
-        );
+      if (amount < 0) {
+        return NextResponse.json({ error: "Opening balance can't be negative" }, { status: 400 });
       }
       // A student has at most one opening balance (month 0 / year 0 is unique
       // per student), so "Set Opening Balance" updates the existing one.
       const existing = await prisma.feeVoucher.findFirst({
         where: { studentId, month: 0, year: 0 },
       });
+      if (!existing && amount <= 0) {
+        return NextResponse.json(
+          { error: "Opening balance amount must be greater than 0" },
+          { status: 400 }
+        );
+      }
       if (existing) {
         if (amount + 0.005 < existing.paidAmount) {
           return NextResponse.json(
@@ -211,18 +213,22 @@ export async function POST(request: NextRequest) {
               totalAmount: amount,
               balanceDue,
               status:
-                balanceDue <= 0
-                  ? FeeStatus.PAID
-                  : existing.paidAmount > 0
+                amount <= 0
+                  ? FeeStatus.CANCELLED // set to 0 with nothing received: removed
+                  : balanceDue <= 0
+                    ? FeeStatus.PAID
+                    : existing.paidAmount > 0
                     ? FeeStatus.PARTIAL
                     : FeeStatus.UNPAID,
               isOpeningBalance: true,
               feeItems: {
-                create: customFeeItems.map((f: any) => ({
-                  feeType: FeeType.OTHER,
-                  description: f.description || "Opening Balance (Previous Dues)",
-                  amount: f.amount,
-                })),
+                create: [
+                  {
+                    feeType: FeeType.OTHER,
+                    description: customFeeItems[0]?.description || "Opening Balance (Previous Dues)",
+                    amount,
+                  },
+                ],
               },
             },
           });
@@ -235,7 +241,7 @@ export async function POST(request: NextRequest) {
           details: { voucherNo: updated.voucherNo, openingBalanceFrom: existing.totalAmount, openingBalanceTo: amount },
         });
         return NextResponse.json(
-          { message: "Opening balance updated", voucherId: updated.id, voucherNo: updated.voucherNo },
+          { message: amount <= 0 ? "Opening balance removed" : "Opening balance updated", voucherId: updated.id, voucherNo: updated.voucherNo },
           { status: 200 }
         );
       }

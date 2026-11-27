@@ -5,6 +5,7 @@ import {
   ThemeProvider as MUIThemeProvider,
 } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
+import { EmotionRegistry } from "./EmotionRegistry";
 
 const theme = createTheme({
   palette: {
@@ -132,9 +133,11 @@ const theme = createTheme({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
-    <MUIThemeProvider theme={theme}>
-      <CssBaseline />
-      {children}
-    </MUIThemeProvider>
+    <EmotionRegistry>
+      <MUIThemeProvider theme={theme}>
+        <CssBaseline />
+        {children}
+      </MUIThemeProvider>
+    </EmotionRegistry>
   );
 }

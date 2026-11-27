@@ -48,6 +48,7 @@ import {
   CheckCircle,
   Cancel,
   PendingActions,
+  ReceiptLong,
 } from "@mui/icons-material";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
@@ -786,6 +787,15 @@ export default function SalaryPage() {
                               </IconButton>
                             </Tooltip>
                           )}
+                          <Tooltip title="Salary slip">
+                            <IconButton
+                              size="small"
+                              color="primary"
+                              onClick={() => window.open(`/salary/${salary.id}/slip`, "_blank")}
+                            >
+                              <ReceiptLong />
+                            </IconButton>
+                          </Tooltip>
                           <Tooltip title="Edit">
                             <IconButton
                               size="small"

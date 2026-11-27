@@ -69,6 +69,15 @@ body {
   /* Hide EVERYTHING */
   * {
     visibility: hidden !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* When a printout is on the page, drop everything that isn't the printout
+     or one of its parents. The rest of the page then takes no space, so the
+     browser prints one page instead of repeating the slip on every page. */
+  body:has(.print-target) *:not(:has(.print-target)):not(.print-target):not(.print-target *) {
+    display: none !important;
   }
 
   /* Fixed page size for thermal printer */
@@ -79,7 +88,7 @@ body {
 
   html,
   body {
-    width: 80mm !important;
+    width: 100% !important;
     height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -97,20 +106,20 @@ body {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-    width: 80mm !important;
+    right: 0 !important;
+    /* Fill the whole printable width of the roll (no empty strip on the right) */
+    width: 100% !important;
+    box-sizing: border-box !important;
     height: auto !important;
     margin: 0 !important;
-    padding: 1mm !important;
+    padding: 0 1mm 1mm !important;
     background: white !important;
     z-index: 999999 !important;
-    font-size: 20px !important;
-    font-weight: 700 !important;
   }
 
   #remaining-balance-print *,
   #payment-receipt-print * {
     visibility: visible !important;
-    font-weight: inherit !important;
   }
 
   /* Single fee voucher slip (voucher page) */
@@ -120,9 +129,11 @@ body {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-    width: 80mm !important;
+    right: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
     margin: 0 !important;
-    padding: 1mm !important;
+    padding: 0 1mm 1mm !important;
     background: white !important;
     z-index: 999999 !important;
   }
@@ -145,6 +156,10 @@ body {
   #bulk-voucher-print > * {
     box-shadow: none !important;
   }
+  #bulk-voucher-print .voucher-slip,
+  #bulk-voucher-print .voucher-slip > * {
+    width: 100% !important;
+  }
   #bulk-voucher-print .voucher-slip {
     break-after: page;
     page-break-after: always;
@@ -156,6 +171,24 @@ body {
 
   #fee-voucher-print *,
   #bulk-voucher-print * {
+    visibility: visible !important;
+  }
+
+  /* A4 documents (experience letter, salary slip): print on an A4 printer */
+  html:has(#a4-document-print),
+  body:has(#a4-document-print) {
+    overflow: visible !important;
+  }
+  #a4-document-print {
+    visibility: visible !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    margin: 0 !important;
+    z-index: 999999 !important;
+    box-shadow: none !important;
+  }
+  #a4-document-print * {
     visibility: visible !important;
   }
 }

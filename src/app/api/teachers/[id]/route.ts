@@ -30,6 +30,7 @@ export async function GET(
         subjects: {
           include: {
             subject: true,
+            class: { select: { id: true, name: true } },
           },
         },
         salaries: {

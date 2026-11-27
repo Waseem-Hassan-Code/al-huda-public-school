@@ -2,6 +2,7 @@
 
 import React, { useEffect, useCallback } from "react";
 import { Box, CircularProgress } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -11,6 +12,12 @@ import Topbar from "./Topbar";
 import SessionBanner from "./SessionBanner";
 
 const drawerWidth = 280;
+
+// Each page fades up gently when it opens
+const pageIn = keyframes`
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+`;
 const collapsedDrawerWidth = 72;
 
 interface MainLayoutProps {
@@ -119,12 +126,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
           pt: 10,
           ml: sidebarOpen ? 0 : `-${currentDrawerWidth}px`,
           width: sidebarOpen ? `calc(100% - ${currentDrawerWidth}px)` : "100%",
-          transition: "all 0.3s ease",
+          transition: "all .3s cubic-bezier(.2,.8,.2,1)",
           minHeight: "100vh",
         }}
       >
         <SessionBanner />
-        {children}
+        <Box sx={{ animation: `${pageIn} .4s cubic-bezier(.2,.8,.2,1) both` }}>{children}</Box>
       </Box>
     </Box>
   );

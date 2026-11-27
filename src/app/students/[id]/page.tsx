@@ -308,6 +308,7 @@ export default function StudentProfilePage({
   const [openingBalanceDialogOpen, setOpeningBalanceDialogOpen] = useState(false);
   const [newOpeningBalance, setNewOpeningBalance] = useState<string>("0");
   const [savingOpeningBalance, setSavingOpeningBalance] = useState(false);
+  const [editingOb, setEditingOb] = useState(false);
 
   // Mobile access state
   const [mobileIdentityExists, setMobileIdentityExists] = useState<boolean | null>(null);
@@ -664,6 +665,12 @@ export default function StudentProfilePage({
     return periodLabel(v);
   };
 
+  const openOpeningBalanceDialog = () => {
+    const existingOb = student?.feeVouchers?.find((v) => v.isOpeningBalance && v.status !== "CANCELLED");
+    setNewOpeningBalance(existingOb ? String(existingOb.totalAmount) : "0");
+    setOpeningBalanceDialogOpen(true);
+  };
+
   const handleSaveOpeningBalance = async () => {
     if (!student) return;
     const amount = parseFloat(newOpeningBalance) || 0;
@@ -685,6 +692,7 @@ export default function StudentProfilePage({
       if (!res.ok) throw new Error(data.error || "Failed to set opening balance");
       toast.success(data.message || "Opening balance saved");
       setOpeningBalanceDialogOpen(false);
+      setEditingOb(false);
       fetchStudent();
     } catch (e: any) {
       toast.error(e.message || "Failed to set opening balance");
@@ -1437,8 +1445,7 @@ export default function StudentProfilePage({
                   })()}
 
                   {/* Opening balance */}
-                  {(student.openingBalance > 0 ||
-                    student.feeVouchers?.some((v) => v.isOpeningBalance)) && (
+                  {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED") && (
                     <Box sx={{ mt: 2, pt: 2, borderTop: "1px solid rgba(255,255,255,0.3)" }}>
                       <Typography
                         variant="caption"
@@ -1446,16 +1453,69 @@ export default function StudentProfilePage({
                       >
                         Opening Balance
                       </Typography>
-                      <Typography variant="body1" fontWeight={600}>
-                        {formatCurrency(
-                          student.feeVouchers
-                            ?.filter((v) => v.isOpeningBalance)
-                            .reduce((s, v) => s + v.balanceDue, 0) || 0
-                        )}{" "}
-                        <Typography component="span" variant="caption" sx={{ opacity: 0.75 }}>
-                          remaining
-                        </Typography>
-                      </Typography>
+                      {(() => {
+                        const ob = student.feeVouchers?.find((v) => v.isOpeningBalance && v.status !== "CANCELLED");
+                        if (!ob) return null;
+                        return editingOb ? (
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <TextField
+                              value={newOpeningBalance}
+                              onChange={(e) => setNewOpeningBalance(e.target.value)}
+                              onKeyDown={(e) => e.key === "Enter" && handleSaveOpeningBalance()}
+                              type="number"
+                              size="small"
+                              autoFocus
+                              inputProps={{ min: ob.paidAmount }}
+                              InputProps={{
+                                startAdornment: <InputAdornment position="start">Rs.</InputAdornment>,
+                              }}
+                              sx={{
+                                bgcolor: "white",
+                                borderRadius: 1,
+                                "& .MuiOutlinedInput-root": { borderRadius: 1 },
+                              }}
+                            />
+                            <IconButton
+                              onClick={handleSaveOpeningBalance}
+                              disabled={savingOpeningBalance || (parseFloat(newOpeningBalance) || 0) < 0}
+                              sx={{ bgcolor: "success.main", color: "white", "&:hover": { bgcolor: "success.dark" } }}
+                              size="small"
+                            >
+                              {savingOpeningBalance ? <CircularProgress size={16} color="inherit" /> : <Check />}
+                            </IconButton>
+                            <IconButton
+                              onClick={() => setEditingOb(false)}
+                              sx={{ bgcolor: "error.main", color: "white", "&:hover": { bgcolor: "error.dark" } }}
+                              size="small"
+                            >
+                              <Close />
+                            </IconButton>
+                          </Box>
+                        ) : (
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <Typography variant="body1" fontWeight={600}>
+                              {formatCurrency(ob.totalAmount)}
+                              {ob.paidAmount > 0 && (
+                                <Typography component="span" variant="caption" sx={{ opacity: 0.75, ml: 0.75 }}>
+                                  ({formatCurrency(ob.balanceDue)} remaining)
+                                </Typography>
+                              )}
+                            </Typography>
+                            <Tooltip title="Edit Opening Balance">
+                              <IconButton
+                                onClick={() => {
+                                  setNewOpeningBalance(String(ob.totalAmount));
+                                  setEditingOb(true);
+                                }}
+                                size="small"
+                                sx={{ color: "rgba(255,255,255,0.8)" }}
+                              >
+                                <Edit fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                        );
+                      })()}
                     </Box>
                   )}
                 </CardContent>
@@ -1637,14 +1697,12 @@ export default function StudentProfilePage({
             variant="outlined"
             color="warning"
             startIcon={<AccountBalanceWallet />}
-            onClick={() => {
-              const existingOb = student.feeVouchers?.find((v) => v.isOpeningBalance);
-              setNewOpeningBalance(existingOb ? String(existingOb.totalAmount) : "0");
-              setOpeningBalanceDialogOpen(true);
-            }}
+            onClick={openOpeningBalanceDialog}
             size="medium"
           >
-            Set Opening Balance
+            {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED")
+              ? "Edit Opening Balance"
+              : "Set Opening Balance"}
           </Button>
         </Box>
 
@@ -2805,7 +2863,9 @@ export default function StudentProfilePage({
           fullWidth
         >
           <DialogTitle>
-            Set Opening Balance
+            {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED")
+              ? "Edit Opening Balance"
+              : "Set Opening Balance"}
             <Typography variant="body2" color="text.secondary">
               for {student.firstName} {student.lastName}
             </Typography>
@@ -2817,12 +2877,12 @@ export default function StudentProfilePage({
               payments are received (FIFO).
             </Typography>
             {(() => {
-              const ob = student.feeVouchers?.find((v) => v.isOpeningBalance);
+              const ob = student.feeVouchers?.find((v) => v.isOpeningBalance && v.status !== "CANCELLED");
               return ob ? (
                 <Alert severity="info" sx={{ mb: 2 }}>
                   Current opening balance is {formatCurrency(ob.totalAmount)}
-                  {ob.paidAmount > 0 ? ` (${formatCurrency(ob.paidAmount)} already received)` : ""}. Saving
-                  replaces this amount.
+                  {ob.paidAmount > 0 ? ` (${formatCurrency(ob.paidAmount)} already received, so it can't go below that)` : ""}.
+                  Saving replaces this amount{ob.paidAmount > 0 ? "" : "; enter 0 to remove it"}.
                 </Alert>
               ) : null;
             })()}
@@ -2838,7 +2898,11 @@ export default function StudentProfilePage({
                   <InputAdornment position="start">Rs.</InputAdornment>
                 ),
               }}
-              helperText="Must be greater than 0 to create a ledger entry"
+              helperText={
+                student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED")
+                  ? "The total previous dues (not what is left)"
+                  : "Must be greater than 0 to create a ledger entry"
+              }
               autoFocus
             />
           </DialogContent>
@@ -2849,7 +2913,10 @@ export default function StudentProfilePage({
               color="warning"
               onClick={handleSaveOpeningBalance}
               disabled={
-                savingOpeningBalance || (parseFloat(newOpeningBalance) || 0) <= 0
+                savingOpeningBalance ||
+                (parseFloat(newOpeningBalance) || 0) < 0 ||
+                ((parseFloat(newOpeningBalance) || 0) <= 0 &&
+                  !student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED"))
               }
               startIcon={
                 savingOpeningBalance ? <CircularProgress size={16} /> : <AccountBalanceWallet />
@@ -2884,6 +2951,11 @@ export default function StudentProfilePage({
                 fatherName: student.fatherName,
                 class: student.class,
                 section: student.section,
+                rollNo: student.rollNo,
+                feePlan: student.feePlan,
+                monthlyFee: student.monthlyFee,
+                sessionFee: student.sessionFee,
+                sessionName: student.academicYear?.name,
               }}
               vouchers={student.feeVouchers || []}
               totalBalance={totalBalance}

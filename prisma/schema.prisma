@@ -824,6 +824,7 @@ model Payment {
   voucher         FeeVoucher    @relation(fields: [voucherId], references: [id])
   
   amount          Float
+  discount        Float         @default(0)  // Discount given on this voucher in the same transaction
   paymentDate     DateTime      @default(now())
   paymentMethod   PaymentMethod @default(CASH)
   reference       String?       // Cheque number, transaction ID, etc.

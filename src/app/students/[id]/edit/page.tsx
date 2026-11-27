@@ -115,6 +115,9 @@ export default function EditStudentPage({
   // Siblings share one family (Parent) record; offer to update it with them
   const [family, setFamily] = useState<FamilyInfo | null>(null);
   const [applyToFamily, setApplyToFamily] = useState(true);
+  // Opening balance (previous dues): saved separately as its ledger entry
+  const [openingBalance, setOpeningBalance] = useState<{ total: number; paid: number } | null>(null);
+  const [openingBalanceValue, setOpeningBalanceValue] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -166,6 +169,11 @@ export default function EditStudentPage({
             guardianOccupation: student.guardianOccupation || "",
             guardianAddress: student.guardianAddress || "",
           });
+          const ob = (student.feeVouchers || []).find(
+            (v: { isOpeningBalance?: boolean; status?: string }) => v.isOpeningBalance && v.status !== "CANCELLED"
+          );
+          setOpeningBalance(ob ? { total: ob.totalAmount, paid: ob.paidAmount } : null);
+          setOpeningBalanceValue(ob ? String(ob.totalAmount) : "");
           setFamily(
             student.parent
               ? { parentId: student.parent.id, siblingCount: student.parent.students?.length ?? 0 }
@@ -215,6 +223,17 @@ export default function EditStudentPage({
       return;
     }
 
+    const obAmount = Math.round((parseFloat(openingBalanceValue) || 0) * 100) / 100;
+    const obChanged = obAmount !== (openingBalance?.total ?? 0);
+    if (obAmount < 0) {
+      toast.error("Opening balance can't be negative");
+      return;
+    }
+    if (openingBalance && obAmount + 0.005 < openingBalance.paid) {
+      toast.error(`Rs. ${openingBalance.paid.toLocaleString()} was already received, so the opening balance can't be lower`);
+      return;
+    }
+
     setSaving(true);
     try {
       // Capitalize names before sending
@@ -232,6 +251,24 @@ export default function EditStudentPage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(dataToSend),
       });
+
+      if (res.ok && obChanged) {
+        const obRes = await fetch("/api/fee-vouchers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: id,
+            isOpeningBalance: true,
+            month: 0,
+            year: 0,
+            feeItems: [{ feeType: "OTHER", description: "Opening Balance (Previous Dues)", amount: obAmount }],
+          }),
+        });
+        if (!obRes.ok) {
+          const d = await obRes.json().catch(() => ({}));
+          toast.error("Student saved, but the opening balance was not updated", { description: d.error });
+        }
+      }
 
       if (res.ok) {
         const saved = await res.json().catch(() => ({}));
@@ -555,6 +592,30 @@ export default function EditStudentPage({
                 </Grid>
               </Grid>
             </Paper>
+
+            <Paper sx={{ p: 3, mt: 3 }}>
+              <Typography variant="h6" gutterBottom>
+                Opening Balance
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+              <TextField
+                label="Previous dues (Rs.)"
+                type="number"
+                fullWidth
+                value={openingBalanceValue}
+                onChange={(e) => setOpeningBalanceValue(e.target.value)}
+                inputProps={{ min: openingBalance?.paid ?? 0, step: "any" }}
+                placeholder="0"
+                helperText={
+                  openingBalance
+                    ? `Total previous dues. Rs. ${openingBalance.paid.toLocaleString()} received so far, Rs. ${Math.max(
+                        0,
+                        openingBalance.total - openingBalance.paid
+                      ).toLocaleString()} left.${openingBalance.paid > 0 ? "" : " Enter 0 to remove it."}`
+                    : "Dues from before the student was added to the system (cleared first when fees are paid)"
+                }
+              />
+            </Paper>
           </Grid>
           {/* Parent / Guardian Information */}
           <Grid size={{ xs: 12 }} id="guardian">
@@ -624,10 +685,11 @@ export default function EditStudentPage({
                 <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                   <TextField
                     fullWidth
-                    label="Guardian Phone"
+                    label="Guardian Phone (optional)"
                     placeholder="03XX-XXXXXXX"
                     value={formData.guardianPhone}
                     onChange={(e) => handleInputChange("guardianPhone", maskPhone(e.target.value))}
+                    helperText="Used to contact the parent for emergencies and complaints"
                   />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 4 }}>

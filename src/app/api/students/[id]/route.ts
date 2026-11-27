@@ -78,6 +78,15 @@ export async function GET(
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
+    // Only the latest 12 vouchers are loaded; make sure the opening balance is there too
+    if (!student.feeVouchers.some((v) => v.isOpeningBalance)) {
+      const ob = await prisma.feeVoucher.findFirst({
+        where: { studentId: id, month: 0, year: 0 },
+        include: { payments: true, feeItems: true },
+      });
+      if (ob) student.feeVouchers.push(ob);
+    }
+
     return NextResponse.json(student);
   } catch (error) {
     console.error("Student GET Error:", error);

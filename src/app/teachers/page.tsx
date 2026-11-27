@@ -26,6 +26,19 @@ import {
   CardContent,
   Autocomplete,
   Divider,
+  Menu,
+  ListItemIcon,
+  Pagination,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
+  alpha,
 } from "@mui/material";
 import {
   Add,
@@ -33,14 +46,22 @@ import {
   Delete,
   Search,
   Phone,
-  Email,
   Person,
   School,
-  FilterList,
   Refresh,
   Close,
   Visibility,
+  Groups,
+  CheckCircle,
+  ExitToApp,
+  Payments,
+  GridView,
+  ViewList,
+  MoreVert,
+  Event,
+  ChevronRight,
 } from "@mui/icons-material";
+import { useRouter } from "next/navigation";
 import MainLayout from "@/components/layout/MainLayout";
 import ImageUpload from "@/components/common/ImageUpload";
 import {
@@ -86,6 +107,9 @@ interface Teacher {
   address: string;
   basicSalary: number;
   isActive: boolean;
+  status?: string;
+  designation?: string;
+  fatherName?: string | null;
   photo?: string | null;
   subjects: {
     id: string;
@@ -110,7 +134,39 @@ interface Class {
   subjects?: Subject[];
 }
 
+const STATUS_META: Record<string, { label: string; color: string; dim?: boolean }> = {
+  ACTIVE: { label: "Active", color: "#2e7d32" },
+  ON_LEAVE: { label: "On leave", color: "#ef6c00" },
+  INACTIVE: { label: "Inactive", color: "#757575", dim: true },
+  RESIGNED: { label: "Left", color: "#c62828", dim: true },
+  TERMINATED: { label: "Terminated", color: "#6a1b9a", dim: true },
+};
+
+function yearsOfService(joined: string): string {
+  const months = Math.max(
+    0,
+    (new Date().getFullYear() - new Date(joined).getFullYear()) * 12 + new Date().getMonth() - new Date(joined).getMonth()
+  );
+  if (months < 1) return "new";
+  if (months < 12) return `${months} mo`;
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return m ? `${y} yr ${m} mo` : `${y} yr`;
+}
+
+interface TeacherStats {
+  total: number;
+  active: number;
+  left: number;
+  inactive: number;
+  monthlyPayroll: number;
+}
+
 export default function TeachersPage() {
+  const router = useRouter();
+  const [stats, setStats] = useState<TeacherStats | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; teacher: Teacher } | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -121,7 +177,6 @@ export default function TeachersPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
   const [saving, setSaving] = useState(false);
@@ -148,6 +203,8 @@ export default function TeachersPage() {
     address: "",
     basicSalary: 0,
     photo: "",
+    fatherName: "",
+    designation: "Teacher",
   });
 
   // Get available subjects for selected class
@@ -182,7 +239,7 @@ export default function TeachersPage() {
     try {
       const params = new URLSearchParams({
         page: page.toString(),
-        limit: "10",
+        limit: "12",
         ...(search && { search }),
         ...(statusFilter !== "all" && { status: statusFilter }),
       });
@@ -193,6 +250,7 @@ export default function TeachersPage() {
       if (res.ok) {
         setTeachers(data.teachers);
         setTotalPages(data.pagination.totalPages);
+        if (data.stats) setStats(data.stats);
       } else {
         toast.error(data.error || "Failed to fetch teachers");
       }
@@ -224,9 +282,16 @@ export default function TeachersPage() {
     }
   };
 
+  // Small delay so typing in the search box doesn't fire a request per key
   useEffect(() => {
-    fetchTeachers();
+    const t = setTimeout(fetchTeachers, 250);
+    return () => clearTimeout(t);
   }, [fetchTeachers]);
+
+  // Back to page 1 when the search changes
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
 
   useEffect(() => {
     fetchSubjectsAndClasses();
@@ -249,6 +314,8 @@ export default function TeachersPage() {
         address: teacher.address,
         basicSalary: teacher.basicSalary || 0,
         photo: teacher.photo || "",
+        fatherName: teacher.fatherName || "",
+        designation: teacher.designation || "Teacher",
       });
       // Extract class-subject assignments from teacher data
       const assignments: ClassSubjectAssignment[] = [];
@@ -286,6 +353,8 @@ export default function TeachersPage() {
         address: "",
         basicSalary: 0,
         photo: "",
+        fatherName: "",
+        designation: "Teacher",
       });
       setClassSubjectAssignments([]);
     }
@@ -421,403 +490,410 @@ export default function TeachersPage() {
     }
   };
 
-  const handleView = (teacher: Teacher) => {
-    setSelectedTeacher(teacher);
-    setViewDialogOpen(true);
+  // Opened from a teacher's profile with ?edit=<id>: open the edit dialog
+  const [editHandled, setEditHandled] = useState(false);
+  useEffect(() => {
+    if (editHandled || classes.length === 0) return;
+    const editId = new URLSearchParams(window.location.search).get("edit");
+    setEditHandled(true);
+    if (!editId) return;
+    fetch(`/api/teachers/${editId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t) => t && handleOpenDialog(t))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classes, editHandled]);
+
+  const statusMeta = (t: Teacher) => STATUS_META[t.status || (t.isActive ? "ACTIVE" : "INACTIVE")] ?? STATUS_META.ACTIVE;
+  const subjectLabel = (ts: Teacher["subjects"][number]) =>
+    ts.class ? `${ts.subject?.name || "Subject"} · ${ts.class.name}` : ts.subject?.name || "Subject";
+  const openMenu = (e: React.MouseEvent<HTMLElement>, t: Teacher) => {
+    e.stopPropagation();
+    setMenu({ anchor: e.currentTarget, teacher: t });
   };
+
+  const statCards = [
+    { label: "Total staff", value: stats ? String(stats.total) : "-", icon: <Groups />, color: "#1565c0" },
+    { label: "Active", value: stats ? String(stats.active) : "-", icon: <CheckCircle />, color: "#2e7d32" },
+    { label: "Left (resigned)", value: stats ? String(stats.left) : "-", icon: <ExitToApp />, color: "#c62828" },
+    {
+      label: "Monthly payroll",
+      value: stats ? `Rs. ${Math.round(stats.monthlyPayroll).toLocaleString()}` : "-",
+      icon: <Payments />,
+      color: "#ef6c00",
+    },
+  ];
+
+  const FILTERS: { key: string; label: string; count?: number }[] = [
+    { key: "all", label: "All", count: stats?.total },
+    { key: "active", label: "Active", count: stats?.active },
+    { key: "left", label: "Left", count: stats?.left },
+    { key: "inactive", label: "Inactive / on leave", count: stats?.inactive },
+  ];
 
   return (
     <MainLayout>
       <Box
         sx={{
-          p: 3,
+          p: { xs: 2, md: 3 },
           opacity: mounted ? 1 : 0,
           transition: "opacity 0.2s ease-in-out",
         }}
       >
-        <Box
+        {/* Header */}
+        <Paper
+          elevation={0}
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
+            p: { xs: 2.5, md: 3 },
             mb: 3,
+            borderRadius: 3,
+            color: "white",
+            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            display: "flex",
+            alignItems: { xs: "flex-start", md: "center" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", md: "row" },
+            gap: 2,
           }}
         >
-          <Typography variant="h4" fontWeight="bold">
-            Teachers Management
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={() => handleOpenDialog()}
-          >
-            Add Teacher
-          </Button>
-        </Box>
-
-        {/* Filters */}
-        <Paper sx={{ p: 2, mb: 3 }}>
-          <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, md: 5 }}>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="Search by name, email, or employee ID..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Status</InputLabel>
-                <Select
-                  value={statusFilter}
-                  label="Status"
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <MenuItem value="all">All Status</MenuItem>
-                  <MenuItem value="active">Active</MenuItem>
-                  <MenuItem value="inactive">Inactive</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Box sx={{ display: "flex", gap: 1 }}>
-                <Button
-                  variant="outlined"
-                  startIcon={<FilterList />}
-                  onClick={() => {
-                    setSearch("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  Clear Filters
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<Refresh />}
-                  onClick={() => fetchTeachers()}
-                >
-                  Refresh
-                </Button>
-              </Box>
-            </Grid>
-          </Grid>
+          <Box>
+            <Typography variant="h4" fontWeight={800}>
+              Teachers
+            </Typography>
+            <Typography sx={{ opacity: 0.85 }}>
+              Staff directory, subjects, salaries and experience letters
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button
+              variant="outlined"
+              startIcon={<Payments />}
+              onClick={() => router.push("/salary")}
+              sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
+            >
+              Salaries
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => handleOpenDialog()}
+              sx={{ bgcolor: "white", color: "#0d2a5c", "&:hover": { bgcolor: "#e8eefb" } }}
+            >
+              Add Teacher
+            </Button>
+          </Box>
         </Paper>
 
-        {/* Teachers List */}
+        {/* Stats */}
+        <Grid container spacing={2} sx={{ mb: 3 }}>
+          {statCards.map((c) => (
+            <Grid key={c.label} size={{ xs: 6, md: 3 }}>
+              <Paper sx={{ p: 2, borderRadius: 3, display: "flex", alignItems: "center", gap: 1.5 }}>
+                <Avatar sx={{ bgcolor: alpha(c.color, 0.12), color: c.color, width: 44, height: 44 }}>{c.icon}</Avatar>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    {c.label}
+                  </Typography>
+                  <Typography variant="h6" fontWeight={800} noWrap>
+                    {c.value}
+                  </Typography>
+                </Box>
+              </Paper>
+            </Grid>
+          ))}
+        </Grid>
+
+        {/* Toolbar */}
+        <Paper sx={{ p: 1.5, mb: 3, borderRadius: 3, display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>
+          <TextField
+            size="small"
+            placeholder="Search name, employee ID, CNIC or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ flex: 1, minWidth: 240 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+          <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+            {FILTERS.map((f) => (
+              <Chip
+                key={f.key}
+                label={f.count !== undefined ? `${f.label} (${f.count})` : f.label}
+                color={statusFilter === f.key ? "primary" : "default"}
+                variant={statusFilter === f.key ? "filled" : "outlined"}
+                onClick={() => {
+                  setStatusFilter(f.key);
+                  setPage(1);
+                }}
+                sx={{ fontWeight: 600 }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ display: "flex", gap: 0.5, ml: "auto" }}>
+            <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && setView(v)}>
+              <ToggleButton value="grid" aria-label="Cards">
+                <GridView fontSize="small" />
+              </ToggleButton>
+              <ToggleButton value="list" aria-label="Table">
+                <ViewList fontSize="small" />
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <Tooltip title="Refresh">
+              <IconButton onClick={() => fetchTeachers()}>
+                <Refresh />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Paper>
+
+        {/* List */}
         {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />
           </Box>
         ) : teachers.length === 0 ? (
-          <Paper sx={{ p: 4, textAlign: "center" }}>
-            <Typography color="text.secondary">No teachers found</Typography>
+          <Paper sx={{ p: 6, textAlign: "center", borderRadius: 3 }}>
+            <Person sx={{ fontSize: 48, color: "text.disabled" }} />
+            <Typography color="text.secondary" sx={{ mt: 1 }}>
+              {search || statusFilter !== "all" ? "No teachers match these filters." : "No teachers yet."}
+            </Typography>
+            {!search && statusFilter === "all" && (
+              <Button startIcon={<Add />} sx={{ mt: 1 }} onClick={() => handleOpenDialog()}>
+                Add the first teacher
+              </Button>
+            )}
           </Paper>
-        ) : (
-          <Grid container spacing={3}>
-            {teachers.map((teacher) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={teacher.id}>
-                <Card
-                  sx={{
-                    height: "100%",
-                    borderRadius: 3,
-                    overflow: "hidden",
-                    transition: "all 0.3s ease",
-                    "&:hover": {
-                      transform: "translateY(-4px)",
-                      boxShadow: "0 12px 40px rgba(0,0,0,0.12)",
-                    },
-                  }}
-                >
-                  {/* Gradient Header */}
-                  <Box
+        ) : view === "grid" ? (
+          <Grid container spacing={2.5}>
+            {teachers.map((teacher) => {
+              const st = statusMeta(teacher);
+              return (
+                <Grid size={{ xs: 12, sm: 6, md: 4, xl: 3 }} key={teacher.id}>
+                  <Card
+                    onClick={() => router.push(`/teachers/${teacher.id}`)}
                     sx={{
-                      background: teacher.isActive
-                        ? "linear-gradient(135deg, #1565c0 0%, #1976d2 50%, #42a5f5 100%)"
-                        : "linear-gradient(135deg, #757575 0%, #9e9e9e 100%)",
-                      pt: 3,
-                      pb: 5,
-                      position: "relative",
+                      height: "100%",
+                      borderRadius: 3,
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      borderTop: `4px solid ${st.color}`,
+                      transition: "box-shadow .2s, transform .2s",
+                      "&:hover": { transform: "translateY(-2px)", boxShadow: "0 10px 30px rgba(13,42,92,0.12)" },
                     }}
                   >
-                    <Box
-                      sx={{
-                        position: "absolute",
-                        top: 12,
-                        right: 12,
-                      }}
-                    >
-                      <Chip
-                        size="small"
-                        label={teacher.isActive ? "Active" : "Inactive"}
-                        sx={{
-                          bgcolor: "rgba(255,255,255,0.2)",
-                          color: "white",
-                          fontWeight: 500,
-                          backdropFilter: "blur(4px)",
-                        }}
-                      />
-                    </Box>
-                  </Box>
-
-                  <CardContent sx={{ pt: 0, mt: -4, position: "relative" }}>
-                    {/* Avatar */}
-                    <Box
-                      sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        mb: 2,
-                      }}
-                    >
-                      <Avatar
-                        src={teacher.photo || undefined}
-                        sx={{
-                          width: 80,
-                          height: 80,
-                          border: "4px solid white",
-                          boxShadow: "0 4px 14px rgba(0,0,0,0.15)",
-                          bgcolor: "primary.main",
-                          fontSize: "1.5rem",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {teacher.firstName[0]}
-                        {teacher.lastName[0]}
-                      </Avatar>
-                      <Typography
-                        variant="h6"
-                        textAlign="center"
-                        fontWeight={600}
-                        sx={{ mt: 1.5 }}
-                      >
-                        {teacher.firstName} {teacher.lastName}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        textAlign="center"
-                        sx={{
-                          bgcolor: "grey.100",
-                          px: 1.5,
-                          py: 0.5,
-                          borderRadius: 1,
-                          mt: 0.5,
-                        }}
-                      >
-                        {teacher.employeeId}
-                      </Typography>
-                    </Box>
-
-                    {/* Contact Info */}
-                    <Box
-                      sx={{
-                        bgcolor: "grey.50",
-                        borderRadius: 2,
-                        p: 1.5,
-                        mb: 2,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1.5,
-                          mb: 1,
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            bgcolor: "primary.light",
-                            borderRadius: 1,
-                            p: 0.5,
-                            display: "flex",
-                          }}
+                    <CardContent sx={{ flex: 1, pb: 1 }}>
+                      <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+                        <Avatar
+                          src={teacher.photo || undefined}
+                          sx={{ width: 56, height: 56, bgcolor: "#1a4a9c", fontWeight: 700, opacity: st.dim ? 0.6 : 1 }}
                         >
-                          <Email sx={{ fontSize: 16, color: "primary.main" }} />
-                        </Box>
-                        <Typography variant="body2" noWrap sx={{ flex: 1 }}>
-                          {teacher.email || "No email"}
-                        </Typography>
-                      </Box>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1.5,
-                          mb: 1,
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            bgcolor: "success.light",
-                            borderRadius: 1,
-                            p: 0.5,
-                            display: "flex",
-                          }}
-                        >
-                          <Phone sx={{ fontSize: 16, color: "success.main" }} />
-                        </Box>
-                        <Typography variant="body2">{teacher.phone}</Typography>
-                      </Box>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1.5,
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            bgcolor: "warning.light",
-                            borderRadius: 1,
-                            p: 0.5,
-                            display: "flex",
-                          }}
-                        >
-                          <School
-                            sx={{ fontSize: 16, color: "warning.main" }}
-                          />
-                        </Box>
-                        <Typography variant="body2">
-                          {teacher.qualification}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    {/* Subjects */}
-                    {teacher.subjects && teacher.subjects.length > 0 && (
-                      <Box sx={{ mb: 2 }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          fontWeight={500}
-                          sx={{ mb: 0.5, display: "block" }}
-                        >
-                          Teaching Subjects
-                        </Typography>
-                        <Box
-                          sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}
-                        >
-                          {teacher.subjects.slice(0, 3).map((ts) => (
+                          {teacher.firstName?.[0]}
+                          {teacher.lastName?.[0]}
+                        </Avatar>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography fontWeight={700} noWrap>
+                            {teacher.firstName} {teacher.lastName}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {teacher.designation || "Teacher"}
+                          </Typography>
+                          <Box sx={{ display: "flex", gap: 0.75, mt: 0.5, alignItems: "center" }}>
                             <Chip
-                              key={ts.id}
-                              label={
-                                ts.class
-                                  ? `${ts.subject?.name || "Subject"} (${
-                                      ts.class.name
-                                    })`
-                                  : ts.subject?.name || "Subject"
-                              }
                               size="small"
-                              sx={{
-                                bgcolor: "primary.50",
-                                color: "primary.main",
-                                fontWeight: 500,
-                                fontSize: "0.7rem",
-                              }}
+                              label={st.label}
+                              sx={{ height: 20, fontSize: 11, fontWeight: 700, bgcolor: alpha(st.color, 0.12), color: st.color }}
                             />
+                            <Typography variant="caption" color="text.secondary">
+                              {teacher.employeeId}
+                            </Typography>
+                          </Box>
+                        </Box>
+                        <IconButton size="small" onClick={(e) => openMenu(e, teacher)}>
+                          <MoreVert fontSize="small" />
+                        </IconButton>
+                      </Box>
+
+                      <Stack spacing={0.75} sx={{ mt: 2, color: "text.secondary" }}>
+                        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                          <Phone sx={{ fontSize: 16 }} />
+                          <Typography variant="body2">{teacher.phone || "-"}</Typography>
+                        </Box>
+                        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                          <School sx={{ fontSize: 16 }} />
+                          <Typography variant="body2" noWrap>
+                            {teacher.qualification || "-"}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                          <Event sx={{ fontSize: 16 }} />
+                          <Typography variant="body2" noWrap>
+                            Joined {teacher.joiningDate ? formatDate(teacher.joiningDate) : "-"}
+                            {teacher.joiningDate ? ` · ${yearsOfService(teacher.joiningDate)}` : ""}
+                          </Typography>
+                        </Box>
+                      </Stack>
+
+                      {teacher.subjects?.length > 0 && (
+                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 1.5 }}>
+                          {teacher.subjects.slice(0, 3).map((ts) => (
+                            <Chip key={ts.id} size="small" variant="outlined" label={subjectLabel(ts)} sx={{ fontSize: 11 }} />
                           ))}
                           {teacher.subjects.length > 3 && (
-                            <Chip
-                              label={`+${teacher.subjects.length - 3}`}
-                              size="small"
-                              sx={{
-                                bgcolor: "grey.200",
-                                fontWeight: 500,
-                                fontSize: "0.7rem",
-                              }}
-                            />
+                            <Chip size="small" label={`+${teacher.subjects.length - 3}`} sx={{ fontSize: 11 }} />
                           )}
                         </Box>
-                      </Box>
-                    )}
-
-                    {/* Action Buttons */}
-                    <Box
-                      sx={{
-                        display: "flex",
-                        justifyContent: "center",
-                        gap: 1,
-                        pt: 2,
-                        borderTop: "1px solid",
-                        borderColor: "divider",
-                      }}
-                    >
-                      <Tooltip title="View Details">
-                        <IconButton
-                          size="small"
-                          onClick={() => handleView(teacher)}
-                          sx={{
-                            bgcolor: "primary.50",
-                            "&:hover": { bgcolor: "primary.100" },
-                          }}
-                        >
-                          <Visibility
-                            sx={{ fontSize: 18, color: "primary.main" }}
-                          />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Edit">
-                        <IconButton
-                          size="small"
-                          onClick={() => handleOpenDialog(teacher)}
-                          sx={{
-                            bgcolor: "warning.50",
-                            "&:hover": { bgcolor: "warning.100" },
-                          }}
-                        >
-                          <Edit sx={{ fontSize: 18, color: "warning.main" }} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete">
-                        <IconButton
-                          size="small"
-                          onClick={() => {
-                            setSelectedTeacher(teacher);
-                            setDeleteDialogOpen(true);
-                          }}
-                          sx={{
-                            bgcolor: "error.50",
-                            "&:hover": { bgcolor: "error.100" },
-                          }}
-                        >
-                          <Delete sx={{ fontSize: 18, color: "error.main" }} />
-                        </IconButton>
-                      </Tooltip>
+                      )}
+                    </CardContent>
+                    <Divider />
+                    <Box sx={{ px: 2, py: 1, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="body2" fontWeight={700} color="#0d2a5c">
+                        Rs. {(teacher.basicSalary || 0).toLocaleString()}
+                        <Typography component="span" variant="caption" color="text.secondary">
+                          {" "}
+                          / month
+                        </Typography>
+                      </Typography>
+                      <Button size="small" endIcon={<ChevronRight />}>
+                        Profile
+                      </Button>
                     </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
+                  </Card>
+                </Grid>
+              );
+            })}
           </Grid>
+        ) : (
+          <TableContainer component={Paper} sx={{ borderRadius: 3 }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#f3f6fb" } }}>
+                  <TableCell>Teacher</TableCell>
+                  <TableCell>Employee ID</TableCell>
+                  <TableCell>Subjects</TableCell>
+                  <TableCell>Phone</TableCell>
+                  <TableCell>Joined</TableCell>
+                  <TableCell align="right">Basic salary</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell align="right" />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {teachers.map((teacher) => {
+                  const st = statusMeta(teacher);
+                  return (
+                    <TableRow
+                      key={teacher.id}
+                      hover
+                      sx={{ cursor: "pointer" }}
+                      onClick={() => router.push(`/teachers/${teacher.id}`)}
+                    >
+                      <TableCell>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                          <Avatar src={teacher.photo || undefined} sx={{ width: 34, height: 34, bgcolor: "#1a4a9c", fontSize: 14 }}>
+                            {teacher.firstName?.[0]}
+                          </Avatar>
+                          <Box>
+                            <Typography variant="body2" fontWeight={700}>
+                              {teacher.firstName} {teacher.lastName}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {teacher.designation || "Teacher"}
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </TableCell>
+                      <TableCell>{teacher.employeeId}</TableCell>
+                      <TableCell sx={{ maxWidth: 260 }}>
+                        <Typography variant="body2" noWrap title={teacher.subjects?.map(subjectLabel).join(", ")}>
+                          {teacher.subjects?.length ? teacher.subjects.map((s) => s.subject?.name).join(", ") : "-"}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>{teacher.phone}</TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{teacher.joiningDate ? formatDate(teacher.joiningDate) : "-"}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>
+                        Rs. {(teacher.basicSalary || 0).toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={st.label}
+                          sx={{ fontWeight: 700, bgcolor: alpha(st.color, 0.12), color: st.color }}
+                        />
+                      </TableCell>
+                      <TableCell align="right">
+                        <IconButton size="small" onClick={(e) => openMenu(e, teacher)}>
+                          <MoreVert fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
+
+        {/* Actions menu */}
+        <Menu anchorEl={menu?.anchor} open={!!menu} onClose={() => setMenu(null)} onClick={(e) => e.stopPropagation()}>
+          <MenuItem
+            onClick={() => {
+              router.push(`/teachers/${menu!.teacher.id}`);
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <Visibility fontSize="small" />
+            </ListItemIcon>
+            View profile
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              handleOpenDialog(menu!.teacher);
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <Edit fontSize="small" />
+            </ListItemIcon>
+            Edit details
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              router.push(`/teachers/${menu!.teacher.id}/experience-letter`);
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <ExitToApp fontSize="small" />
+            </ListItemIcon>
+            Teacher leaving / experience letter
+          </MenuItem>
+          <Divider />
+          <MenuItem
+            onClick={() => {
+              setSelectedTeacher(menu!.teacher);
+              setDeleteDialogOpen(true);
+              setMenu(null);
+            }}
+            sx={{ color: "error.main" }}
+          >
+            <ListItemIcon>
+              <Delete fontSize="small" color="error" />
+            </ListItemIcon>
+            Delete
+          </MenuItem>
+        </Menu>
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <Box
-            sx={{ display: "flex", justifyContent: "center", mt: 3, gap: 1 }}
-          >
-            <Button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </Button>
-            <Box sx={{ display: "flex", alignItems: "center", px: 2 }}>
-              Page {page} of {totalPages}
-            </Box>
-            <Button
-              disabled={page === totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
+          <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+            <Pagination count={totalPages} page={page} onChange={(_, p) => setPage(p)} color="primary" shape="rounded" />
           </Box>
         )}
 
@@ -872,6 +948,23 @@ export default function TeachersPage() {
                     setFormData({ ...formData, lastName: e.target.value })
                   }
                   required
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  label="Father's Name"
+                  value={formData.fatherName}
+                  onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Autocomplete
+                  freeSolo
+                  options={["Teacher", "Senior Teacher", "Subject Specialist", "Lecturer", "Head of Department", "Vice Principal", "Principal"]}
+                  value={formData.designation}
+                  onInputChange={(_, v) => setFormData({ ...formData, designation: v })}
+                  renderInput={(params) => <TextField {...params} label="Designation" />}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -1175,186 +1268,6 @@ export default function TeachersPage() {
               {saving ? <CircularProgress size={24} /> : "Save"}
             </Button>
           </DialogActions>
-        </Dialog>
-
-        {/* View Dialog */}
-        <Dialog
-          open={viewDialogOpen}
-          onClose={() => setViewDialogOpen(false)}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>
-            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-              Teacher Details
-              <IconButton onClick={() => setViewDialogOpen(false)}>
-                <Close />
-              </IconButton>
-            </Box>
-          </DialogTitle>
-          <DialogContent dividers>
-            {selectedTeacher && (
-              <Box>
-                <Box
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    mb: 3,
-                  }}
-                >
-                  <Avatar
-                    src={selectedTeacher.photo || undefined}
-                    sx={{
-                      width: 100,
-                      height: 100,
-                      mb: 2,
-                      bgcolor: "primary.main",
-                      fontSize: "2rem",
-                    }}
-                  >
-                    {selectedTeacher.firstName[0]}
-                    {selectedTeacher.lastName[0]}
-                  </Avatar>
-                  <Typography variant="h5">
-                    {selectedTeacher.firstName} {selectedTeacher.lastName}
-                  </Typography>
-                  <Typography color="text.secondary">
-                    {selectedTeacher.employeeId}
-                  </Typography>
-                </Box>
-
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Email
-                    </Typography>
-                    <Typography>{selectedTeacher.email}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Phone
-                    </Typography>
-                    <Typography>{selectedTeacher.phone}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      CNIC
-                    </Typography>
-                    <Typography>{selectedTeacher.cnic}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Gender
-                    </Typography>
-                    <Typography>{selectedTeacher.gender}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Date of Birth
-                    </Typography>
-                    <Typography>
-                      {formatDate(selectedTeacher.dateOfBirth)}
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Joining Date
-                    </Typography>
-                    <Typography>
-                      {formatDate(selectedTeacher.joiningDate)}
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Qualification
-                    </Typography>
-                    <Typography>{selectedTeacher.qualification}</Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Specialization
-                    </Typography>
-                    <Typography>
-                      {selectedTeacher.specialization || "-"}
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Basic Salary
-                    </Typography>
-                    <Typography>
-                      PKR {selectedTeacher.basicSalary?.toLocaleString()}
-                    </Typography>
-                  </Grid>
-                  <Grid size={{ xs: 6 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Status
-                    </Typography>
-                    <Box>
-                      <Chip
-                        size="small"
-                        label={selectedTeacher.isActive ? "Active" : "Inactive"}
-                        color={selectedTeacher.isActive ? "success" : "default"}
-                      />
-                    </Box>
-                  </Grid>
-                  <Grid size={{ xs: 12 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Address
-                    </Typography>
-                    <Typography>{selectedTeacher.address}</Typography>
-                  </Grid>
-                  {selectedTeacher.subjects &&
-                    selectedTeacher.subjects.length > 0 && (
-                      <Grid size={{ xs: 12 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Teaching Assignments
-                        </Typography>
-                        <Box
-                          sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}
-                        >
-                          {selectedTeacher.subjects.map((ts) => (
-                            <Chip
-                              key={ts.id}
-                              label={
-                                ts.class
-                                  ? `${ts.subject?.name || "Subject"} (${
-                                      ts.class.name
-                                    })`
-                                  : ts.subject?.name || "Subject"
-                              }
-                              size="small"
-                              variant="outlined"
-                            />
-                          ))}
-                        </Box>
-                      </Grid>
-                    )}
-                  {selectedTeacher.classes &&
-                    selectedTeacher.classes.length > 0 && (
-                      <Grid size={{ xs: 12 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Classes
-                        </Typography>
-                        <Box
-                          sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}
-                        >
-                          {selectedTeacher.classes.map((cls) => (
-                            <Chip
-                              key={cls.id}
-                              label={cls.name}
-                              size="small"
-                              variant="outlined"
-                            />
-                          ))}
-                        </Box>
-                      </Grid>
-                    )}
-                </Grid>
-              </Box>
-            )}
-          </DialogContent>
         </Dialog>
 
         {/* Delete Confirmation Dialog */}

@@ -76,9 +76,11 @@ export async function GET(
         voucherNo: p.voucher.voucherNo,
         period: periodLabel(p.voucher),
         amount: round2(p.amount),
+        discount: round2(p.discount || 0),
         voucherBalanceNow: round2(p.voucher.balanceDue),
       })),
       total: round2(payments.reduce((s, p) => s + p.amount, 0)),
+      discount: round2(payments.reduce((s, p) => s + (p.discount || 0), 0)),
       // Current outstanding (may include charges added after this receipt)
       outstandingNow: await getStudentOutstandingBalance(first.studentId),
     });

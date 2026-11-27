@@ -130,6 +130,18 @@ export function previewAllocation<
   return { allocations, unapplied: left };
 }
 
+export type DiscountType = "PERCENT" | "FLAT";
+
+/**
+ * Discount in rupees given at the counter: a percentage of `base` (the total
+ * dues) or a flat amount. Never more than `base`.
+ */
+export function discountAmount(type: DiscountType, value: number, base: number): number {
+  const v = Math.max(0, value || 0);
+  const d = type === "PERCENT" ? (base * Math.min(v, 100)) / 100 : v;
+  return round2(Math.min(Math.max(0, base), d));
+}
+
 /** Net amount a voucher charges for its own period (arrears are tracked separately). */
 export function voucherCharge(v: { subtotal: number; lateFee?: number; discount?: number }): number {
   return round2((v.subtotal || 0) + (v.lateFee || 0) - (v.discount || 0));

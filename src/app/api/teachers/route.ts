@@ -47,6 +47,12 @@ export async function GET(request: NextRequest) {
       where.isActive = isActive === "true";
     }
 
+    // status=active | left (resigned/terminated) | inactive (inactive/on leave)
+    const statusParam = searchParams.get("status");
+    if (statusParam === "active") where.status = "ACTIVE";
+    else if (statusParam === "left") where.status = { in: ["RESIGNED", "TERMINATED"] };
+    else if (statusParam === "inactive") where.status = { in: ["INACTIVE", "ON_LEAVE"] };
+
     const [teachers, total] = await Promise.all([
       prisma.teacher.findMany({
         where,
@@ -54,6 +60,7 @@ export async function GET(request: NextRequest) {
           subjects: {
             include: {
               subject: true,
+              class: { select: { id: true, name: true } },
             },
           },
           _count: {
@@ -69,8 +76,28 @@ export async function GET(request: NextRequest) {
       prisma.teacher.count({ where }),
     ]);
 
+    // Headline numbers for the Teachers page (whole staff, not just this page)
+    const [byStatus, payroll] = await Promise.all([
+      prisma.teacher.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.teacher.aggregate({
+        where: { status: "ACTIVE" },
+        _sum: { basicSalary: true, allowances: true, deductions: true },
+      }),
+    ]);
+    const countOf = (...st: string[]) =>
+      byStatus.filter((g) => st.includes(g.status)).reduce((n, g) => n + g._count._all, 0);
+    const stats = {
+      total: byStatus.reduce((n, g) => n + g._count._all, 0),
+      active: countOf("ACTIVE"),
+      left: countOf("RESIGNED", "TERMINATED"),
+      inactive: countOf("INACTIVE", "ON_LEAVE"),
+      monthlyPayroll:
+        (payroll._sum.basicSalary ?? 0) + (payroll._sum.allowances ?? 0) - (payroll._sum.deductions ?? 0),
+    };
+
     return NextResponse.json({
       teachers,
+      stats,
       pagination: {
         page,
         limit,

@@ -99,3 +99,150 @@ export async function resolveSession(academicYearId?: string | null) {
     ? prisma.academicYear.findUnique({ where: { id: academicYearId } })
     : prisma.academicYear.findFirst({ where: { isCurrent: true } });
 }
+
+// ---------------------------------------------------------------------------
+// Switching a student from monthly to the session plan
+//
+// Monthly vouchers already issued in this session still carry monthly tuition
+// (MONTHLY_FEE items). When the session fee also covers those months, that
+// tuition would be charged twice, so the user decides:
+//   keep: leave the monthly vouchers as they are (session fee is added on top)
+//   drop: write off the unpaid tuition on them (other items such as transport
+//         stay payable). Tuition already paid can also be credited against the
+//         session fee.
+// Nothing is deleted: the write-off is recorded as a discount with a remark.
+// ---------------------------------------------------------------------------
+
+export interface SessionMonthlyTuition {
+  vouchers: {
+    id: string;
+    voucherNo: string;
+    month: number;
+    year: number;
+    tuition: number;
+    paidAmount: number;
+    balanceDue: number;
+    status: string;
+    /** Unpaid tuition that "drop" writes off */
+    unpaidTuition: number;
+    /** Tuition already paid (can be credited to the session fee) */
+    paidTuition: number;
+  }[];
+  unpaidTuition: number;
+  paidTuition: number;
+}
+
+const monthIndex = (year: number, month: number) => year * 12 + (month - 1);
+
+/** This session's monthly vouchers that carry tuition. */
+export async function getSessionMonthlyTuition(
+  studentId: string,
+  academicYear: { startDate: Date; endDate: Date },
+  tx?: Tx
+): Promise<SessionMonthlyTuition> {
+  const db = tx ?? prisma;
+  const start = new Date(academicYear.startDate);
+  const end = new Date(academicYear.endDate);
+  const from = monthIndex(start.getFullYear(), start.getMonth() + 1);
+  const to = monthIndex(end.getFullYear(), end.getMonth() + 1);
+
+  const rows = await db.feeVoucher.findMany({
+    where: {
+      studentId,
+      isOpeningBalance: false,
+      isSessionFee: false,
+      month: { gte: 1, lte: 12 },
+      year: { gte: start.getFullYear(), lte: end.getFullYear() },
+      status: { notIn: [FeeStatus.CANCELLED, FeeStatus.WAIVED] },
+    },
+    select: {
+      id: true,
+      voucherNo: true,
+      month: true,
+      year: true,
+      paidAmount: true,
+      balanceDue: true,
+      status: true,
+      feeItems: { where: { feeType: FeeType.MONTHLY_FEE }, select: { amount: true } },
+    },
+    orderBy: [{ year: "asc" }, { month: "asc" }],
+  });
+
+  const vouchers = rows
+    .filter((v) => {
+      const i = monthIndex(v.year, v.month);
+      return i >= from && i <= to;
+    })
+    .map(({ feeItems, ...v }) => {
+      const tuition = round2(feeItems.reduce((s, i) => s + i.amount, 0));
+      const paidTuition = round2(Math.min(v.paidAmount, tuition));
+      const unpaidTuition = round2(Math.min(v.balanceDue, Math.max(0, tuition - paidTuition)));
+      return { ...v, tuition, paidTuition, unpaidTuition };
+    })
+    .filter((v) => v.tuition > 0);
+
+  return {
+    vouchers,
+    unpaidTuition: round2(vouchers.reduce((s, v) => s + v.unpaidTuition, 0)),
+    paidTuition: round2(vouchers.reduce((s, v) => s + v.paidTuition, 0)),
+  };
+}
+
+/** Writes off the unpaid monthly tuition of this session's monthly vouchers. */
+export async function dropSessionMonthlyTuition(
+  tx: Tx,
+  summary: SessionMonthlyTuition,
+  sessionName: string
+): Promise<number> {
+  let dropped = 0;
+  for (const v of summary.vouchers) {
+    if (v.unpaidTuition <= 0) continue;
+    const current = await tx.feeVoucher.findUnique({
+      where: { id: v.id },
+      select: { discount: true, totalAmount: true, balanceDue: true, paidAmount: true, remarks: true },
+    });
+    if (!current) continue;
+    const cut = round2(Math.min(v.unpaidTuition, current.balanceDue));
+    if (cut <= 0) continue;
+    const balanceDue = round2(current.balanceDue - cut);
+    await tx.feeVoucher.update({
+      where: { id: v.id },
+      data: {
+        discount: round2((current.discount || 0) + cut),
+        totalAmount: round2(current.totalAmount - cut),
+        balanceDue,
+        ...(balanceDue <= 0 ? { status: current.paidAmount > 0 ? FeeStatus.PAID : FeeStatus.CANCELLED } : {}),
+        remarks: [current.remarks, `Tuition Rs. ${cut.toLocaleString()} dropped: covered by the ${sessionName} session fee`]
+          .filter(Boolean)
+          .join(" · "),
+      },
+    });
+    dropped = round2(dropped + cut);
+  }
+  return dropped;
+}
+
+/** Credits tuition already paid this session against the session fee voucher. */
+export async function creditSessionVoucher(tx: Tx, voucherId: string, credit: number): Promise<number> {
+  const v = await tx.feeVoucher.findUnique({
+    where: { id: voucherId },
+    select: { discount: true, totalAmount: true, balanceDue: true, paidAmount: true, remarks: true },
+  });
+  if (!v) return 0;
+  const c = round2(Math.min(credit, v.balanceDue));
+  if (c <= 0) return 0;
+  const balanceDue = round2(v.balanceDue - c);
+  await tx.feeVoucher.update({
+    where: { id: voucherId },
+    data: {
+      discount: round2((v.discount || 0) + c),
+      totalAmount: round2(v.totalAmount - c),
+      balanceDue,
+      ...(balanceDue <= 0 ? { status: FeeStatus.PAID } : {}),
+      remarks: [v.remarks, `Less Rs. ${c.toLocaleString()} monthly tuition already paid this session`]
+        .filter(Boolean)
+        .join(" · "),
+    },
+  });
+  return c;
+}

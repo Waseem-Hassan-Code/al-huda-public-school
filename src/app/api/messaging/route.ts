@@ -149,10 +149,11 @@ export async function POST(request: NextRequest) {
 
     // Create a message record for one recipient and send it
     const sendOne = async (recipient: any) => {
+        // Parent's number first; the student's own number as a last resort
         const phone =
           type === "WHATSAPP"
-            ? recipient.guardianWhatsapp || recipient.guardianPhone
-            : recipient.guardianPhone;
+            ? recipient.guardianWhatsapp || recipient.guardianPhone || recipient.studentPhone
+            : recipient.guardianPhone || recipient.guardianWhatsapp || recipient.studentPhone;
         // The page personalises the text per parent (student name etc.)
         const text: string = recipient.personalizedMessage || content;
 

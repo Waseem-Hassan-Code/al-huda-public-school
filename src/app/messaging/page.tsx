@@ -74,6 +74,7 @@ interface Student {
   guardianName: string;
   guardianPhone: string;
   guardianWhatsapp?: string;
+  phone?: string;
   photo?: string;
   monthlyFee?: number;
   // Unpaid / partly paid vouchers (from the students list API)
@@ -352,10 +353,10 @@ export default function MessagingPage() {
       const matchesSearch =
         !searchQuery ||
         `${student.firstName} ${student.lastName}`.toLowerCase().includes(searchLower) ||
-        student.registrationNo.toLowerCase().includes(searchLower) ||
-        student.guardianName.toLowerCase().includes(searchLower) ||
-        student.guardianPhone.includes(searchQuery) ||
-        student.fatherName.toLowerCase().includes(searchLower);
+        (student.registrationNo ?? "").toLowerCase().includes(searchLower) ||
+        (student.guardianName ?? "").toLowerCase().includes(searchLower) ||
+        (student.guardianPhone ?? "").includes(searchQuery) ||
+        (student.fatherName ?? "").toLowerCase().includes(searchLower);
 
       const matchesClass =
         !selectedClass ||
@@ -438,6 +439,14 @@ export default function MessagingPage() {
       .replace(/{monthlyFee}/g, fee.monthlyFeeText);
   };
 
+  // Number a message would go to (parent first, then the student's own)
+  const contactFor = (st: Student, type: "whatsapp" | "sms") =>
+    (type === "whatsapp"
+      ? st.guardianWhatsapp || st.guardianPhone || st.phone
+      : st.guardianPhone || st.guardianWhatsapp || st.phone
+    )?.trim() || "";
+  const [noContact, setNoContact] = useState<{ missing: Student[]; sendable: Student[] } | null>(null);
+
   const handleSendMessage = async () => {
     if (selectedStudents.length === 0) {
       toast.error("Please select at least one recipient");
@@ -474,6 +483,18 @@ export default function MessagingPage() {
       }
     }
 
+    // Parents with no contact number can't be messaged: tell the user first
+    const missing = targets.filter((st) => !contactFor(st, messageType));
+    if (missing.length > 0) {
+      setNoContact({ missing, sendable: targets.filter((st) => !!contactFor(st, messageType)) });
+      return;
+    }
+
+    await sendTo(targets);
+  };
+
+  // Sends the message to these students' parents (all have a number)
+  const sendTo = async (targets: Student[]) => {
     if (messageType === "sms" && phoneStatus?.connected && !phoneStatus.supportsSilent && targets.length > 1) {
       toast.error("This phone needs someone to tap Send for every SMS. Select one parent at a time, or use WhatsApp for bulk messages.");
       return;
@@ -488,6 +509,7 @@ export default function MessagingPage() {
         guardianName: student.guardianName,
         guardianPhone: student.guardianPhone,
         guardianWhatsapp: student.guardianWhatsapp,
+        studentPhone: student.phone,
         personalizedMessage: personalizeMessage(student, message),
       }));
 
@@ -820,7 +842,12 @@ export default function MessagingPage() {
                               {student.class?.name} - {student.section?.name} | {student.registrationNo}
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
-                              Father: {student.fatherName} | Guardian: {student.guardianName} • {student.guardianPhone}
+                              Father: {student.fatherName || "-"} | Guardian: {student.guardianName || "-"} •{" "}
+                              {contactFor(student, messageType) || (
+                                <Box component="span" sx={{ color: "error.main", fontWeight: 600 }}>
+                                  No contact number
+                                </Box>
+                              )}
                             </Typography>
                           </Box>
                         }
@@ -1146,6 +1173,61 @@ export default function MessagingPage() {
           >
             {savingSettings ? "Saving..." : "Save Settings"}
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Parents without a contact number */}
+      <Dialog open={!!noContact} onClose={() => setNoContact(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <ErrorIcon color="warning" />
+          Parent contact info not available
+        </DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            {noContact && noContact.sendable.length === 0
+              ? noContact.missing.length === 1
+                ? "This student has no parent or guardian phone number saved, so the message can't be sent."
+                : "None of the selected students have a parent or guardian phone number saved, so the message can't be sent."
+              : `${noContact?.missing.length} of the selected students have no parent or guardian phone number saved. They will be skipped.`}
+          </Typography>
+          <List dense disablePadding sx={{ maxHeight: 220, overflow: "auto" }}>
+            {noContact?.missing.slice(0, 20).map((st) => (
+              <ListItem
+                key={st.id}
+                disableGutters
+                secondaryAction={
+                  <Button size="small" onClick={() => router.push(`/students/${st.id}/edit#guardian`)}>
+                    Add number
+                  </Button>
+                }
+              >
+                <ListItemText
+                  primary={`${st.firstName} ${st.lastName ?? ""}`.trim()}
+                  secondary={`${st.class?.name ?? ""}${st.section ? ` - ${st.section.name}` : ""} · ${st.registrationNo}`}
+                />
+              </ListItem>
+            ))}
+            {noContact && noContact.missing.length > 20 && (
+              <Typography variant="caption" color="text.secondary">
+                and {noContact.missing.length - 20} more
+              </Typography>
+            )}
+          </List>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setNoContact(null)}>{noContact?.sendable.length ? "Cancel" : "OK"}</Button>
+          {!!noContact?.sendable.length && (
+            <Button
+              variant="contained"
+              onClick={() => {
+                const list = noContact.sendable;
+                setNoContact(null);
+                void sendTo(list);
+              }}
+            >
+              Send to the other {noContact.sendable.length}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </MainLayout>

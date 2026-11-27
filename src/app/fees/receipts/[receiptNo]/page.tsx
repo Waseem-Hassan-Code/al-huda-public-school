@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Box, Button, CircularProgress, Paper } from "@mui/material";
 import { ArrowBack as BackIcon, Print as PrintIcon } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
-import { PrintHeader, PrintSheet, PrintTable } from "@/components/print/PrintBlocks";
+import { PrintFooter, PrintHeader, PrintSheet, PrintTable } from "@/components/print/PrintBlocks";
 import { monthYearLabel, rs, round2 } from "@/lib/fee-utils";
 
 interface Receipt {
@@ -28,8 +28,9 @@ interface Receipt {
     class?: { name: string } | null;
     section?: { name: string } | null;
   };
-  lines: { receiptNo: string; voucherNo: string; period: string; amount: number; voucherBalanceNow: number }[];
+  lines: { receiptNo: string; voucherNo: string; period: string; amount: number; discount?: number; voucherBalanceNow: number }[];
   total: number;
+  discount?: number;
   outstandingNow: number;
 }
 
@@ -72,8 +73,9 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
   }, [receipt]);
 
   const r = receipt;
-  // Everything owed before this payment = paid now + still outstanding
-  const duesBefore = r ? round2(r.total + r.outstandingNow) : 0;
+  // Everything owed before this payment = paid now + discount given + still outstanding
+  const discount = r?.discount ?? 0;
+  const duesBefore = r ? round2(r.total + discount + r.outstandingNow) : 0;
 
   return (
     <MainLayout>
@@ -133,7 +135,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
                 rows={[
                   ...r.lines.map((l) => ({
                     label: l.period === "Opening Balance" ? "Previous dues" : l.period,
-                    value: rs(l.amount),
+                    value: rs(round2(l.amount + (l.discount ?? 0))),
                   })),
                 ]}
               />
@@ -141,6 +143,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
               <PrintTable
                 rows={[
                   { label: `Total dues up to ${monthYearLabel(r.paymentDate)}`, value: rs(duesBefore) },
+                  ...(discount > 0 ? [{ label: "Discount", value: `- ${rs(discount)}` }] : []),
                   {
                     label: `Paid (${METHOD_LABELS[r.paymentMethod] ?? r.paymentMethod}${r.reference ? `, ${r.reference}` : ""})`,
                     value: rs(r.total),
@@ -149,11 +152,13 @@ export default function ReceiptPage({ params }: { params: Promise<{ receiptNo: s
                 ]}
               />
 
-              {r.remarks && <Box sx={{ fontSize: "12px", mb: 0.5 }}>Note: {r.remarks}</Box>}
-              <Box sx={{ display: "flex", justifyContent: "space-between", fontSize: "11px", mt: 1 }}>
-                <span>{r.receivedBy ? `Received by: ${r.receivedBy}` : ""}</span>
-                <span>Thank you!</span>
-              </Box>
+              {r.remarks && <Box sx={{ fontSize: "12px", mb: "4px" }}>Note: {r.remarks}</Box>}
+              <PrintFooter>
+                {r.receivedBy ? `Received by: ${r.receivedBy} · ` : ""}
+                {new Date(r.paymentDate).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" })}
+                <br />
+                Thank you!
+              </PrintFooter>
             </PrintSheet>
           </Paper>
         )}

@@ -1366,9 +1366,16 @@ export default function AdmissionPage() {
         />
       </Grid>
 
+      <Grid size={{ xs: 12 }}>
+        <Alert severity="info" variant="outlined" sx={{ py: 0.25, borderRadius: 2 }}>
+          The phone number below will be used to contact the parent in case of any emergency or complaint, and for fee
+          reminders. It&apos;s optional, but we recommend adding it.
+        </Alert>
+      </Grid>
+
       <Grid size={{ xs: 12, md: 6 }}>
         <TextField
-          label="Phone"
+          label="Phone (optional)"
           fullWidth
           value={formData.guardian.phone}
           onChange={(e) => {
@@ -1378,7 +1385,7 @@ export default function AdmissionPage() {
           }}
           placeholder="03XX-XXXXXXX"
           error={!!errors["guardian.phone"]}
-          helperText={errors["guardian.phone"] || "Format: 03XX-XXXXXXX"}
+          helperText={errors["guardian.phone"] || "Used for emergencies and complaints. Format: 03XX-XXXXXXX"}
         />
       </Grid>
 

@@ -1,5 +1,8 @@
 "use client";
 
+// App sidebar: school brand, grouped navigation with animated active marker,
+// smooth expand/collapse of sub-menus, and the signed-in user at the bottom.
+
 import React from "react";
 import {
   Drawer,
@@ -9,12 +12,12 @@ import {
   ListItemIcon,
   ListItemText,
   Box,
-  Avatar,
   Typography,
-  Divider,
   Tooltip,
   Collapse,
+  IconButton,
 } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
 import {
   Dashboard as DashboardIcon,
   People as PeopleIcon,
@@ -32,7 +35,6 @@ import {
   Settings as SettingsIcon,
   ManageAccounts as ManageAccountsIcon,
   History as HistoryIcon,
-  ExpandLess,
   ExpandMore,
   Assessment as AssessmentIcon,
   AccountBalance as AccountBalanceIcon,
@@ -40,8 +42,10 @@ import {
   Sync as SyncIcon,
   CalendarMonth as CalendarMonthIcon,
   AccountBalanceWallet as AccountBalanceWalletIcon,
+  Logout as LogoutIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { useAppSelector, useAppDispatch } from "@/store";
 import { toggleExpandedMenu } from "@/store/uiSlice";
@@ -51,12 +55,29 @@ import UserAvatar from "@/components/common/UserAvatar";
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
 
+const ACCENT = "#ffc857"; // warm gold accent on the navy sidebar
+
+const slideIn = keyframes`
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+`;
+const pulse = keyframes`
+  0%   { box-shadow: 0 0 0 0 rgba(76, 217, 100, 0.7); }
+  70%  { box-shadow: 0 0 0 6px rgba(76, 217, 100, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(76, 217, 100, 0); }
+`;
+
+// Menu items slide in once per page load, not on every navigation
+let introPlayed = false;
+
 interface MenuItem {
   text: string;
   icon: React.ReactNode;
   path?: string;
   permission?: Permission;
   children?: MenuItem[];
+  /** Group heading shown above this item */
+  section?: string;
 }
 
 interface UIState {
@@ -81,288 +102,234 @@ export default function Sidebar() {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { t } = useTranslation("common");
-  const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector(
-    (state) => state.ui as UIState
-  );
+  const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector((state) => state.ui as UIState);
   const { user } = useAppSelector((state) => state.auth as AuthState);
-
-  const handleMenuToggle = (menuText: string) => {
-    dispatch(toggleExpandedMenu(menuText));
-  };
+  const [animate] = React.useState(() => !introPlayed);
+  React.useEffect(() => {
+    introPlayed = true;
+  }, []);
 
   const menuItems: MenuItem[] = [
-    {
-      text: t("common.dashboard"),
-      icon: <DashboardIcon />,
-      path: "/dashboard",
-      permission: Permission.VIEW_DASHBOARD,
-    },
-    {
-      text: t("common.students"),
-      icon: <SchoolIcon />,
-      path: "/students",
-      permission: Permission.VIEW_STUDENTS,
-    },
+    { section: "Overview", text: t("common.dashboard"), icon: <DashboardIcon />, path: "/dashboard", permission: Permission.VIEW_DASHBOARD },
+    { section: "People", text: t("common.students"), icon: <SchoolIcon />, path: "/students", permission: Permission.VIEW_STUDENTS },
     {
       text: t("common.teachers"),
       icon: <PersonIcon />,
       permission: Permission.VIEW_TEACHERS,
       children: [
-        {
-          text: "Teachers List",
-          icon: <PersonIcon />,
-          path: "/teachers",
-          permission: Permission.VIEW_TEACHERS,
-        },
-        {
-          text: "Salary Management",
-          icon: <AccountBalanceIcon />,
-          path: "/salary",
-          permission: Permission.MANAGE_TEACHER_SALARY,
-        },
+        { text: "Teachers List", icon: <PersonIcon />, path: "/teachers", permission: Permission.VIEW_TEACHERS },
+        { text: "Salary Management", icon: <AccountBalanceIcon />, path: "/salary", permission: Permission.MANAGE_TEACHER_SALARY },
       ],
     },
     {
+      section: "Academics",
       text: "Academic",
       icon: <ClassIcon />,
       permission: Permission.VIEW_CLASSES,
       children: [
-        {
-          text: t("common.classes"),
-          icon: <ClassIcon />,
-          path: "/classes",
-          permission: Permission.VIEW_CLASSES,
-        },
-        {
-          text: t("common.sections"),
-          icon: <PeopleIcon />,
-          path: "/sections",
-          permission: Permission.VIEW_SECTIONS,
-        },
-        {
-          text: t("common.subjects"),
-          icon: <SubjectIcon />,
-          path: "/subjects",
-          permission: Permission.VIEW_SUBJECTS,
-        },
-        {
-          text: "Academic Sessions",
-          icon: <CalendarMonthIcon />,
-          path: "/sessions",
-          permission: Permission.VIEW_ACADEMIC_YEAR,
-        },
+        { text: t("common.classes"), icon: <ClassIcon />, path: "/classes", permission: Permission.VIEW_CLASSES },
+        { text: t("common.sections"), icon: <PeopleIcon />, path: "/sections", permission: Permission.VIEW_SECTIONS },
+        { text: t("common.subjects"), icon: <SubjectIcon />, path: "/subjects", permission: Permission.VIEW_SUBJECTS },
+        { text: "Academic Sessions", icon: <CalendarMonthIcon />, path: "/sessions", permission: Permission.VIEW_ACADEMIC_YEAR },
       ],
     },
-    {
-      text: t("common.fees"),
-      icon: <PaymentIcon />,
-      permission: Permission.VIEW_FEES,
-      children: [
-        {
-          text: t("common.feeVouchers"),
-          icon: <ReceiptIcon />,
-          path: "/fees/vouchers",
-          permission: Permission.VIEW_FEES,
-        },
-        {
-          text: t("common.payments"),
-          icon: <PaymentIcon />,
-          path: "/fees/payments",
-          permission: Permission.VIEW_FEES,
-        },
-        {
-          text: "Fee Structure",
-          icon: <AccountBalanceIcon />,
-          path: "/fees/structure",
-          permission: Permission.MANAGE_FEE_STRUCTURE,
-        },
-      ],
-    },
-    {
-      text: "Finance",
-      icon: <AccountBalanceWalletIcon />,
-      path: "/finance",
-      permission: Permission.VIEW_FINANCE,
-    },
-    {
-      text: t("common.attendance"),
-      icon: <EventNoteIcon />,
-      path: "/attendance",
-      permission: Permission.VIEW_ATTENDANCE,
-    },
+    { text: t("common.attendance"), icon: <EventNoteIcon />, path: "/attendance", permission: Permission.VIEW_ATTENDANCE },
     {
       text: t("common.exams"),
       icon: <AssignmentIcon />,
       permission: Permission.VIEW_EXAMS,
       children: [
-        {
-          text: "Examinations",
-          icon: <AssignmentIcon />,
-          path: "/exams",
-          permission: Permission.VIEW_EXAMS,
-        },
-        {
-          text: "Enter Marks",
-          icon: <GradeIcon />,
-          path: "/exams/marks",
-          permission: Permission.ENTER_MARKS,
-        },
-        {
-          text: t("common.results"),
-          icon: <AssessmentIcon />,
-          path: "/results",
-          permission: Permission.VIEW_RESULTS,
-        },
+        { text: "Examinations", icon: <AssignmentIcon />, path: "/exams", permission: Permission.VIEW_EXAMS },
+        { text: "Enter Marks", icon: <GradeIcon />, path: "/exams/marks", permission: Permission.ENTER_MARKS },
+        { text: t("common.results"), icon: <AssessmentIcon />, path: "/results", permission: Permission.VIEW_RESULTS },
       ],
     },
+    { text: t("common.timetable"), icon: <ScheduleIcon />, path: "/timetable", permission: Permission.VIEW_TIMETABLE },
     {
-      text: t("common.timetable"),
-      icon: <ScheduleIcon />,
-      path: "/timetable",
-      permission: Permission.VIEW_TIMETABLE,
+      section: "Finance",
+      text: t("common.fees"),
+      icon: <PaymentIcon />,
+      permission: Permission.VIEW_FEES,
+      children: [
+        { text: t("common.feeVouchers"), icon: <ReceiptIcon />, path: "/fees/vouchers", permission: Permission.VIEW_FEES },
+        { text: t("common.payments"), icon: <PaymentIcon />, path: "/fees/payments", permission: Permission.VIEW_FEES },
+        { text: "Fee Structure", icon: <AccountBalanceIcon />, path: "/fees/structure", permission: Permission.MANAGE_FEE_STRUCTURE },
+      ],
     },
-    {
-      text: t("common.complaints"),
-      icon: <ReportIcon />,
-      path: "/complaints",
-      permission: Permission.VIEW_COMPLAINTS,
-    },
-    {
-      text: "Messaging",
-      icon: <MessageIcon />,
-      path: "/messaging",
-      permission: Permission.SEND_MESSAGES,
-    },
-    {
-      text: t("common.reports"),
-      icon: <AssessmentIcon />,
-      path: "/reports",
-      permission: Permission.VIEW_REPORTS,
-    },
-    {
-      text: t("common.users"),
-      icon: <ManageAccountsIcon />,
-      path: "/users",
-      permission: Permission.VIEW_USERS,
-    },
-    {
-      text: "Transaction Logs",
-      icon: <HistoryIcon />,
-      path: "/logs",
-      permission: Permission.VIEW_LOGS,
-    },
+    { text: "Finance", icon: <AccountBalanceWalletIcon />, path: "/finance", permission: Permission.VIEW_FINANCE },
+    { section: "Communication", text: t("common.complaints"), icon: <ReportIcon />, path: "/complaints", permission: Permission.VIEW_COMPLAINTS },
+    { text: "Messaging", icon: <MessageIcon />, path: "/messaging", permission: Permission.SEND_MESSAGES },
+    { section: "Administration", text: t("common.reports"), icon: <AssessmentIcon />, path: "/reports", permission: Permission.VIEW_REPORTS },
+    { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
+    { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
     {
       text: t("common.settings"),
       icon: <SettingsIcon />,
       permission: Permission.VIEW_SETTINGS,
       children: [
-        {
-          text: "General Settings",
-          icon: <SettingsIcon />,
-          path: "/settings",
-          permission: Permission.VIEW_SETTINGS,
-        },
-        {
-          text: "Firebase Sync",
-          icon: <SyncIcon />,
-          path: "/settings/firebase-sync",
-          permission: Permission.VIEW_SETTINGS,
-        },
+        { text: "General Settings", icon: <SettingsIcon />, path: "/settings", permission: Permission.VIEW_SETTINGS },
+        { text: "Firebase Sync", icon: <SyncIcon />, path: "/settings/firebase-sync", permission: Permission.VIEW_SETTINGS },
       ],
     },
   ];
 
-  const filterMenuItems = (items: MenuItem[]): MenuItem[] => {
-    return items.filter((item) => {
-      if (item.children) {
-        const filteredChildren = filterMenuItems(item.children);
-        if (filteredChildren.length > 0) {
-          item.children = filteredChildren;
-          return true;
-        }
-        return false;
-      }
-      return (
-        !item.permission ||
-        (user?.role &&
-          hasPermission(user.role, item.permission, user.permissions))
-      );
+  const allowed = (item: MenuItem) =>
+    !item.permission || (!!user?.role && hasPermission(user.role, item.permission, user.permissions));
+
+  const filterMenuItems = (items: MenuItem[]): MenuItem[] =>
+    items
+      .map((item) => (item.children ? { ...item, children: filterMenuItems(item.children) } : item))
+      .filter((item) => (item.children ? item.children.length > 0 : allowed(item)));
+
+  // Section headings move to the first visible item of each group
+  const visible = (() => {
+    const list = filterMenuItems(menuItems);
+    let current: string | undefined;
+    let shown: string | undefined;
+    return list.map((item) => {
+      if (item.section) current = item.section;
+      const section = current !== shown ? current : undefined;
+      shown = current;
+      return { ...item, section };
     });
-  };
+  })();
 
-  const filteredMenuItems = filterMenuItems([...menuItems]);
+  // The most specific menu path that matches the current page (so /teachers/123
+  // highlights "Teachers List", and /exams/marks highlights only "Enter Marks")
+  const allPaths = visible.flatMap((i) => [i.path, ...(i.children ?? []).map((c) => c.path)]).filter(Boolean) as string[];
+  const activePath = allPaths
+    .filter((p) => pathname === p || pathname?.startsWith(p + "/"))
+    .sort((a, b) => b.length - a.length)[0];
+  const isPathActive = (path?: string) => !!path && path === activePath;
 
-  const renderMenuItem = (item: MenuItem, depth: number = 0) => {
-    const hasChildren = item.children && item.children.length > 0;
-    // Fix: Only match exact path OR if it's a child path that doesn't belong to a sibling
-    const isActive = item.path ? pathname === item.path : false;
-    // Check if any child is active to auto-expand the menu
-    const hasActiveChild =
-      hasChildren &&
-      item.children?.some(
-        (child) =>
-          child.path &&
-          (pathname === child.path || pathname?.startsWith(child.path + "/"))
-      );
-    // Use Redux state for expanded menus, auto-expand if has active child
+  let order = 0;
+  const intro = () =>
+    animate ? { animation: `${slideIn} 0.38s cubic-bezier(.2,.8,.2,1) both`, animationDelay: `${order++ * 28}ms` } : {};
+
+  const itemSx = (active: boolean, depth: number) => ({
+    position: "relative" as const,
+    borderRadius: "12px",
+    py: depth ? 0.9 : 1.15,
+    pl: sidebarCollapsed ? 1.5 : 1.75 + depth * 2.25,
+    pr: 1.25,
+    minHeight: depth ? 38 : 46,
+    justifyContent: sidebarCollapsed ? "center" : "flex-start",
+    color: active ? "#fff" : "rgba(255,255,255,0.78)",
+    background: active ? "linear-gradient(90deg, rgba(255,255,255,0.18), rgba(255,255,255,0.06))" : "transparent",
+    boxShadow: active ? "inset 0 0 0 1px rgba(255,255,255,0.08)" : "none",
+    transition: "background-color .25s ease, transform .25s ease, color .2s ease",
+    "&::before": {
+      content: '""',
+      position: "absolute",
+      left: 0,
+      top: "50%",
+      width: 4,
+      height: "60%",
+      borderRadius: "0 4px 4px 0",
+      background: `linear-gradient(180deg, ${ACCENT}, #ff9f43)`,
+      transform: `translateY(-50%) scaleY(${active ? 1 : 0})`,
+      transition: "transform .3s cubic-bezier(.2,.8,.2,1)",
+    },
+    "&:hover": {
+      backgroundColor: "rgba(255,255,255,0.09)",
+      color: "#fff",
+      transform: sidebarCollapsed ? "scale(1.06)" : "translateX(4px)",
+      "& .nav-icon": { transform: "scale(1.15)", color: active ? ACCENT : "#fff" },
+    },
+  });
+
+  const iconSx = (active: boolean, depth: number) => ({
+    minWidth: sidebarCollapsed ? 0 : depth ? 32 : 40,
+    color: active ? ACCENT : "rgba(255,255,255,0.7)",
+    transition: "transform .25s ease, color .2s ease",
+    "& svg": { fontSize: depth ? 19 : 22 },
+  });
+
+  const renderMenuItem = (item: MenuItem, depth = 0): React.ReactNode => {
+    const hasChildren = !!item.children?.length;
+    const isActive = isPathActive(item.path);
+    const hasActiveChild = hasChildren && item.children!.some((c) => isPathActive(c.path));
     const isOpen = expandedMenus[item.text] ?? hasActiveChild ?? false;
+
+    const heading =
+      depth === 0 && item.section ? (
+        sidebarCollapsed ? (
+          <Box key={`s-${item.section}`} sx={{ mx: 2.5, my: 1.25, borderTop: "1px solid rgba(255,255,255,0.1)" }} />
+        ) : (
+          <Typography
+            key={`s-${item.section}`}
+            sx={{
+              px: 3,
+              pt: 2,
+              pb: 0.75,
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: "1.4px",
+              textTransform: "uppercase",
+              color: "rgba(255,255,255,0.42)",
+              ...intro(),
+            }}
+          >
+            {item.section}
+          </Typography>
+        )
+      ) : null;
 
     if (hasChildren) {
       return (
         <React.Fragment key={item.text}>
-          <ListItem disablePadding sx={{ mb: 0.5, px: 1 }}>
-            <Tooltip
-              title={sidebarCollapsed ? item.text : ""}
-              placement="right"
-            >
+          {heading}
+          <ListItem disablePadding sx={{ mb: 0.4, px: 1.25, ...intro() }}>
+            <Tooltip title={sidebarCollapsed ? item.text : ""} placement="right" arrow>
               <ListItemButton
-                onClick={() => handleMenuToggle(item.text)}
+                onClick={() => dispatch(toggleExpandedMenu(item.text))}
                 sx={{
-                  borderRadius: 2,
-                  py: 1.5,
-                  pl: 2 + depth * 2,
-                  backgroundColor: hasActiveChild
-                    ? "rgba(255,255,255,0.08)"
-                    : "transparent",
-                  "&:hover": {
-                    backgroundColor: "rgba(255,255,255,0.1)",
-                  },
+                  ...itemSx(false, depth),
+                  ...(hasActiveChild ? { color: "#fff", backgroundColor: "rgba(255,255,255,0.06)" } : {}),
                 }}
               >
-                <ListItemIcon
-                  sx={{
-                    color: "rgba(255,255,255,0.7)",
-                    minWidth: 40,
-                  }}
-                >
+                <ListItemIcon className="nav-icon" sx={iconSx(!!hasActiveChild, depth)}>
                   {item.icon}
                 </ListItemIcon>
                 {!sidebarCollapsed && (
                   <>
                     <ListItemText
                       primary={item.text}
-                      primaryTypographyProps={{
-                        fontSize: "0.95rem",
-                        fontWeight: 400,
-                        color: "rgba(255,255,255,0.9)",
+                      primaryTypographyProps={{ fontSize: "0.92rem", fontWeight: hasActiveChild ? 600 : 500 }}
+                    />
+                    <ExpandMore
+                      sx={{
+                        fontSize: 20,
+                        color: "rgba(255,255,255,0.6)",
+                        transition: "transform .3s ease",
+                        transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
                       }}
                     />
-                    {isOpen ? (
-                      <ExpandLess sx={{ color: "rgba(255,255,255,0.7)" }} />
-                    ) : (
-                      <ExpandMore sx={{ color: "rgba(255,255,255,0.7)" }} />
-                    )}
                   </>
                 )}
               </ListItemButton>
             </Tooltip>
           </ListItem>
           {!sidebarCollapsed && (
-            <Collapse in={isOpen} timeout="auto" unmountOnExit>
-              <List component="div" disablePadding>
-                {item.children!.map((child) =>
-                  renderMenuItem(child, depth + 1)
-                )}
+            <Collapse in={isOpen} timeout={280} unmountOnExit>
+              <List
+                component="div"
+                disablePadding
+                sx={{
+                  position: "relative",
+                  mb: 0.5,
+                  "&::before": {
+                    content: '""',
+                    position: "absolute",
+                    left: 34,
+                    top: 4,
+                    bottom: 8,
+                    width: "1px",
+                    background: "rgba(255,255,255,0.12)",
+                  },
+                }}
+              >
+                {item.children!.map((child) => renderMenuItem(child, depth + 1))}
               </List>
             </Collapse>
           )}
@@ -370,63 +337,34 @@ export default function Sidebar() {
       );
     }
 
+    const active = isActive;
     return (
-      <ListItem key={item.path} disablePadding sx={{ mb: 0.5, px: 1 }}>
-        <Tooltip title={sidebarCollapsed ? item.text : ""} placement="right">
-          <ListItemButton
-            onClick={() => item.path && router.push(item.path)}
-            sx={{
-              borderRadius: 2,
-              py: 1.5,
-              pl: 2 + depth * 2,
-              backgroundColor: isActive
-                ? "rgba(255,255,255,0.15)"
-                : "transparent",
-              "&:hover": {
-                backgroundColor: "rgba(255,255,255,0.1)",
-              },
-              transition: "all 0.2s ease",
-            }}
-          >
-            <ListItemIcon
-              sx={{
-                color: isActive ? "#90caf9" : "rgba(255,255,255,0.7)",
-                minWidth: 40,
-              }}
-            >
-              {item.icon}
-            </ListItemIcon>
-            {!sidebarCollapsed && (
-              <>
+      <React.Fragment key={item.path}>
+        {heading}
+        <ListItem disablePadding sx={{ mb: 0.4, px: 1.25, ...(depth === 0 ? intro() : {}) }}>
+          <Tooltip title={sidebarCollapsed ? item.text : ""} placement="right" arrow>
+            <ListItemButton onClick={() => item.path && router.push(item.path)} sx={itemSx(active, depth)}>
+              <ListItemIcon className="nav-icon" sx={iconSx(active, depth)}>
+                {item.icon}
+              </ListItemIcon>
+              {!sidebarCollapsed && (
                 <ListItemText
                   primary={item.text}
                   primaryTypographyProps={{
-                    fontSize: "0.95rem",
-                    fontWeight: isActive ? 600 : 400,
-                    color: isActive ? "#fff" : "rgba(255,255,255,0.9)",
+                    fontSize: depth ? "0.86rem" : "0.92rem",
+                    fontWeight: active ? 700 : 500,
+                    noWrap: true,
                   }}
                 />
-                {isActive && (
-                  <Box
-                    sx={{
-                      width: 4,
-                      height: 20,
-                      borderRadius: 2,
-                      backgroundColor: "#90caf9",
-                    }}
-                  />
-                )}
-              </>
-            )}
-          </ListItemButton>
-        </Tooltip>
-      </ListItem>
+              )}
+            </ListItemButton>
+          </Tooltip>
+        </ListItem>
+      </React.Fragment>
     );
   };
 
-  const currentDrawerWidth = sidebarCollapsed
-    ? collapsedDrawerWidth
-    : drawerWidth;
+  const currentDrawerWidth = sidebarCollapsed ? collapsedDrawerWidth : drawerWidth;
 
   return (
     <Drawer
@@ -436,119 +374,144 @@ export default function Sidebar() {
       sx={{
         width: currentDrawerWidth,
         flexShrink: 0,
+        transition: "width .3s cubic-bezier(.2,.8,.2,1)",
         "& .MuiDrawer-paper": {
           width: currentDrawerWidth,
           boxSizing: "border-box",
-          background: "linear-gradient(180deg, #1a237e 0%, #283593 100%)",
           color: "#fff",
           borderRight: "none",
-          transition: "width 0.3s ease",
           overflowX: "hidden",
+          transition: "width .3s cubic-bezier(.2,.8,.2,1) !important",
+          background:
+            "radial-gradient(120% 60% at 0% 0%, rgba(47,111,209,0.45) 0%, rgba(47,111,209,0) 60%), linear-gradient(180deg, #0b1f47 0%, #0e2a5e 55%, #0b1f47 100%)",
+          boxShadow: "4px 0 24px rgba(11,31,71,0.25)",
         },
       }}
     >
-      {/* School Name Section */}
+      {/* Brand */}
       <Box
+        onClick={() => router.push("/dashboard")}
         sx={{
-          p: sidebarCollapsed ? 1.5 : 2,
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
-          borderBottom: "1px solid rgba(255,255,255,0.1)",
-          minHeight: 64,
+          gap: 1.5,
+          px: sidebarCollapsed ? 0 : 2.25,
+          justifyContent: sidebarCollapsed ? "center" : "flex-start",
+          minHeight: 72,
+          cursor: "pointer",
+          borderBottom: "1px solid rgba(255,255,255,0.08)",
+          "&:hover .brand-logo": { transform: "rotate(-8deg) scale(1.06)" },
         }}
       >
+        <Box
+          className="brand-logo"
+          sx={{
+            width: 44,
+            height: 44,
+            borderRadius: "50%",
+            bgcolor: "#fff",
+            p: "3px",
+            flexShrink: 0,
+            boxShadow: `0 0 0 3px rgba(255,200,87,0.35), 0 6px 16px rgba(0,0,0,0.3)`,
+            transition: "transform .4s cubic-bezier(.2,.8,.2,1)",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/print-logo.png" alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        </Box>
         {!sidebarCollapsed && (
-          <Box sx={{ textAlign: "center", width: "100%" }}>
-            <Typography
-              variant="subtitle1"
-              sx={{
-                color: "rgba(255,255,255,0.95)",
-                display: "block",
-                fontWeight: 600,
-                fontSize: "0.85rem",
-                lineHeight: 1.3,
-              }}
-            >
-              Al-Huda Public School
+          <Box sx={{ minWidth: 0, animation: `${slideIn} .35s ease both` }}>
+            <Typography sx={{ fontWeight: 800, fontSize: "1.02rem", lineHeight: 1.15, letterSpacing: "0.3px" }}>
+              Al-Huda
             </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                color: "rgba(255,255,255,0.6)",
-                display: "block",
-                fontSize: "0.65rem",
-                mt: 0.5,
-              }}
-            >
-              Management System
+            <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.25 }} noWrap>
+              Public School &amp; College
             </Typography>
           </Box>
         )}
       </Box>
 
-      {/* Navigation Items */}
-      <Box sx={{ flex: 1, py: 2, overflowY: "auto", overflowX: "hidden" }}>
-        <List>{filteredMenuItems.map((item) => renderMenuItem(item))}</List>
-      </Box>
-
-      <Divider sx={{ borderColor: "rgba(255,255,255,0.1)" }} />
-
-      {/* User Profile Section */}
+      {/* Navigation */}
       <Box
         sx={{
-          p: sidebarCollapsed ? 1 : 2,
-          cursor: "pointer",
-          "&:hover": {
-            backgroundColor: "rgba(255,255,255,0.05)",
-          },
-          transition: "all 0.2s ease",
+          flex: 1,
+          py: 1,
+          overflowY: "auto",
+          overflowX: "hidden",
+          "&::-webkit-scrollbar": { width: 6 },
+          "&::-webkit-scrollbar-thumb": { background: "rgba(255,255,255,0.15)", borderRadius: 3 },
+          "&::-webkit-scrollbar-thumb:hover": { background: "rgba(255,255,255,0.3)" },
         }}
-        onClick={() => router.push("/profile")}
       >
+        <List disablePadding>{visible.map((item) => renderMenuItem(item))}</List>
+      </Box>
+
+      {/* User */}
+      <Box sx={{ p: 1.25, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
         <Box
+          onClick={() => router.push("/profile")}
           sx={{
             display: "flex",
             alignItems: "center",
-            gap: sidebarCollapsed ? 0 : 2,
+            gap: 1.25,
+            p: sidebarCollapsed ? 0.75 : 1.25,
+            borderRadius: "14px",
+            cursor: "pointer",
             justifyContent: sidebarCollapsed ? "center" : "flex-start",
+            background: "rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.08)",
+            transition: "background .25s ease, transform .25s ease",
+            "&:hover": { background: "rgba(255,255,255,0.11)", transform: "translateY(-1px)" },
           }}
         >
-          <UserAvatar
-            src={user?.avatar}
-            name={user?.name}
-            size={sidebarCollapsed ? 36 : 45}
-            sx={{
-              border: "2px solid rgba(255,255,255,0.3)",
-            }}
-          />
+          <Box sx={{ position: "relative", flexShrink: 0 }}>
+            <UserAvatar
+              src={user?.avatar}
+              name={user?.name}
+              size={sidebarCollapsed ? 36 : 40}
+              sx={{ border: "2px solid rgba(255,255,255,0.35)" }}
+            />
+            <Box
+              sx={{
+                position: "absolute",
+                right: 0,
+                bottom: 1,
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                bgcolor: "#4cd964",
+                border: "2px solid #0e2a5e",
+                animation: `${pulse} 2.2s infinite`,
+              }}
+            />
+          </Box>
           {!sidebarCollapsed && (
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography
-                variant="body2"
-                sx={{
-                  fontWeight: 600,
-                  color: "#fff",
-                  textOverflow: "ellipsis",
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {user?.name || "User"}
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "rgba(255,255,255,0.7)",
-                  textOverflow: "ellipsis",
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  display: "block",
-                }}
-              >
-                {user?.role?.replace("_", " ") || "User"}
-              </Typography>
-            </Box>
+            <>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>
+                  {user?.name || "User"}
+                </Typography>
+                <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.6)", textTransform: "capitalize" }} noWrap component="div">
+                  {user?.role?.replace(/_/g, " ").toLowerCase() || "user"}
+                </Typography>
+              </Box>
+              <Tooltip title="Log out">
+                <IconButton
+                  size="small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    signOut({ redirect: true, callbackUrl: "/login" });
+                  }}
+                  sx={{
+                    color: "rgba(255,255,255,0.65)",
+                    transition: "all .2s",
+                    "&:hover": { color: "#ff8a80", bgcolor: "rgba(255,138,128,0.12)" },
+                  }}
+                >
+                  <LogoutIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </>
           )}
         </Box>
       </Box>

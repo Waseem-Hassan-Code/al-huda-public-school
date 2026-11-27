@@ -1,32 +1,48 @@
 "use client";
 
 // Building blocks for 80 mm thermal printouts (receipts, balance statements,
-// vouchers): school header and bordered, bold tables that stay readable on paper.
+// vouchers). Tuned for thermal paper:
+//  - pure black on white, no grey fills (grey prints as speckled dots)
+//  - Verdana/Tahoma bold: wide, open letters that stay sharp at small sizes
+//  - the sheet fills the full printable width of the roll when printing
 
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
 
 export const SCHOOL_NAME = "Al-Huda Public School and College Meithakheil";
+export const PRINT_FONT = 'Verdana, Tahoma, "DejaVu Sans", Arial, sans-serif';
 
+/** School logo beside the name, then the boxed title (e.g. FEE RECEIPT). */
 export function PrintHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <Box sx={{ textAlign: "center", mb: 1 }}>
-      <Box sx={{ fontWeight: 900, fontSize: "15px", textTransform: "uppercase", lineHeight: 1.25 }}>{SCHOOL_NAME}</Box>
-      <Box
-        sx={{
-          display: "inline-block",
-          mt: 0.75,
-          px: 1.5,
-          py: 0.25,
-          border: "2px solid #000",
-          fontWeight: 900,
-          fontSize: "14px",
-          letterSpacing: 1,
-        }}
-      >
-        {title}
+    <Box sx={{ mb: "6px" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: "6px", pb: "5px", borderBottom: "2px solid #000" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/print-logo-bw.png" alt="" style={{ width: "15mm", height: "15mm", objectFit: "contain", flexShrink: 0 }} />
+        <Box sx={{ flex: 1, textAlign: "center" }}>
+          <Box sx={{ fontWeight: 900, fontSize: "15px", textTransform: "uppercase", lineHeight: 1.2, letterSpacing: "0.2px" }}>
+            {SCHOOL_NAME}
+          </Box>
+        </Box>
       </Box>
-      {subtitle && <Box sx={{ mt: 0.5, fontSize: "12px", fontWeight: 700 }}>{subtitle}</Box>}
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", mt: "6px" }}>
+        <Box
+          sx={{
+            px: "8px",
+            py: "2px",
+            bgcolor: "#000",
+            color: "#fff",
+            fontWeight: 900,
+            fontSize: "14px",
+            letterSpacing: "1px",
+            WebkitPrintColorAdjust: "exact",
+            printColorAdjust: "exact",
+          }}
+        >
+          {title}
+        </Box>
+        {subtitle && <Box sx={{ fontSize: "12.5px", fontWeight: 700, textAlign: "right" }}>{subtitle}</Box>}
+      </Box>
     </Box>
   );
 }
@@ -34,15 +50,15 @@ export function PrintHeader({ title, subtitle }: { title: string; subtitle?: str
 export interface PrintRow {
   label: ReactNode;
   value?: ReactNode;
-  /** Highlighted total row */
+  /** Highlighted total row (white on black) */
   total?: boolean;
   /** Smaller detail row */
   muted?: boolean;
 }
 
 const cell = {
-  border: "1px solid #000",
-  padding: "3px 5px",
+  border: "1.5px solid #000",
+  padding: "4px 6px",
   verticalAlign: "top",
 } as const;
 
@@ -54,10 +70,10 @@ export function PrintTable({ rows, header }: { rows: PrintRow[]; header?: [strin
       sx={{
         width: "100%",
         borderCollapse: "collapse",
-        mb: 1,
-        fontSize: "13px",
+        mb: "6px",
+        fontSize: "13.5px",
         fontWeight: 700,
-        "@media print": { fontSize: "14px" },
+        color: "#000",
         WebkitPrintColorAdjust: "exact",
         printColorAdjust: "exact",
       }}
@@ -65,65 +81,69 @@ export function PrintTable({ rows, header }: { rows: PrintRow[]; header?: [strin
       {header && (
         <thead>
           <tr>
-            <Box component="th" sx={{ ...cell, textAlign: "left", bgcolor: "#e0e0e0", fontWeight: 900 }}>
+            <Box component="th" sx={{ ...cell, borderBottom: "2.5px solid #000", textAlign: "left", fontWeight: 900 }}>
               {header[0]}
             </Box>
-            <Box component="th" sx={{ ...cell, textAlign: "right", bgcolor: "#e0e0e0", fontWeight: 900, whiteSpace: "nowrap" }}>
+            <Box
+              component="th"
+              sx={{ ...cell, borderBottom: "2.5px solid #000", textAlign: "right", fontWeight: 900, whiteSpace: "nowrap" }}
+            >
               {header[1]}
             </Box>
           </tr>
         </thead>
       )}
       <tbody>
-        {rows.map((r, i) => (
-          <tr key={i}>
-            <Box
-              component="td"
-              colSpan={r.value === undefined ? 2 : 1}
-              sx={{
-                ...cell,
-                fontWeight: r.total ? 900 : 700,
-                fontSize: r.muted ? "11px" : r.total ? "15px" : undefined,
-                bgcolor: r.total ? "#e0e0e0" : undefined,
-              }}
-            >
-              {r.label}
-            </Box>
-            {r.value !== undefined && (
-              <Box
-                component="td"
-                sx={{
-                  ...cell,
-                  textAlign: "right",
-                  whiteSpace: "nowrap",
-                  fontWeight: r.total ? 900 : 700,
-                  fontSize: r.muted ? "11px" : r.total ? "15px" : undefined,
-                  bgcolor: r.total ? "#e0e0e0" : undefined,
-                }}
-              >
-                {r.value}
+        {rows.map((r, i) => {
+          const style = {
+            ...cell,
+            fontWeight: r.total ? 900 : 700,
+            fontSize: r.muted ? "11.5px" : r.total ? "15.5px" : undefined,
+            ...(r.total ? { bgcolor: "#000", color: "#fff" } : {}),
+          };
+          return (
+            <tr key={i}>
+              <Box component="td" colSpan={r.value === undefined ? 2 : 1} sx={style}>
+                {r.label}
               </Box>
-            )}
-          </tr>
-        ))}
+              {r.value !== undefined && (
+                <Box component="td" sx={{ ...style, textAlign: "right", whiteSpace: "nowrap" }}>
+                  {r.value}
+                </Box>
+              )}
+            </tr>
+          );
+        })}
       </tbody>
     </Box>
   );
 }
 
-/** Outer 80 mm box. `id` hooks into the print CSS (e.g. payment-receipt-print). */
+/** Small centred footer line(s). */
+export function PrintFooter({ children }: { children: ReactNode }) {
+  return (
+    <Box sx={{ borderTop: "1.5px dashed #000", pt: "4px", mt: "2px", fontSize: "11.5px", fontWeight: 700, textAlign: "center" }}>
+      {children}
+    </Box>
+  );
+}
+
+/** Outer sheet: 80 mm on screen, full printable width of the roll when printed. */
 export function PrintSheet({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <Box
       id={id}
+      className="print-target"
       sx={{
         width: "80mm",
+        boxSizing: "border-box",
         p: "8px",
         bgcolor: "#fff",
         color: "#000",
-        fontFamily: "Arial, Helvetica, sans-serif",
+        fontFamily: PRINT_FONT,
         fontWeight: 700,
         lineHeight: 1.35,
+        "@media print": { width: "100% !important", p: "0 1mm 1mm !important", m: "0 !important" },
       }}
     >
       {children}

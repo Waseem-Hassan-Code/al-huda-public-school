@@ -127,7 +127,12 @@ export async function POST(request: NextRequest) {
 
     let { studentId } = body;
 
-    if (!amount || amount <= 0) {
+    // Optional discount given at the counter: { discountType: "PERCENT" | "FLAT", discountValue }
+    const discountValue = parseFloat(body.discountValue) || 0;
+    const discount =
+      discountValue > 0 ? { type: (body.discountType === "PERCENT" ? "PERCENT" : "FLAT") as "PERCENT" | "FLAT", value: discountValue } : null;
+
+    if (!(parseFloat(amount) > 0) && !discount) {
       return NextResponse.json(
         { error: "A valid payment amount is required" },
         { status: 400 }
@@ -157,12 +162,13 @@ export async function POST(request: NextRequest) {
 
     const result = await processPaymentFIFO({
       studentId,
-      amount: parseFloat(amount),
+      amount: parseFloat(amount) || 0,
       paymentMethod: paymentMethod || "CASH",
       paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
       reference,
       remarks: notes ?? null,
       createdById: session.user.id,
+      discount,
     });
 
     // Audit log for the entire payment event
@@ -176,12 +182,15 @@ export async function POST(request: NextRequest) {
         studentId,
         totalAmount: amount,
         totalApplied: result.totalApplied,
+        totalDiscount: result.totalDiscount,
+        discount,
         paymentMethod: paymentMethod || "CASH",
         allocations: result.allocations.map((a) => ({
           voucherNo: a.voucherNo,
           month: a.month,
           year: a.year,
           applied: a.appliedAmount,
+          discount: a.discountApplied,
           remainingBalance: a.newBalanceDue,
           status: a.newStatus,
           receipt: a.receiptNo,
@@ -195,6 +204,7 @@ export async function POST(request: NextRequest) {
         receiptNumber: result.primaryReceiptNo,
         primaryReceiptNo: result.primaryReceiptNo,
         totalApplied: result.totalApplied,
+        totalDiscount: result.totalDiscount,
         allocations: result.allocations,
         outstandingAfter: result.outstandingAfter,
         message: `Payment of ${result.totalApplied} recorded. Receipt: ${result.primaryReceiptNo}`,

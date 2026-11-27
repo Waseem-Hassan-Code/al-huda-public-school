@@ -120,7 +120,12 @@ export async function POST(request: NextRequest) {
     const { voucherId, amount, paymentMethod, reference, remarks } = body;
     let { studentId } = body;
 
-    if (!amount || amount <= 0) {
+    // Optional discount given at the counter: { discountType: "PERCENT" | "FLAT", discountValue }
+    const discountValue = parseFloat(body.discountValue) || 0;
+    const discount =
+      discountValue > 0 ? { type: (body.discountType === "PERCENT" ? "PERCENT" : "FLAT") as "PERCENT" | "FLAT", value: discountValue } : null;
+
+    if (!(parseFloat(amount) > 0) && !discount) {
       return NextResponse.json(
         { error: "Student ID, Voucher ID and valid amount are required" },
         { status: 400 }
@@ -148,12 +153,13 @@ export async function POST(request: NextRequest) {
 
     const result = await processPaymentFIFO({
       studentId,
-      amount: parseFloat(amount),
+      amount: parseFloat(amount) || 0,
       paymentMethod: paymentMethod || "CASH",
       paymentDate: new Date(),
       reference: reference ?? null,
       remarks: remarks ?? null,
       createdById: session.user.id,
+      discount,
     });
 
     // Return a response shape compatible with the existing UI
@@ -169,6 +175,7 @@ export async function POST(request: NextRequest) {
         paymentMethod: paymentMethod || "CASH",
         reference,
         totalApplied: result.totalApplied,
+        totalDiscount: result.totalDiscount,
         allocations: result.allocations,
         outstandingAfter: result.outstandingAfter,
         message: `Payment of ${result.totalApplied} recorded. Receipt: ${result.primaryReceiptNo}`,

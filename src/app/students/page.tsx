@@ -22,6 +22,15 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Card,
+  CardContent,
+  CircularProgress,
+  Divider,
+  Grid,
+  Pagination,
+  ToggleButton,
+  ToggleButtonGroup,
+  alpha,
 } from "@mui/material";
 import {
   Add as AddIcon,
@@ -33,11 +42,15 @@ import {
   Unarchive as UnarchiveIcon,
   FilterList as FilterIcon,
   Download as DownloadIcon,
+  Phone as PhoneIcon,
+  School as SchoolIcon,
+  ViewList as ViewListIcon,
+  GridView as GridViewIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import StatusBadge from "@/components/common/StatusBadge";
-import { formatDate, getInitials, debounce, formatName } from "@/lib/utils";
+import { debounce, formatName } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
@@ -110,6 +123,23 @@ export default function StudentsPage() {
   const [classes, setClasses] = useState<ClassOption[]>([]);
   // Archive / restore / permanent delete
   const [lifecycle, setLifecycle] = useState<{ mode: LifecycleMode; student: Student } | null>(null);
+  // Table by default; the choice is remembered on this computer
+  const [view, setView] = useState<"table" | "cards">("table");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("students.view") === "cards") setView("cards");
+    } catch {
+      // storage unavailable: keep the default
+    }
+  }, []);
+  const changeView = (v: "table" | "cards") => {
+    setView(v);
+    try {
+      localStorage.setItem("students.view", v);
+    } catch {
+      // ignore
+    }
+  };
 
   // Permission checks
   const canCreateStudent = can(Permission.CREATE_STUDENT);
@@ -217,56 +247,101 @@ export default function StudentsPage() {
     });
   };
 
+  const initials = (s: Student) => `${s.firstName?.[0] ?? ""}${s.lastName?.[0] ?? ""}`.toUpperCase() || "?";
+  const duesOf = (s: Student) => (s.feeVouchers ?? []).reduce((n, v) => n + (v.balanceDue || 0), 0);
+  const avatarColor = (s: Student) => (s.gender === "FEMALE" ? "#ad1457" : "#1a4a9c");
+
+  const Badges = ({ row }: { row: Student }) => (
+    <>
+      {missingDetails(row).length > 0 && (
+        <Tooltip title={`Missing: ${missingDetails(row).join(", ")}`}>
+          <Chip
+            label="Incomplete"
+            size="small"
+            color="warning"
+            variant="outlined"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/students/${row.id}/edit`);
+            }}
+            sx={{ height: 20, fontSize: "0.65rem", fontWeight: 700 }}
+          />
+        </Tooltip>
+      )}
+      {isDefaulter(row) && <Chip label="Defaulter" size="small" color="error" sx={{ height: 20, fontSize: "0.65rem", fontWeight: 700 }} />}
+    </>
+  );
+
+  const DuesChip = ({ row }: { row: Student }) => {
+    const dues = duesOf(row);
+    return dues > 0 ? (
+      <Chip
+        size="small"
+        label={`Rs. ${Math.round(dues).toLocaleString()}`}
+        sx={{ fontWeight: 700, bgcolor: alpha("#d32f2f", 0.1), color: "#c62828" }}
+      />
+    ) : (
+      <Chip size="small" label="Clear" sx={{ fontWeight: 700, bgcolor: alpha("#2e7d32", 0.1), color: "#2e7d32" }} />
+    );
+  };
+
+  const Actions = ({ row }: { row: Student }) => (
+    <Box sx={{ display: "flex", gap: 0.25 }} onClick={(e) => e.stopPropagation()}>
+      <Tooltip title="View profile">
+        <IconButton size="small" onClick={() => router.push(`/students/${row.id}`)}>
+          <ViewIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      {canUpdateStudent && (
+        <Tooltip title="Edit">
+          <IconButton size="small" onClick={() => router.push(`/students/${row.id}/edit`)}>
+            <EditIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+      {canUpdateStudent &&
+        (row.status === "INACTIVE" ? (
+          <Tooltip title="Restore (make active)">
+            <IconButton size="small" color="success" onClick={() => setLifecycle({ mode: "restore", student: row })}>
+              <UnarchiveIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        ) : (
+          <Tooltip title="Archive (deactivate, keep records)">
+            <IconButton size="small" color="warning" onClick={() => setLifecycle({ mode: "archive", student: row })}>
+              <ArchiveIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        ))}
+      {canDeleteStudent && (
+        <Tooltip title="Delete permanently">
+          <IconButton size="small" color="error" onClick={() => setLifecycle({ mode: "delete", student: row })}>
+            <DeleteIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+    </Box>
+  );
+
   const columns: SimpleColumn<Student>[] = [
     {
       id: "name",
       label: "Student",
-      minWidth: 220,
+      minWidth: 240,
       renderCell: (row: Student) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <Avatar
             src={row.photo || undefined}
-            sx={{
-              width: 40,
-              height: 40,
-              fontSize: 16,
-              bgcolor: "primary.main",
-            }}
+            sx={{ width: 40, height: 40, fontSize: 15, fontWeight: 700, bgcolor: avatarColor(row) }}
           >
-            {getInitials(row.firstName, row.lastName)}
+            {initials(row)}
           </Avatar>
-          <Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Typography variant="body2" fontWeight="600">
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
+              <Typography variant="body2" fontWeight={700}>
                 {formatName(row.firstName, row.lastName)}
               </Typography>
-              {missingDetails(row).length > 0 && (
-                <Tooltip title={`Missing: ${missingDetails(row).join(", ")}`}>
-                  <Chip
-                    label="Incomplete"
-                    size="small"
-                    color="warning"
-                    variant="outlined"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/students/${row.id}/edit`);
-                    }}
-                    sx={{ height: "20px", fontSize: "0.65rem", fontWeight: "bold" }}
-                  />
-                </Tooltip>
-              )}
-              {isDefaulter(row) && (
-                <Chip
-                  label="Defaulter"
-                  size="small"
-                  color="error"
-                  sx={{
-                    height: "20px",
-                    fontSize: "0.65rem",
-                    fontWeight: "bold",
-                  }}
-                />
-              )}
+              <Badges row={row} />
             </Box>
             <Typography variant="caption" color="text.secondary">
               {row.registrationNo}
@@ -279,41 +354,46 @@ export default function StudentsPage() {
       id: "class",
       label: "Class",
       minWidth: 120,
-      renderCell: (row: Student) => (
-        <Chip
-          label={`${row.class?.name || "-"} - ${row.section?.name || "-"}`}
-          size="small"
-          variant="outlined"
-        />
-      ),
+      renderCell: (row: Student) =>
+        row.class ? (
+          <Chip
+            label={`${row.class.name}${row.section ? ` · ${row.section.name}` : ""}`}
+            size="small"
+            sx={{ fontWeight: 600, bgcolor: alpha("#1a4a9c", 0.08), color: "#1a4a9c" }}
+          />
+        ) : (
+          <Typography variant="body2" color="text.disabled">
+            Not assigned
+          </Typography>
+        ),
     },
     {
       id: "guardian",
       label: "Guardian",
-      minWidth: 180,
+      minWidth: 190,
       renderCell: (row: Student) => (
-        <Typography variant="body2">
-          {row.guardianName
-            ? `${row.guardianName} (${row.guardianRelation})`
-            : "-"}
-        </Typography>
+        <Box>
+          <Typography variant="body2" fontWeight={500}>
+            {row.guardianName || "-"}
+            {row.guardianName && row.guardianRelation ? (
+              <Typography component="span" variant="caption" color="text.secondary">
+                {" "}
+                ({row.guardianRelation.toLowerCase()})
+              </Typography>
+            ) : null}
+          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
+            <PhoneIcon sx={{ fontSize: 13 }} />
+            <Typography variant="caption">{row.guardianPhone || row.phone || "-"}</Typography>
+          </Box>
+        </Box>
       ),
     },
     {
-      id: "phone",
-      label: "Phone",
-      minWidth: 130,
-      renderCell: (row: Student) => (
-        <Typography variant="body2">
-          {row.guardianPhone || row.phone || "-"}
-        </Typography>
-      ),
-    },
-    {
-      id: "dateOfBirth",
-      label: "Date of Birth",
-      minWidth: 120,
-      renderCell: (row: Student) => formatDate(row.dateOfBirth),
+      id: "dues",
+      label: "Dues",
+      minWidth: 110,
+      renderCell: (row: Student) => <DuesChip row={row} />,
     },
     {
       id: "status",
@@ -323,96 +403,56 @@ export default function StudentsPage() {
     },
     {
       id: "actions",
-      label: "Actions",
+      label: "",
       minWidth: 150,
-      renderCell: (row: Student) => (
-        <Box sx={{ display: "flex", gap: 0.5 }}>
-          <Tooltip title="View">
-            <IconButton
-              size="small"
-              onClick={() => router.push(`/students/${row.id}`)}
-            >
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {canUpdateStudent && (
-            <Tooltip title="Edit">
-              <IconButton
-                size="small"
-                onClick={() => router.push(`/students/${row.id}/edit`)}
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {canUpdateStudent &&
-            (row.status === "INACTIVE" ? (
-              <Tooltip title="Restore (make active)">
-                <IconButton
-                  size="small"
-                  color="success"
-                  onClick={() => setLifecycle({ mode: "restore", student: row })}
-                >
-                  <UnarchiveIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            ) : (
-              <Tooltip title="Archive (deactivate, keep records)">
-                <IconButton
-                  size="small"
-                  color="warning"
-                  onClick={() => setLifecycle({ mode: "archive", student: row })}
-                >
-                  <ArchiveIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            ))}
-          {canDeleteStudent && (
-            <Tooltip title="Delete permanently">
-              <IconButton
-                size="small"
-                color="error"
-                onClick={() => setLifecycle({ mode: "delete", student: row })}
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Box>
-      ),
+      align: "right",
+      renderCell: (row: Student) => <Actions row={row} />,
     },
   ];
 
   const selectedClass = classes.find((c) => c.id === classFilter);
   const sections = selectedClass?.sections || [];
+  const filtersOn = !!(classFilter || sectionFilter || statusFilter || incompleteFilter);
 
   return (
     <MainLayout>
-      <Box sx={{ p: 3 }}>
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
         {/* Header */}
-        <Box
+        <Paper
+          elevation={0}
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
+            p: { xs: 2.5, md: 3 },
             mb: 3,
+            borderRadius: 3,
+            color: "white",
+            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            display: "flex",
+            alignItems: { xs: "flex-start", md: "center" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", md: "row" },
+            gap: 2,
           }}
         >
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Students
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {selectedSession
-                ? `Students enrolled in session ${selectedSession.name}`
-                : "Manage student records and admissions"}
-            </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <Avatar sx={{ width: 52, height: 52, bgcolor: "rgba(255,255,255,0.15)" }}>
+              <SchoolIcon />
+            </Avatar>
+            <Box>
+              <Typography variant="h4" fontWeight={800}>
+                Students
+              </Typography>
+              <Typography sx={{ opacity: 0.85 }}>
+                {selectedSession ? `Session ${selectedSession.name}` : "All sessions"}
+                {!loading ? ` · ${total.toLocaleString()} student${total === 1 ? "" : "s"}${filtersOn || search ? " match" : ""}` : ""}
+              </Typography>
+            </Box>
           </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Button
               variant="outlined"
               startIcon={<DownloadIcon />}
               onClick={() => toast.info("Export feature coming soon")}
+              sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
             >
               Export
             </Button>
@@ -421,37 +461,31 @@ export default function StudentsPage() {
                 variant="contained"
                 startIcon={<AddIcon />}
                 onClick={() => router.push("/students/admission")}
+                sx={{ bgcolor: "white", color: "#0d2a5c", "&:hover": { bgcolor: "#e8eefb" } }}
               >
                 New Admission
               </Button>
             )}
           </Box>
-        </Box>
+        </Paper>
 
         {/* Filters */}
-        <Paper sx={{ p: 2, mb: 3 }}>
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
-          >
+        <Paper sx={{ p: 1.5, mb: 3, borderRadius: 3 }}>
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
             <TextField
-              placeholder="Search students..."
+              placeholder="Search name, reg. no, roll no, guardian, phone"
               size="small"
-              sx={{ minWidth: 250 }}
+              sx={{ flex: 1, minWidth: 260 }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon color="action" />
+                    <SearchIcon fontSize="small" color="action" />
                   </InputAdornment>
                 ),
               }}
               onChange={(e) => debouncedSearch(e.target.value)}
             />
-            <FormControl size="small" sx={{ minWidth: 150 }}>
+            <FormControl size="small" sx={{ minWidth: 140 }}>
               <InputLabel>Class</InputLabel>
               <Select
                 value={classFilter}
@@ -470,11 +504,7 @@ export default function StudentsPage() {
                 ))}
               </Select>
             </FormControl>
-            <FormControl
-              size="small"
-              sx={{ minWidth: 150 }}
-              disabled={!classFilter}
-            >
+            <FormControl size="small" sx={{ minWidth: 130 }} disabled={!classFilter}>
               <InputLabel>Section</InputLabel>
               <Select
                 value={sectionFilter}
@@ -492,7 +522,7 @@ export default function StudentsPage() {
                 ))}
               </Select>
             </FormControl>
-            <FormControl size="small" sx={{ minWidth: 150 }}>
+            <FormControl size="small" sx={{ minWidth: 140 }}>
               <InputLabel>Status</InputLabel>
               <Select
                 value={statusFilter}
@@ -510,7 +540,7 @@ export default function StudentsPage() {
                 <MenuItem value="EXPELLED">Expelled</MenuItem>
               </Select>
             </FormControl>
-            <FormControl size="small" sx={{ minWidth: 150 }}>
+            <FormControl size="small" sx={{ minWidth: 140 }}>
               <InputLabel>Profile</InputLabel>
               <Select
                 value={incompleteFilter ? "incomplete" : ""}
@@ -524,9 +554,10 @@ export default function StudentsPage() {
                 <MenuItem value="incomplete">Incomplete only</MenuItem>
               </Select>
             </FormControl>
-            {(classFilter || sectionFilter || statusFilter || incompleteFilter) && (
+            {filtersOn && (
               <Button
                 size="small"
+                startIcon={<FilterIcon />}
                 onClick={() => {
                   setClassFilter("");
                   setSectionFilter("");
@@ -535,26 +566,150 @@ export default function StudentsPage() {
                   setPage(1);
                 }}
               >
-                Clear Filters
+                Clear
               </Button>
             )}
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && changeView(v)}
+              sx={{ ml: "auto" }}
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Cards">
+                  <GridViewIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Box>
         </Paper>
 
-        {/* Data Grid */}
-        <SimpleTable
-          columns={columns}
-          rows={students}
-          loading={loading}
-          page={page}
-          pageSize={limit}
-          total={total}
-          onPageChange={setPage}
-          onPageSizeChange={(size: number) => {
-            setLimit(size);
-            setPage(1);
-          }}
-        />
+        {view === "table" ? (
+          <Box
+            sx={{
+              "& .MuiPaper-root": { borderRadius: 3, boxShadow: "0 2px 12px rgba(13,42,92,0.06)" },
+              "& thead th": {
+                bgcolor: "#f3f6fb !important",
+                color: "text.secondary",
+                fontSize: 12,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: 0.5,
+              },
+              "& tbody tr": { transition: "background-color .15s ease" },
+              "& tbody tr:hover": { bgcolor: "#f7f9fd !important" },
+            }}
+          >
+            <SimpleTable
+              columns={columns}
+              rows={students}
+              loading={loading}
+              page={page}
+              pageSize={limit}
+              total={total}
+              onRowClick={(row) => router.push(`/students/${row.id}`)}
+              emptyMessage={search || filtersOn ? "No students match these filters." : "No students yet."}
+              onPageChange={setPage}
+              onPageSizeChange={(size: number) => {
+                setLimit(size);
+                setPage(1);
+              }}
+            />
+          </Box>
+        ) : loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress />
+          </Box>
+        ) : students.length === 0 ? (
+          <Paper sx={{ p: 6, textAlign: "center", borderRadius: 3 }}>
+            <Typography color="text.secondary">
+              {search || filtersOn ? "No students match these filters." : "No students yet."}
+            </Typography>
+          </Paper>
+        ) : (
+          <>
+            <Grid container spacing={2}>
+              {students.map((row) => (
+                <Grid key={row.id} size={{ xs: 12, sm: 6, md: 4, xl: 3 }}>
+                  <Card
+                    onClick={() => router.push(`/students/${row.id}`)}
+                    sx={{
+                      height: "100%",
+                      borderRadius: 3,
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      borderTop: `4px solid ${avatarColor(row)}`,
+                      transition: "box-shadow .2s, transform .2s",
+                      "&:hover": { transform: "translateY(-2px)", boxShadow: "0 10px 30px rgba(13,42,92,0.12)" },
+                    }}
+                  >
+                    <CardContent sx={{ flex: 1, pb: 1 }}>
+                      <Box sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
+                        <Avatar
+                          src={row.photo || undefined}
+                          sx={{ width: 54, height: 54, fontWeight: 700, bgcolor: avatarColor(row) }}
+                        >
+                          {initials(row)}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography fontWeight={700} noWrap>
+                            {formatName(row.firstName, row.lastName)}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {row.registrationNo}
+                          </Typography>
+                        </Box>
+                        <StatusBadge status={row.status} />
+                      </Box>
+                      <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", mt: 1.5 }}>
+                        {row.class && (
+                          <Chip
+                            size="small"
+                            label={`${row.class.name}${row.section ? ` · ${row.section.name}` : ""}`}
+                            sx={{ fontWeight: 600, bgcolor: alpha("#1a4a9c", 0.08), color: "#1a4a9c" }}
+                          />
+                        )}
+                        <DuesChip row={row} />
+                        <Badges row={row} />
+                      </Box>
+                      <Box sx={{ mt: 1.5, color: "text.secondary" }}>
+                        <Typography variant="body2" noWrap>
+                          {row.guardianName ? `${row.guardianName}${row.guardianRelation ? ` (${row.guardianRelation.toLowerCase()})` : ""}` : "No guardian"}
+                        </Typography>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                          <PhoneIcon sx={{ fontSize: 14 }} />
+                          <Typography variant="body2">{row.guardianPhone || row.phone || "-"}</Typography>
+                        </Box>
+                      </Box>
+                    </CardContent>
+                    <Divider />
+                    <Box sx={{ px: 1, py: 0.5, display: "flex", justifyContent: "flex-end" }}>
+                      <Actions row={row} />
+                    </Box>
+                  </Card>
+                </Grid>
+              ))}
+            </Grid>
+            {total > limit && (
+              <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+                <Pagination
+                  count={Math.ceil(total / limit)}
+                  page={page}
+                  onChange={(_, p) => setPage(p)}
+                  color="primary"
+                  shape="rounded"
+                />
+              </Box>
+            )}
+          </>
+        )}
 
         {/* Archive / restore / permanent delete */}
         <StudentLifecycleDialog

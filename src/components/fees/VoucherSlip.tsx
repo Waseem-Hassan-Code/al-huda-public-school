@@ -5,8 +5,8 @@
 // added to the total payable, so parents see everything they owe on one slip.
 
 import { Box } from "@mui/material";
-import { PrintHeader, PrintRow, PrintSheet, PrintTable } from "@/components/print/PrintBlocks";
-import { dueLabel, isSessionFeeVoucher, monthYearLabel, printPeriodLabel, rs, round2 } from "@/lib/fee-utils";
+import { PrintFooter, PrintHeader, PrintRow, PrintSheet, PrintTable } from "@/components/print/PrintBlocks";
+import { dueLabel, isSessionFeeVoucher, printPeriodLabel, rs, round2 } from "@/lib/fee-utils";
 
 export interface SlipVoucher {
   id: string;
@@ -46,8 +46,6 @@ export default function VoucherSlip({ voucher: v, id }: { voucher: SlipVoucher; 
   const payable = round2(v.balanceDue + arrears);
   const isSession = isSessionFeeVoucher(v);
   const isOpening = !!v.isOpeningBalance || (v.month === 0 && v.year === 0);
-  // "Previous dues up to Oct 2026": the month before this voucher's period
-  const prevMonth = new Date(v.year, v.month - 2, 1);
 
   const feeRows: PrintRow[] = [
     ...v.feeItems.map((item) => ({
@@ -60,7 +58,7 @@ export default function VoucherSlip({ voucher: v, id }: { voucher: SlipVoucher; 
     ...(arrears > 0
       ? [
           {
-            label: isSession || v.month < 1 || v.month > 12 ? "Previous dues" : `Previous dues up to ${monthYearLabel(prevMonth)}`,
+            label: "Previous balance",
             value: rs(arrears),
           },
         ]
@@ -97,9 +95,11 @@ export default function VoucherSlip({ voucher: v, id }: { voucher: SlipVoucher; 
         {payable <= 0 && (
           <Box sx={{ textAlign: "center", fontWeight: 900, letterSpacing: 3, mb: 0.5 }}>*** PAID ***</Box>
         )}
-        <Box sx={{ textAlign: "center", fontSize: "11px" }}>
+        <PrintFooter>
           {isSession ? "Pay any time this session: in advance, in parts, or by the end." : "Please pay by the due date."}
-        </Box>
+          <br />
+          For any query, please contact the school administration.
+        </PrintFooter>
       </PrintSheet>
     </Box>
   );

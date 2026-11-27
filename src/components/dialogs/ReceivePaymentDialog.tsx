@@ -36,7 +36,7 @@ import {
   Print as PrintIcon,
 } from "@mui/icons-material";
 import { toast } from "sonner";
-import { previewAllocation, rs, round2 } from "@/lib/fee-utils";
+import { discountAmount, DiscountType, previewAllocation, rs, round2 } from "@/lib/fee-utils";
 
 interface DueVoucher {
   id: string;
@@ -73,8 +73,17 @@ interface DuesResponse {
 export interface PaymentResult {
   primaryReceiptNo: string;
   totalApplied: number;
+  totalDiscount?: number;
   outstandingAfter: number;
-  allocations: { voucherId: string; voucherNo: string; period: string; appliedAmount: number; newBalanceDue: number; newStatus: string }[];
+  allocations: {
+    voucherId: string;
+    voucherNo: string;
+    period: string;
+    appliedAmount: number;
+    discountApplied?: number;
+    newBalanceDue: number;
+    newStatus: string;
+  }[];
 }
 
 interface ReceivePaymentDialogProps {
@@ -109,6 +118,10 @@ export default function ReceivePaymentDialog({
   const [data, setData] = useState<DuesResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [amount, setAmount] = useState("");
+  // Amount field follows "full balance" (total minus discount) until edited by hand
+  const [amountIsFull, setAmountIsFull] = useState(true);
+  const [discountType, setDiscountType] = useState<DiscountType>("PERCENT");
+  const [discountValue, setDiscountValue] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [paymentDate, setPaymentDate] = useState(today());
   const [reference, setReference] = useState("");
@@ -138,6 +151,7 @@ export default function ReceivePaymentDialog({
       setData(d);
       const through = focusVoucherId ? amountThrough(d.vouchers, focusVoucherId) : null;
       setAmount(String(through ?? d.totalOutstanding ?? 0));
+      setAmountIsFull(through === null || through === d.totalOutstanding);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -154,23 +168,36 @@ export default function ReceivePaymentDialog({
     setPaymentDate(today());
     setReference("");
     setRemarks("");
+    setDiscountType("PERCENT");
+    setDiscountValue("");
     setError(null);
     void load();
   }, [open, load]);
 
   const numericAmount = round2(parseFloat(amount) || 0);
   const total = data?.totalOutstanding ?? 0;
+  const numericDiscountValue = Math.max(0, parseFloat(discountValue) || 0);
+  const discountRs = discountAmount(discountType, numericDiscountValue, total);
+  const percentTooHigh = discountType === "PERCENT" && numericDiscountValue > 100;
+  // Cash + discount clear the dues together
+  const credit = round2(numericAmount + discountRs);
+  const payableAfterDiscount = round2(Math.max(0, total - discountRs));
   const preview = useMemo(
-    () => previewAllocation(data?.vouchers ?? [], numericAmount),
-    [data, numericAmount]
+    () => previewAllocation(data?.vouchers ?? [], credit),
+    [data, credit]
   );
-  const remainingAfter = round2(Math.max(0, total - numericAmount));
-  const tooMuch = numericAmount > total + 0.005;
-  const canSubmit = !!data && numericAmount > 0 && !tooMuch && !submitting;
+  const remainingAfter = round2(Math.max(0, total - credit));
+  const tooMuch = credit > total + 0.005;
+  const canSubmit = !!data && numericAmount >= 0 && credit > 0 && !tooMuch && !percentTooHigh && !submitting;
+
+  // Keep "full balance" in step with the discount
+  useEffect(() => {
+    if (data && amountIsFull) setAmount(String(payableAfterDiscount));
+  }, [data, amountIsFull, payableAfterDiscount]);
 
   const shortcuts = useMemo(() => {
     if (!data || data.vouchers.length === 0) return [];
-    const list: { label: string; value: number }[] = [{ label: "Full balance", value: total }];
+    const list: { label: string; value: number }[] = [{ label: "Full balance", value: payableAfterDiscount }];
     if (focusVoucherId) {
       const through = amountThrough(data.vouchers, focusVoucherId);
       const v = data.vouchers.find((x) => x.id === focusVoucherId);
@@ -183,7 +210,7 @@ export default function ReceivePaymentDialog({
     }
     // Remove duplicates by value
     return list.filter((s, i) => list.findIndex((x) => x.value === s.value) === i);
-  }, [data, total, focusVoucherId, amountThrough]);
+  }, [data, total, payableAfterDiscount, focusVoucherId, amountThrough]);
 
   const handleSubmit = async () => {
     if (!canSubmit || !data) return;
@@ -196,6 +223,8 @@ export default function ReceivePaymentDialog({
         body: JSON.stringify({
           studentId: data.student.id,
           amount: numericAmount,
+          discountType: discountRs > 0 ? discountType : undefined,
+          discountValue: discountRs > 0 ? numericDiscountValue : undefined,
           paymentMethod,
           paymentDate,
           transactionId: reference.trim() || undefined,
@@ -206,7 +235,7 @@ export default function ReceivePaymentDialog({
       if (!res.ok) throw new Error(d.error || "Failed to receive payment");
       setResult(d);
       toast.success(`Rs. ${d.totalApplied.toLocaleString()} received`, {
-        description: `Receipt ${d.primaryReceiptNo}`,
+        description: `Receipt ${d.primaryReceiptNo}${d.totalDiscount ? ` · Discount Rs. ${d.totalDiscount.toLocaleString()}` : ""}`,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -284,6 +313,7 @@ export default function ReceivePaymentDialog({
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       Receipt {result.primaryReceiptNo}
+                      {result.totalDiscount ? ` · Discount ${rs(result.totalDiscount)}` : ""}
                     </Typography>
                   </Box>
                 </Box>
@@ -292,6 +322,7 @@ export default function ReceivePaymentDialog({
                     <TableRow>
                       <TableCell>Applied to</TableCell>
                       <TableCell align="right">Paid now</TableCell>
+                      {!!result.totalDiscount && <TableCell align="right">Discount</TableCell>}
                       <TableCell align="right">Left on it</TableCell>
                     </TableRow>
                   </TableHead>
@@ -307,6 +338,11 @@ export default function ReceivePaymentDialog({
                         <TableCell align="right" sx={{ color: "success.main", fontWeight: 600 }}>
                           {rs(a.appliedAmount)}
                         </TableCell>
+                        {!!result.totalDiscount && (
+                          <TableCell align="right" sx={{ color: "secondary.main", fontWeight: 600 }}>
+                            {a.discountApplied ? rs(a.discountApplied) : "-"}
+                          </TableCell>
+                        )}
                         <TableCell align="right">
                           {a.newBalanceDue > 0 ? rs(a.newBalanceDue) : <Chip size="small" color="success" label="Cleared" />}
                         </TableCell>
@@ -326,12 +362,19 @@ export default function ReceivePaymentDialog({
                       label="Amount received"
                       type="number"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => {
+                        setAmount(e.target.value);
+                        setAmountIsFull(false);
+                      }}
                       onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                       autoFocus
                       fullWidth
                       error={tooMuch}
-                      helperText={tooMuch ? `More than the total outstanding (${rs(total)})` : `Up to ${rs(total)}`}
+                      helperText={
+                        tooMuch
+                          ? `Amount${discountRs > 0 ? " plus discount" : ""} is more than the total outstanding (${rs(total)})`
+                          : `Up to ${rs(payableAfterDiscount)}`
+                      }
                       InputProps={{ startAdornment: <Typography sx={{ mr: 1 }}>Rs.</Typography> }}
                       inputProps={{ min: 0, step: "any", style: { fontSize: 22, fontWeight: 700 } }}
                     />
@@ -340,12 +383,45 @@ export default function ReceivePaymentDialog({
                         <Chip
                           key={sc.label}
                           label={`${sc.label}: ${rs(sc.value)}`}
-                          onClick={() => setAmount(String(sc.value))}
+                          onClick={() => {
+                            setAmount(String(sc.value));
+                            setAmountIsFull(sc.label === "Full balance");
+                          }}
                           color={numericAmount === sc.value ? "primary" : "default"}
                           variant={numericAmount === sc.value ? "filled" : "outlined"}
                           size="small"
                         />
                       ))}
+                    </Box>
+                    <Box sx={{ display: "flex", gap: 1 }}>
+                      <TextField
+                        label="Discount (optional)"
+                        type="number"
+                        value={discountValue}
+                        onChange={(e) => setDiscountValue(e.target.value)}
+                        size="small"
+                        fullWidth
+                        error={percentTooHigh}
+                        helperText={
+                          percentTooHigh
+                            ? "Can't be more than 100%"
+                            : discountRs > 0
+                              ? `${rs(discountRs)} off${discountType === "PERCENT" ? ` (${numericDiscountValue}% of ${rs(total)})` : ""}`
+                              : "Percentage or a fixed amount"
+                        }
+                        inputProps={{ min: 0, step: "any" }}
+                      />
+                      <TextField
+                        select
+                        label="Type"
+                        value={discountType}
+                        onChange={(e) => setDiscountType(e.target.value as DiscountType)}
+                        size="small"
+                        sx={{ width: 120, flexShrink: 0 }}
+                      >
+                        <MenuItem value="PERCENT">% Percent</MenuItem>
+                        <MenuItem value="FLAT">Rs. Flat</MenuItem>
+                      </TextField>
                     </Box>
                     <TextField
                       select
@@ -391,7 +467,7 @@ export default function ReceivePaymentDialog({
 
                 <Grid size={{ xs: 12, md: 7 }}>
                   <Typography variant="subtitle2" gutterBottom>
-                    Where the money goes (oldest dues first)
+                    Where the money{discountRs > 0 ? " and discount go" : " goes"} (oldest dues first)
                   </Typography>
                   <Table size="small">
                     <TableHead>
@@ -447,6 +523,12 @@ export default function ReceivePaymentDialog({
                   >
                     <Typography variant="body2">
                       Paying <strong>{rs(Math.min(numericAmount, total))}</strong>
+                      {discountRs > 0 && (
+                        <>
+                          {" "}
+                          + discount <strong>{rs(discountRs)}</strong>
+                        </>
+                      )}
                     </Typography>
                     <Typography variant="body2">
                       Balance after: <strong>{rs(remainingAfter)}</strong>
@@ -494,7 +576,13 @@ export default function ReceivePaymentDialog({
               disabled={!canSubmit}
               startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
             >
-              {submitting ? "Saving…" : `Receive ${numericAmount > 0 ? rs(numericAmount) : ""}`}
+              {submitting
+                ? "Saving…"
+                : numericAmount > 0
+                  ? `Receive ${rs(numericAmount)}${discountRs > 0 ? ` + ${rs(discountRs)} discount` : ""}`
+                  : discountRs > 0
+                    ? `Apply ${rs(discountRs)} discount`
+                    : "Receive"}
             </Button>
           </>
         )}

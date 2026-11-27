@@ -23,7 +23,9 @@ import {
   Button,
   Chip,
   CircularProgress,
+  useScrollTrigger,
 } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
 import {
   Menu as MenuIcon,
   MenuOpen as MenuOpenIcon,
@@ -40,7 +42,7 @@ import {
   EventNote as EventNoteIcon,
 } from "@mui/icons-material";
 import { signOut } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import UserAvatar from "@/components/common/UserAvatar";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -54,6 +56,71 @@ import SessionSwitcher from "./SessionSwitcher";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
+
+const fadeDown = keyframes`
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+`;
+// Bell rings briefly every few seconds while there are unread notifications
+const ring = keyframes`
+  0%, 86%, 100% { transform: rotate(0); }
+  88% { transform: rotate(14deg); }
+  90% { transform: rotate(-12deg); }
+  92% { transform: rotate(9deg); }
+  94% { transform: rotate(-6deg); }
+  96% { transform: rotate(3deg); }
+`;
+
+// Page titles for the top bar, by URL segment
+const SEGMENT_LABELS: Record<string, string> = {
+  dashboard: "Dashboard",
+  students: "Students",
+  admission: "Admission",
+  edit: "Edit",
+  teachers: "Teachers",
+  "experience-letter": "Experience Letter",
+  salary: "Salaries",
+  salaries: "Salaries",
+  slip: "Salary Slip",
+  classes: "Classes",
+  sections: "Sections",
+  subjects: "Subjects",
+  sessions: "Academic Sessions",
+  fees: "Fees",
+  vouchers: "Fee Vouchers",
+  payments: "Payments",
+  structure: "Fee Structure",
+  receipts: "Receipt",
+  finance: "Finance",
+  attendance: "Attendance",
+  exams: "Examinations",
+  marks: "Enter Marks",
+  results: "Results",
+  timetable: "Timetable",
+  complaints: "Complaints",
+  messaging: "Messaging",
+  reports: "Reports",
+  users: "Users",
+  permissions: "Permissions",
+  logs: "Transaction Logs",
+  settings: "Settings",
+  "firebase-sync": "Firebase Sync",
+  profile: "My Profile",
+};
+
+function pageCrumbs(pathname: string | null): string[] {
+  const parts = (pathname ?? "").split("/").filter(Boolean);
+  const labels = parts.map((p) => SEGMENT_LABELS[p] ?? (p.length > 20 || /\d/.test(p) ? "Details" : p));
+  return labels.filter((l, i) => l !== labels[i - 1]);
+}
+
+const iconBtnSx = {
+  color: "#fff",
+  bgcolor: "rgba(255,255,255,0.08)",
+  border: "1px solid rgba(255,255,255,0.1)",
+  transition: "transform .2s ease, background-color .2s ease",
+  "&:hover": { bgcolor: "rgba(255,255,255,0.18)", transform: "translateY(-2px)" },
+};
 
 interface UIState {
   sidebarOpen: boolean;
@@ -94,6 +161,13 @@ export default function Topbar() {
     (state) => state.ui as UIState
   );
   const { user } = useAppSelector((state) => state.auth as AuthState);
+  const pathname = usePathname();
+  const crumbs = pageCrumbs(pathname);
+  const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 8 });
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    setToday(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  }, []);
 
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -243,45 +317,41 @@ export default function Topbar() {
       sx={{
         width: sidebarOpen ? `calc(100% - ${currentDrawerWidth}px)` : "100%",
         ml: sidebarOpen ? `${currentDrawerWidth}px` : 0,
-        background: "linear-gradient(90deg, #1a237e 0%, #283593 100%)",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-        transition: "all 0.3s ease",
+        background: scrolled ? "rgba(11,31,71,0.92)" : "linear-gradient(90deg, #0e2a5e 0%, #163d82 100%)",
+        backdropFilter: "blur(12px)",
+        borderBottom: "1px solid rgba(255,255,255,0.08)",
+        boxShadow: scrolled ? "0 8px 24px rgba(11,31,71,0.28)" : "none",
+        transition: "width .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), background .3s ease, box-shadow .3s ease",
+        animation: `${fadeDown} .45s ease both`,
       }}
     >
-      <Toolbar sx={{ justifyContent: "space-between" }}>
+      <Toolbar sx={{ justifyContent: "space-between", minHeight: { xs: 64, md: 68 }, gap: 1 }}>
         {/* Left Side */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Tooltip title={sidebarOpen ? "Hide Sidebar" : "Show Sidebar"}>
-            <IconButton
-              onClick={() => dispatch(toggleSidebar())}
-              sx={{ color: "#fff" }}
-            >
+            <IconButton onClick={() => dispatch(toggleSidebar())} sx={iconBtnSx}>
               <MenuIcon />
             </IconButton>
           </Tooltip>
           {sidebarOpen && (
             <Tooltip title={sidebarCollapsed ? "Expand" : "Collapse"}>
-              <IconButton
-                onClick={() => dispatch(toggleSidebarCollapse())}
-                sx={{ color: "#fff" }}
-              >
-                <MenuOpenIcon />
+              <IconButton onClick={() => dispatch(toggleSidebarCollapse())} sx={iconBtnSx}>
+                <MenuOpenIcon
+                  sx={{ transition: "transform .35s ease", transform: sidebarCollapsed ? "rotate(180deg)" : "none" }}
+                />
               </IconButton>
             </Tooltip>
           )}
-          {!sidebarOpen && (
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 600,
-                color: "#fff",
-                ml: 1,
-                display: { xs: "none", sm: "block" },
-              }}
-            >
-              Al-Huda Public School and College Meithakheil
-            </Typography>
-          )}
+          <Box sx={{ ml: 1.5, display: { xs: "none", sm: "block" }, minWidth: 0 }}>
+            <Box key={pathname} sx={{ animation: `${fadeDown} .35s ease both` }}>
+              <Typography sx={{ fontWeight: 800, fontSize: "1.08rem", lineHeight: 1.2, color: "#fff" }} noWrap>
+                {crumbs.length ? crumbs[crumbs.length - 1] : "Al-Huda Public School and College Meithakheil"}
+              </Typography>
+              <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)" }} noWrap>
+                {crumbs.length > 1 ? crumbs.slice(0, -1).join("  ›  ") : today}
+              </Typography>
+            </Box>
+          </Box>
         </Box>
 
         {/* Center - Global Search */}
@@ -307,10 +377,13 @@ export default function Topbar() {
             sx={{
               display: "flex",
               alignItems: "center",
-              backgroundColor: "rgba(255,255,255,0.1)",
+              backgroundColor: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.1)",
               borderRadius: 2,
               px: 1,
               py: 0.5,
+              transition: "background-color .2s ease",
+              "&:hover": { backgroundColor: "rgba(255,255,255,0.16)" },
             }}
           >
             <TranslateIcon sx={{ color: "#fff", fontSize: 20, mr: 1 }} />
@@ -341,24 +414,32 @@ export default function Topbar() {
 
           {/* Notifications */}
           <Tooltip title="Notifications">
-            <IconButton onClick={handleNotificationOpen} sx={{ color: "#fff" }}>
-              <Badge badgeContent={unreadCount} color="error">
-                <NotificationsIcon />
+            <IconButton onClick={handleNotificationOpen} sx={iconBtnSx}>
+              <Badge
+                badgeContent={unreadCount}
+                color="error"
+                sx={{ "& .MuiBadge-badge": { fontWeight: 700, boxShadow: "0 0 0 2px #0e2a5e" } }}
+              >
+                <NotificationsIcon
+                  sx={{ transformOrigin: "50% 10%", animation: unreadCount > 0 ? `${ring} 4s ease-in-out infinite` : "none" }}
+                />
               </Badge>
             </IconButton>
           </Tooltip>
 
           {/* User Menu */}
           <Tooltip title="Account">
-            <IconButton onClick={handleMenuOpen} sx={{ p: 0, ml: 1 }}>
-              <UserAvatar
-                src={user?.avatar}
-                name={user?.name}
-                size={40}
-                sx={{
-                  border: "2px solid rgba(255,255,255,0.5)",
-                }}
-              />
+            <IconButton
+              onClick={handleMenuOpen}
+              sx={{
+                p: "2px",
+                ml: 0.5,
+                background: "linear-gradient(135deg, #ffc857, #ff9f43 50%, #4f8cff)",
+                transition: "transform .25s ease, box-shadow .25s ease",
+                "&:hover": { transform: "scale(1.07)", boxShadow: "0 0 0 4px rgba(255,200,87,0.25)" },
+              }}
+            >
+              <UserAvatar src={user?.avatar} name={user?.name} size={38} sx={{ border: "2px solid #0e2a5e" }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -375,24 +456,26 @@ export default function Topbar() {
           paper: {
             sx: {
               mt: 1.5,
-              minWidth: 220,
-              boxShadow: "0 4px 20px rgba(0,0,0,0.1)",
-              borderRadius: 2,
+              minWidth: 240,
+              overflow: "hidden",
+              boxShadow: "0 16px 40px rgba(11,31,71,0.22)",
+              borderRadius: 3,
+              "& .MuiMenuItem-root": { py: 1.1, transition: "padding-left .2s ease", "&:hover": { pl: 2.75 } },
             },
           },
         }}
       >
-        <Box sx={{ px: 2, py: 1.5 }}>
-          <Typography variant="subtitle1" fontWeight={600}>
+        <Box sx={{ px: 2, py: 1.75, mt: -1, background: "linear-gradient(120deg, #0e2a5e, #2f6fd1)", color: "#fff" }}>
+          <Typography variant="subtitle1" fontWeight={700}>
             {user?.name || "User"}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ opacity: 0.8 }}>
             {user?.email || "user@email.com"}
           </Typography>
           <Typography
             variant="caption"
             sx={{
-              backgroundColor: "#1a237e",
+              backgroundColor: "rgba(255,255,255,0.18)",
               color: "#fff",
               px: 1,
               py: 0.25,
