@@ -109,6 +109,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   certificates: "Certificates",
   import: "Bulk Import",
   promote: "Promotions",
+  rules: "Result Rules",
 };
 
 function pageCrumbs(pathname: string | null): string[] {

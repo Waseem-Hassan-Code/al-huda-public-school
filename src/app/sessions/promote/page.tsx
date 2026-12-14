@@ -38,7 +38,13 @@ import {
   ArrowForward as ArrowIcon,
   CheckCircle as DoneIcon,
   PlayArrow as ActivateIcon,
+  TrendingUp as PromoteHeaderIcon,
+  Class as ClassIcon,
 } from "@mui/icons-material";
+import { alpha } from "@mui/material/styles";
+
+const NAVY = "#0d2a5c";
+const BLUE = "#1a4a9c";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
 import { useAcademicSession } from "@/components/providers/AcademicSessionProvider";
@@ -58,7 +64,7 @@ interface PStudent {
   sectionId: string | null;
   section: { name: string } | null;
   /** Final-term result in this session, if marks were entered */
-  result?: { exam: string; percentage: number; failedSubjects: number; passed: boolean } | null;
+  result?: { exam: string; percentage: number; failedSubjects: number; passed: boolean; grade?: string; reasons?: string[] } | null;
 }
 interface PClass {
   id: string;
@@ -91,6 +97,7 @@ export default function PromoteStudentsPage() {
   const [classes, setClasses] = useState<PClass[]>([]);
   const [unassigned, setUnassigned] = useState<PStudent[]>([]);
   const [processed, setProcessed] = useState<Record<string, number>>({});
+  const [ruleText, setRuleText] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const [targetClassId, setTargetClassId] = useState<string>("");
@@ -127,6 +134,7 @@ export default function PromoteStudentsPage() {
       setClasses(d.classes || []);
       setUnassigned(d.unassigned || []);
       setProcessed(d.processed || {});
+      setRuleText(d.ruleText || {});
     } catch {
       toast.error("Failed to load students");
     } finally {
@@ -327,18 +335,61 @@ export default function PromoteStudentsPage() {
 
   return (
     <MainLayout>
-      <Box sx={{ p: 3 }}>
-        <Button startIcon={<BackIcon />} onClick={() => router.push("/sessions")} sx={{ mb: 2 }}>
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
+        <Button startIcon={<BackIcon />} onClick={() => router.push("/sessions")} sx={{ mb: 1.5 }}>
           Back to sessions
         </Button>
-        <Typography variant="h4" fontWeight="bold" color="primary.main">
-          Promote students to the next session
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Go class by class. Unpaid fees stay with each student and carry over to the new session.
-        </Typography>
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 2.5, md: 3.5 },
+            mb: 3,
+            borderRadius: 4,
+            color: "white",
+            position: "relative",
+            overflow: "hidden",
+            background: `linear-gradient(120deg, ${NAVY} 0%, ${BLUE} 55%, #2f6fd1 100%)`,
+            "&::after": {
+              content: '""',
+              position: "absolute",
+              right: -60,
+              top: -60,
+              width: 240,
+              height: 240,
+              borderRadius: "50%",
+              background: "radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%)",
+            },
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2.5, flexWrap: "wrap", position: "relative", zIndex: 1 }}>
+            <Box sx={{ width: 60, height: 60, borderRadius: 3, bgcolor: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <PromoteHeaderIcon sx={{ fontSize: 32 }} />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 240 }}>
+              <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: "-0.5px" }}>
+                Promotions
+              </Typography>
+              <Typography sx={{ opacity: 0.85 }}>
+                Go class by class. Results follow the Result Rules; unpaid fees stay with each student and carry over.
+              </Typography>
+            </Box>
+            <Box sx={{ display: "flex", gap: 1.5 }}>
+              {[
+                { label: "Remaining", value: remaining },
+                { label: "Promoted", value: processed.PROMOTED ?? 0 },
+                { label: "Retained", value: processed.RETAINED ?? 0 },
+                { label: "Graduated / left", value: (processed.GRADUATED ?? 0) + (processed.LEFT ?? 0) },
+              ].map((k) => (
+                <Box key={k.label} sx={{ px: 2, py: 1, borderRadius: 3, bgcolor: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)", textAlign: "center", minWidth: 84 }}>
+                  <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1 }}>{k.value}</Typography>
+                  <Typography sx={{ fontSize: 11, opacity: 0.8 }}>{k.label}</Typography>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </Paper>
 
-        <Paper sx={{ p: 2, mb: 3 }}>
+        <Paper elevation={0} sx={{ p: 2, mb: 3, borderRadius: 4, border: 1, borderColor: "divider", "& .MuiOutlinedInput-root": { borderRadius: 2.5, bgcolor: "#fafbfe" } }}>
           <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
             <FormControl size="small" sx={{ minWidth: 180 }}>
               <InputLabel>From session</InputLabel>
@@ -367,15 +418,7 @@ export default function PromoteStudentsPage() {
               </Button>
             )}
             <Box sx={{ flex: 1 }} />
-            <Chip label={`${remaining} remaining`} color={remaining ? "warning" : "success"} />
-            {processedTotal > 0 && (
-              <Chip
-                variant="outlined"
-                label={`Done: ${processed.PROMOTED ?? 0} promoted, ${processed.RETAINED ?? 0} retained, ${
-                  processed.GRADUATED ?? 0
-                } graduated, ${processed.LEFT ?? 0} left`}
-              />
-            )}
+            <Chip label={`${remaining} remaining`} color={remaining ? "warning" : "success"} sx={{ fontWeight: 700 }} />
           </Box>
           {targetOptions.length === 0 && (
             <Alert severity="info" sx={{ mt: 2 }}>
@@ -407,39 +450,62 @@ export default function PromoteStudentsPage() {
         ) : (
           <Grid container spacing={3}>
             <Grid size={{ xs: 12, md: 3 }}>
-              <Paper>
+              <Paper elevation={0} sx={{ p: 1, borderRadius: 4, border: 1, borderColor: "divider", position: { md: "sticky" }, top: { md: 88 } }}>
+                <Typography sx={{ px: 1.5, pt: 1, pb: 0.5, fontSize: 11, fontWeight: 800, letterSpacing: 1.2, color: "text.secondary" }}>CLASSES</Typography>
                 <List disablePadding>
-                  {groups.map((c) => (
-                    <ListItemButton
-                      key={c.id}
-                      selected={c.id === selectedClassId}
-                      onClick={() => openClass(c)}
-                      disabled={c.students.length === 0 || !toId}
-                      divider
-                    >
-                      <ListItemText primary={c.name} />
-                      {c.students.length === 0 ? (
-                        <DoneIcon color="success" fontSize="small" />
-                      ) : (
-                        <Chip size="small" label={c.students.length} />
-                      )}
-                    </ListItemButton>
-                  ))}
+                  {groups.map((c) => {
+                    const active = c.id === selectedClassId;
+                    const done = c.students.length === 0;
+                    return (
+                      <ListItemButton
+                        key={c.id}
+                        selected={active}
+                        onClick={() => openClass(c)}
+                        disabled={done || !toId}
+                        sx={{
+                          borderRadius: 3,
+                          mb: 0.5,
+                          transition: "all .2s",
+                          "&.Mui-selected": { background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, color: "white", boxShadow: `0 8px 18px ${alpha(BLUE, 0.3)}` },
+                          "&.Mui-selected:hover": { background: `linear-gradient(120deg, ${NAVY}, ${BLUE})` },
+                          "&:hover": { bgcolor: alpha(BLUE, 0.06), transform: "translateX(3px)" },
+                        }}
+                      >
+                        <Box sx={{ width: 32, height: 32, borderRadius: 2, mr: 1.25, display: "flex", alignItems: "center", justifyContent: "center", bgcolor: active ? "rgba(255,255,255,0.18)" : done ? alpha("#2e7d32", 0.12) : alpha(BLUE, 0.08), color: active ? "white" : done ? "#2e7d32" : BLUE }}>
+                          {done ? <DoneIcon fontSize="small" /> : <ClassIcon fontSize="small" />}
+                        </Box>
+                        <ListItemText primary={c.name} primaryTypographyProps={{ fontWeight: 700, fontSize: 14 }} secondary={done ? "Done" : `${c.students.length} to process`} secondaryTypographyProps={{ sx: { color: active ? "rgba(255,255,255,0.75)" : undefined, fontSize: 12 } }} />
+                      </ListItemButton>
+                    );
+                  })}
                 </List>
               </Paper>
             </Grid>
 
             <Grid size={{ xs: 12, md: 9 }}>
               {!selectedClass ? (
-                <Paper sx={{ p: 4, textAlign: "center" }}>
-                  <Typography color="text.secondary">
+                <Paper elevation={0} sx={{ p: 6, textAlign: "center", borderRadius: 4, border: "2px dashed", borderColor: "divider" }}>
+                  <PromoteHeaderIcon sx={{ fontSize: 48, color: alpha(BLUE, 0.4) }} />
+                  <Typography color="text.secondary" sx={{ mt: 1 }}>
                     {remaining === 0 ? "Every student in this session has been processed." : "Pick a class on the left to start."}
                   </Typography>
                 </Paper>
               ) : (
-                <Paper sx={{ p: 2 }}>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: { xs: 2, md: 3 },
+                    borderRadius: 4,
+                    border: 1,
+                    borderColor: "divider",
+                    boxShadow: "0 10px 40px rgba(13,42,92,0.06)",
+                    "& .MuiOutlinedInput-root": { borderRadius: 2.5, bgcolor: "#fafbfe" },
+                    "& thead th": { fontWeight: 700, bgcolor: "#f3f6fb", color: "text.secondary", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
+                    "& tbody tr:hover": { bgcolor: "#f7f9fd" },
+                  }}
+                >
                   <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap", mb: 2 }}>
-                    <Typography variant="h6">{selectedClass.name}</Typography>
+                    <Typography sx={{ fontSize: "1.35rem", fontWeight: 800, color: NAVY }}>{selectedClass.name}</Typography>
                     {selectedClass.id !== NO_CLASS && (
                       <>
                         <ArrowIcon color="action" />
@@ -473,9 +539,22 @@ export default function PromoteStudentsPage() {
                       </Button>
                     )}
                   </Box>
+                  {ruleText[selectedClass.id] && (
+                    <Alert
+                      severity="info"
+                      sx={{ mb: 2 }}
+                      action={
+                        <Button color="inherit" size="small" onClick={() => router.push("/exams/rules")}>
+                          Edit rules
+                        </Button>
+                      }
+                    >
+                      <strong>Promotion rules for {selectedClass.name}:</strong> {ruleText[selectedClass.id]}
+                    </Alert>
+                  )}
                   {failedStudents.length > 0 && (
                     <Alert severity="warning" sx={{ mb: 2 }}>
-                      {failedStudents.length} student{failedStudents.length === 1 ? "" : "s"} failed the final exam and
+                      {failedStudents.length} student{failedStudents.length === 1 ? "" : "s"} don&apos;t meet the promotion rules and
                       {failedStudents.length === 1 ? " is" : " are"} set to stay in the same class. Change any of them below if needed.
                     </Alert>
                   )}
@@ -486,7 +565,7 @@ export default function PromoteStudentsPage() {
                         <TableRow>
                           <TableCell>Student</TableCell>
                           <TableCell>Section</TableCell>
-                          <TableCell>Final result</TableCell>
+                          <TableCell>Year result</TableCell>
                           <TableCell>Action</TableCell>
                           <TableCell>New section</TableCell>
                         </TableRow>
@@ -518,17 +597,24 @@ export default function PromoteStudentsPage() {
                               <TableCell>{st.section?.name ?? "-"}</TableCell>
                               <TableCell>
                                 {st.result ? (
+                                  <>
                                   <Chip
                                     size="small"
                                     color={st.result.passed ? "success" : "error"}
                                     label={`${st.result.passed ? "Passed" : "Failed"} · ${st.result.percentage}%${
-                                      st.result.failedSubjects ? ` · ${st.result.failedSubjects} subject(s) below pass` : ""
+                                      st.result.grade && st.result.grade !== "F" ? ` · ${st.result.grade}` : ""
                                     }`}
-                                    title={st.result.exam}
+                                    title={`${st.result.exam}${st.result.reasons?.length ? `\n${st.result.reasons.join("\n")}` : ""}`}
                                   />
+                                  {!st.result.passed && st.result.reasons?.length ? (
+                                    <Typography variant="caption" color="error" display="block" sx={{ mt: 0.25, maxWidth: 260 }}>
+                                      {st.result.reasons.join("; ")}
+                                    </Typography>
+                                  ) : null}
+                                  </>
                                 ) : (
                                   <Typography variant="caption" color="text.disabled">
-                                    No final marks
+                                    No marks yet
                                   </Typography>
                                 )}
                               </TableCell>
@@ -578,7 +664,8 @@ export default function PromoteStudentsPage() {
                       variant="contained"
                       onClick={submitClass}
                       disabled={submitting || !toId}
-                      startIcon={submitting ? <CircularProgress size={18} /> : <DoneIcon />}
+                      startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <DoneIcon />}
+                      sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
                     >
                       Save {selectedClass.students.length} students to {toSession?.name}
                     </Button>

@@ -126,6 +126,18 @@ export default function ResultCardsTab({
   onRefresh,
 }: ResultCardsTabProps) {
   const [resultCards, setResultCards] = useState<ResultCard[]>([]);
+  // Year result as used for promotion, worked out with the class's result rules
+  const [annual, setAnnual] = useState<{
+    percentage: number;
+    grade: string;
+    passed: boolean;
+    promote: boolean;
+    pending: boolean;
+    basis: string;
+    reasons: string[];
+    attendancePercent: number | null;
+  } | null>(null);
+  const [ruleText, setRuleText] = useState("");
   const [loading, setLoading] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingMark, setEditingMark] = useState<{
@@ -145,6 +157,9 @@ export default function ResultCardsTab({
       if (!res.ok) throw new Error("Failed to fetch result cards");
       const data = await res.json();
 
+      setAnnual(data.annual ?? null);
+      setRuleText(data.ruleText ?? "");
+
       // Transform API response to ResultCard format
       const results = data.results || [];
       const transformed: ResultCard[] = results.map((result: any) => ({
@@ -161,11 +176,9 @@ export default function ResultCardsTab({
           passingMarks: result.exam.passingMarks || 33,
           isAbsent: sub.isAbsent,
           isPassed: sub.isPassed,
-          grade: getGrade(
-            sub.marksObtained !== null && sub.totalMarks > 0
-              ? (sub.marksObtained / sub.totalMarks) * 100
-              : 0
-          ),
+          grade:
+            sub.grade ??
+            getGrade(sub.marksObtained !== null && sub.totalMarks > 0 ? (sub.marksObtained / sub.totalMarks) * 100 : 0),
         })),
         totalObtained: result.summary.obtainedMarks,
         totalMaxMarks: result.summary.totalMarks,
@@ -346,6 +359,25 @@ export default function ResultCardsTab({
 
   return (
     <Box>
+      {annual && !annual.pending && (
+        <Alert
+          severity={annual.promote ? "success" : "error"}
+          sx={{ mb: 2, borderRadius: 2 }}
+        >
+          <Typography fontWeight={700}>
+            Year result: {annual.promote ? "Passed (eligible for promotion)" : "Not passed"} · {annual.percentage}%
+            {annual.grade && annual.grade !== "F" ? ` · Grade ${annual.grade}` : ""}
+            {annual.attendancePercent !== null ? ` · Attendance ${annual.attendancePercent}%` : ""}
+          </Typography>
+          <Typography variant="body2">Based on: {annual.basis}</Typography>
+          {annual.reasons.length > 0 && <Typography variant="body2">{annual.reasons.join(". ")}.</Typography>}
+          {ruleText && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+              Rules: {ruleText}
+            </Typography>
+          )}
+        </Alert>
+      )}
       {/* Summary Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, md: 3 }}>

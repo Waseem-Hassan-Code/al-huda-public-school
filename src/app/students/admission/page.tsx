@@ -7,10 +7,6 @@ import {
   Box,
   Typography,
   Paper,
-  Stepper,
-  Step,
-  StepLabel,
-  StepButton,
   DialogActions,
   ToggleButton,
   ToggleButtonGroup,
@@ -64,7 +60,20 @@ import {
   Delete as DeleteIcon,
   EditNote as DraftIcon,
   CloudDone as SavedIcon,
+  Person as StepStudentIcon,
+  School as StepAcademicIcon,
+  FamilyRestroom as StepGuardianIcon,
+  ContactPhone as StepContactIcon,
+  Payments as StepFeeIcon,
+  FactCheck as StepReviewIcon,
+  Check as StepDoneIcon,
+  Print as PrintIcon,
 } from "@mui/icons-material";
+import { alpha } from "@mui/material/styles";
+
+const STEP_ICONS = [StepStudentIcon, StepAcademicIcon, StepGuardianIcon, StepContactIcon, StepFeeIcon, StepReviewIcon];
+const NAVY = "#0d2a5c";
+const BLUE = "#1a4a9c";
 import MainLayout from "@/components/layout/MainLayout";
 import ImageUpload from "@/components/common/ImageUpload";
 import {
@@ -82,8 +91,19 @@ const steps = [
   "Student Information",
   "Academic Details",
   "Guardian Information",
+  "Contact Details",
   "Fee Structure",
   "Review & Submit",
+];
+
+// Short description under each step's title
+const STEP_INFO = [
+  "Name, date of birth, B-Form and personal details",
+  "Session, class, section and admission date",
+  "Father / guardian details, CNIC and family",
+  "Phone, email and home address of the family",
+  "Monthly or session fee, extra fees and previous balance",
+  "Check everything, then submit the admission",
 ];
 
 interface SimilarStudent {
@@ -1061,65 +1081,6 @@ export default function AdmissionPage() {
         </FormControl>
       </Grid>
 
-      <Grid size={{ xs: 12 }}>
-        <Divider sx={{ my: 2 }} />
-        <Typography variant="h6" gutterBottom>
-          Contact Information
-        </Typography>
-        <Alert severity="info" variant="outlined" sx={{ py: 0.25, borderRadius: 2 }}>
-          This is the family&apos;s contact (student and parents share it). The phone number will be used to contact the
-          parent in case of any emergency or complaint, and for fee reminders. It&apos;s optional, but we recommend adding it.
-        </Alert>
-      </Grid>
-
-      <Grid size={{ xs: 12 }}>
-        <TextField
-          label="Address"
-          fullWidth
-          multiline
-          rows={2}
-          value={formData.address}
-          onChange={(e) => handleInputChange("address", e.target.value)}
-          error={!!errors.address}
-          helperText={errors.address}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          label="City"
-          fullWidth
-          value={formData.city}
-          onChange={(e) => handleInputChange("city", e.target.value)}
-          error={!!errors.city}
-          helperText={errors.city}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          label="Phone (optional)"
-          fullWidth
-          value={formData.phone}
-          onChange={(e) => {
-            const v = maskPhone(e.target.value);
-            handleInputChange("phone", v);
-            if (formData.guardian.sameAsPhone) handleGuardianChange("whatsapp", v);
-          }}
-          placeholder="03XX-XXXXXXX"
-          helperText="Used for emergencies, complaints and fee reminders. Format: 03XX-XXXXXXX"
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          label="Email (optional)"
-          type="email"
-          fullWidth
-          value={formData.email}
-          onChange={(e) => handleInputChange("email", e.target.value.toLowerCase())}
-        />
-      </Grid>
     </Grid>
   );
 
@@ -1394,7 +1355,7 @@ export default function AdmissionPage() {
 
       <Grid size={{ xs: 12 }}>
         <Typography variant="body2" color="text.secondary">
-          Phone, email and address are entered once under Contact Information (step 1) and shared with the parent.
+          Phone, email and address are entered once on the next step (Contact Details) and shared with the parent.
           {formData.phone ? ` Contact phone: ${formData.phone}` : ""}
         </Typography>
       </Grid>
@@ -1440,6 +1401,69 @@ export default function AdmissionPage() {
         />
       </Grid>
 
+    </Grid>
+  );
+
+  const renderContactStep = () => (
+    <Grid container spacing={3}>
+      <Grid size={{ xs: 12 }}>
+        <Typography variant="h6" gutterBottom>
+          Contact Information
+        </Typography>
+        <Alert severity="info" variant="outlined" sx={{ py: 0.25, borderRadius: 2 }}>
+          This is the family&apos;s contact (student and parents share it). The phone number will be used to contact the
+          parent in case of any emergency or complaint, and for fee reminders. It&apos;s optional, but we recommend adding it.
+        </Alert>
+      </Grid>
+
+      <Grid size={{ xs: 12 }}>
+        <TextField
+          label="Address"
+          fullWidth
+          multiline
+          rows={2}
+          value={formData.address}
+          onChange={(e) => handleInputChange("address", e.target.value)}
+          error={!!errors.address}
+          helperText={errors.address}
+        />
+      </Grid>
+
+      <Grid size={{ xs: 12, md: 6 }}>
+        <TextField
+          label="City"
+          fullWidth
+          value={formData.city}
+          onChange={(e) => handleInputChange("city", e.target.value)}
+          error={!!errors.city}
+          helperText={errors.city}
+        />
+      </Grid>
+
+      <Grid size={{ xs: 12, md: 6 }}>
+        <TextField
+          label="Phone (optional)"
+          fullWidth
+          value={formData.phone}
+          onChange={(e) => {
+            const v = maskPhone(e.target.value);
+            handleInputChange("phone", v);
+            if (formData.guardian.sameAsPhone) handleGuardianChange("whatsapp", v);
+          }}
+          placeholder="03XX-XXXXXXX"
+          helperText="Used for emergencies, complaints and fee reminders. Format: 03XX-XXXXXXX"
+        />
+      </Grid>
+
+      <Grid size={{ xs: 12, md: 6 }}>
+        <TextField
+          label="Email (optional)"
+          type="email"
+          fullWidth
+          value={formData.email}
+          onChange={(e) => handleInputChange("email", e.target.value.toLowerCase())}
+        />
+      </Grid>
     </Grid>
   );
 
@@ -1773,8 +1797,9 @@ export default function AdmissionPage() {
       case 0: return renderStudentInfoStep();
       case 1: return renderAcademicStep();
       case 2: return renderGuardianStep();
-      case 3: return renderFeeStep();
-      case 4: return renderReviewStep();
+      case 3: return renderContactStep();
+      case 4: return renderFeeStep();
+      case 5: return renderReviewStep();
       default: return null;
     }
   };
@@ -1792,44 +1817,87 @@ export default function AdmissionPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box sx={{ mb: 3 }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
-            <Button startIcon={<BackIcon />} onClick={() => router.push("/students")}>
-              Back to Students
-            </Button>
-            <Button variant="outlined" onClick={() => router.push("/students/admission-form")}>
-              Print blank form
-            </Button>
-          </Box>
-          <Typography variant="h4" fontWeight="bold" color="primary.main">
-            New Student Admission
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-            <Typography variant="body2" color="text.secondary">
-              All fields are optional. Your progress is saved automatically as a draft.
-            </Typography>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+          <Button startIcon={<BackIcon />} onClick={() => router.push("/students")}>
+            Back to Students
+          </Button>
+        </Box>
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 2.5, md: 3.5 },
+            mb: 3,
+            borderRadius: 4,
+            color: "white",
+            position: "relative",
+            overflow: "hidden",
+            background: `linear-gradient(120deg, ${NAVY} 0%, ${BLUE} 55%, #2f6fd1 100%)`,
+            "&::after": {
+              content: '""',
+              position: "absolute",
+              right: -60,
+              top: -60,
+              width: 240,
+              height: 240,
+              borderRadius: "50%",
+              background: "radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%)",
+            },
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2.5, flexWrap: "wrap", position: "relative", zIndex: 1 }}>
+            <Box
+              sx={{
+                width: 60,
+                height: 60,
+                borderRadius: 3,
+                bgcolor: "rgba(255,255,255,0.15)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid rgba(255,255,255,0.25)",
+              }}
+            >
+              <PersonAddIcon sx={{ fontSize: 32 }} />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 240 }}>
+              <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: "-0.5px" }}>
+                New Student Admission
+              </Typography>
+              <Typography sx={{ opacity: 0.85 }}>
+                All fields are optional. Your progress is saved automatically as a draft.
+              </Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mt: 1 }}>
             {saveState === "saving" && (
-              <Chip size="small" icon={<CircularProgress size={12} />} label="Saving draft…" />
+              <Chip size="small" icon={<CircularProgress size={12} sx={{ color: "inherit" }} />} label="Saving draft…" sx={{ bgcolor: "rgba(255,255,255,0.15)", color: "white" }} />
             )}
             {saveState === "saved" && lastSavedAt && (
               <Chip
                 size="small"
-                color="success"
-                variant="outlined"
-                icon={<SavedIcon />}
+                icon={<SavedIcon sx={{ color: "#a5d6a7 !important" }} />}
+                sx={{ bgcolor: "rgba(255,255,255,0.15)", color: "white" }}
                 label={`Draft saved ${formatDateTime(lastSavedAt)}`}
               />
             )}
             {saveState === "error" && (
-              <Chip size="small" color="error" variant="outlined" label="Draft not saved, will retry" />
+              <Chip size="small" label="Draft not saved, will retry" sx={{ bgcolor: "rgba(255,138,128,0.3)", color: "white" }} />
             )}
             {draftId && (
-              <Button size="small" startIcon={<PersonAddIcon />} onClick={startNewAdmission}>
+              <Button size="small" startIcon={<PersonAddIcon />} onClick={startNewAdmission} sx={{ color: "white" }}>
                 New admission
               </Button>
             )}
+              </Box>
+            </Box>
+            <Button
+              variant="outlined"
+              startIcon={<PrintIcon />}
+              onClick={() => router.push("/students/admission-form")}
+              sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white", bgcolor: "rgba(255,255,255,0.08)" } }}
+            >
+              Print blank form
+            </Button>
           </Box>
-        </Box>
+        </Paper>
 
         {drafts.filter((d) => d.id !== draftId).length > 0 && (
           <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
@@ -1868,47 +1936,171 @@ export default function AdmissionPage() {
           </Paper>
         )}
 
-        <Paper sx={{ p: 3, mb: 3 }}>
-          {/* All fields are optional, so any step can be opened directly */}
-          <Stepper activeStep={activeStep} alternativeLabel nonLinear>
-            {steps.map((label, index) => (
-              <Step key={label} completed={false}>
-                <StepButton onClick={() => setActiveStep(index)}>
-                  <StepLabel>{label}</StepLabel>
-                </StepButton>
-              </Step>
-            ))}
-          </Stepper>
+        {/* Step bar: all fields are optional, so any step can be opened directly */}
+        <Paper elevation={0} sx={{ p: 1.5, mb: 3, borderRadius: 4, border: 1, borderColor: "divider" }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(3, 1fr)", md: `repeat(${steps.length}, 1fr)` }, gap: 1 }}>
+            {steps.map((label, index) => {
+              const Icon = STEP_ICONS[index];
+              const active = index === activeStep;
+              const done = index < activeStep;
+              return (
+                <Box
+                  key={label}
+                  onClick={() => setActiveStep(index)}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    p: 1.25,
+                    borderRadius: 3,
+                    cursor: "pointer",
+                    transition: "all .25s ease",
+                    color: active ? "white" : "text.primary",
+                    background: active ? `linear-gradient(120deg, ${NAVY}, ${BLUE})` : "transparent",
+                    boxShadow: active ? `0 8px 20px ${alpha(BLUE, 0.3)}` : "none",
+                    "&:hover": { bgcolor: active ? undefined : alpha(BLUE, 0.06) },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: "50%",
+                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      bgcolor: active ? "rgba(255,255,255,0.2)" : done ? "#2e7d32" : alpha(BLUE, 0.08),
+                      color: active || done ? "white" : BLUE,
+                      transition: "all .25s ease",
+                    }}
+                  >
+                    {done ? <StepDoneIcon sx={{ fontSize: 20 }} /> : <Icon sx={{ fontSize: 20 }} />}
+                  </Box>
+                  <Box sx={{ minWidth: 0, display: { xs: "none", sm: "block" } }}>
+                    <Typography sx={{ fontSize: 11, fontWeight: 700, opacity: 0.7, letterSpacing: 0.5 }}>STEP {index + 1}</Typography>
+                    <Typography sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.2 }} noWrap>
+                      {label}
+                    </Typography>
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+          <Box sx={{ mt: 1.5, height: 4, borderRadius: 2, bgcolor: alpha(BLUE, 0.1), overflow: "hidden" }}>
+            <Box
+              sx={{
+                height: "100%",
+                width: `${((activeStep + 1) / steps.length) * 100}%`,
+                background: `linear-gradient(90deg, ${BLUE}, #4f8cff)`,
+                transition: "width .4s cubic-bezier(.2,.8,.2,1)",
+              }}
+            />
+          </Box>
         </Paper>
 
-        <Paper sx={{ p: 3 }}>
-          {renderStepContent(activeStep)}
+        <Paper
+          elevation={0}
+          sx={{
+            borderRadius: 4,
+            border: 1,
+            borderColor: "divider",
+            overflow: "hidden",
+            boxShadow: "0 10px 40px rgba(13,42,92,0.06)",
+            // Modern inputs and headings inside the form
+            "& .MuiOutlinedInput-root": {
+              borderRadius: 2.5,
+              bgcolor: "#fafbfe",
+              transition: "background-color .2s, box-shadow .2s",
+              "&:hover": { bgcolor: "#f4f7fd" },
+              "&.Mui-focused": { bgcolor: "#fff", boxShadow: `0 0 0 4px ${alpha(BLUE, 0.12)}` },
+            },
+            "& .MuiTypography-h6": {
+              fontWeight: 800,
+              color: NAVY,
+              fontSize: "1.05rem",
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              "&::before": { content: '""', width: 4, height: 18, borderRadius: 2, background: `linear-gradient(180deg, ${BLUE}, #4f8cff)` },
+            },
+          }}
+        >
+          <Box
+            sx={{
+              px: { xs: 2.5, md: 4 },
+              py: 2.5,
+              display: "flex",
+              alignItems: "center",
+              gap: 2,
+              borderBottom: 1,
+              borderColor: "divider",
+              background: `linear-gradient(180deg, ${alpha(BLUE, 0.05)}, transparent)`,
+            }}
+          >
+            {(() => {
+              const Icon = STEP_ICONS[activeStep];
+              return (
+                <Box sx={{ width: 46, height: 46, borderRadius: 3, bgcolor: alpha(BLUE, 0.1), color: BLUE, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Icon />
+                </Box>
+              );
+            })()}
+            <Box sx={{ flex: 1 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary", letterSpacing: 0.5 }}>
+                STEP {activeStep + 1} OF {steps.length}
+              </Typography>
+              <Typography sx={{ fontSize: "1.35rem", fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{steps[activeStep]}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {STEP_INFO[activeStep]}
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box key={activeStep} sx={{ p: { xs: 2.5, md: 4 }, animation: "admFade .35s ease both", "@keyframes admFade": { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } } }}>
+            {renderStepContent(activeStep)}
+          </Box>
 
           <Box
             sx={{
+              position: "sticky",
+              bottom: 0,
+              zIndex: 2,
               display: "flex",
               justifyContent: "space-between",
-              mt: 4,
-              pt: 2,
+              alignItems: "center",
+              px: { xs: 2.5, md: 4 },
+              py: 2,
               borderTop: 1,
               borderColor: "divider",
+              bgcolor: "rgba(255,255,255,0.92)",
+              backdropFilter: "blur(8px)",
             }}
           >
-            <Button disabled={activeStep === 0} onClick={handleBack} startIcon={<BackIcon />}>
+            <Button disabled={activeStep === 0} onClick={handleBack} startIcon={<BackIcon />} sx={{ borderRadius: 2.5 }}>
               Back
             </Button>
+            <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+              {activeStep < steps.length - 1 ? `Next: ${steps[activeStep + 1]}` : "Ready when you are"}
+            </Typography>
             <Box>
               {activeStep === steps.length - 1 ? (
                 <Button
                   variant="contained"
                   onClick={handleSubmit}
                   disabled={submitting}
-                  startIcon={submitting ? <CircularProgress size={20} /> : <SaveIcon />}
+                  startIcon={submitting ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />}
+                  sx={{ borderRadius: 2.5, px: 3, background: "linear-gradient(120deg, #1b5e20, #2e7d32)", boxShadow: "0 8px 20px rgba(46,125,50,0.3)" }}
                 >
                   {submitting ? "Submitting…" : "Submit Admission"}
                 </Button>
               ) : (
-                <Button variant="contained" onClick={handleNext} endIcon={<NextIcon />}>
+                <Button
+                  variant="contained"
+                  onClick={handleNext}
+                  endIcon={<NextIcon />}
+                  sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
+                >
                   Next
                 </Button>
               )}

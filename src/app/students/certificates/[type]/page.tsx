@@ -79,6 +79,16 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const preselect = useRef<string[] | null>(null);
+  // First 10 students by default; "Load all" (or choosing classes) loads more
+  const [showAll, setShowAll] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [allClasses, setAllClasses] = useState<{ id: string; name: string; sections: { id: string; name: string }[] }[]>([]);
+  useEffect(() => {
+    fetch("/api/classes")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setAllClasses(d?.classes || d?.data || []))
+      .catch(() => undefined);
+  }, []);
 
   // ── Wording ─────────────────────────────────────────────────────────────
   const [details, setDetails] = useState<CertDetails>(() => ({
@@ -113,47 +123,76 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Students opened from a profile (?students=...) are loaded by id and ticked
+  const [pinned, setPinned] = useState<ListStudent[]>([]);
+  useEffect(() => {
+    const ids = preselect.current;
+    if (!ids?.length) return;
+    preselect.current = null;
+    fetch("/api/certificates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: typeId, studentIds: ids }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const list: ListStudent[] = (d?.students ?? []).map((s: CertStudent) => ({
+          id: s.id,
+          registrationNo: s.registrationNo,
+          firstName: s.firstName,
+          lastName: s.lastName,
+          fatherName: s.fatherName ?? undefined,
+          status: "",
+          class: s.className ? { id: "", name: s.className } : null,
+          section: s.sectionName ? { id: "", name: s.sectionName } : null,
+        }));
+        setPinned(list);
+        setSelected(list.map((s) => s.id));
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeId]);
+
   const loadStudents = useCallback(async () => {
     setLoadingStudents(true);
     try {
-      const q = new URLSearchParams({ limit: "3000", page: "1", sortBy: "firstName", sortOrder: "asc" });
+      // Whole classes load fully once chosen; otherwise the first 10 unless "Load all"
+      const full = showAll || classIds.length > 0;
+      const q = new URLSearchParams({ limit: full ? "5000" : "10", page: "1", sortBy: "firstName", sortOrder: "asc" });
       if (status) q.set("status", status);
-      if (selectedSession?.id && !preselect.current) q.set("academicYearId", selectedSession.id);
+      if (selectedSession?.id) q.set("academicYearId", selectedSession.id);
+      if (search.trim()) q.set("search", search.trim());
+      if (classIds.length === 1) q.set("classId", classIds[0]);
+      if (classIds.length === 1 && sectionIds.length === 1) q.set("sectionId", sectionIds[0]);
       const res = await fetch(`/api/students?${q}`);
       const d = await res.json();
-      const list: ListStudent[] = d.data ?? [];
-      setStudents(list);
-      if (preselect.current) {
-        const ids = preselect.current.filter((id) => list.some((s) => s.id === id));
-        setSelected(ids);
-        preselect.current = null;
-      }
+      setStudents(d.data ?? []);
+      setTotal(d.pagination?.total ?? (d.data ?? []).length);
     } catch {
       toast.error("Could not load students");
     } finally {
       setLoadingStudents(false);
     }
-  }, [status, selectedSession?.id]);
+  }, [status, selectedSession?.id, showAll, classIds, sectionIds, search]);
 
   useEffect(() => {
-    void loadStudents();
+    const t = setTimeout(() => void loadStudents(), 300);
+    return () => clearTimeout(t);
   }, [loadStudents]);
 
-  const classes = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; sections: Map<string, string> }>();
-    for (const s of students) {
-      if (!s.class) continue;
-      const c = m.get(s.class.id) ?? { id: s.class.id, name: s.class.name, sections: new Map() };
-      if (s.section) c.sections.set(s.section.id, s.section.name);
-      m.set(s.class.id, c);
-    }
-    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  }, [students]);
+  const classes = useMemo(
+    () =>
+      allClasses
+        .map((c) => ({ id: c.id, name: c.name, sections: new Map(c.sections.map((s) => [s.id, s.name])) }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    [allClasses]
+  );
   const sectionOptions = classes
     .filter((c) => classIds.includes(c.id))
     .flatMap((c) => [...c.sections.entries()].map(([id, name]) => ({ id, label: `${c.name} · ${name}` })));
 
-  const shown = students.filter((s) => {
+  const shown = [...pinned.filter((p) => !students.some((s) => s.id === p.id)), ...students].filter((s) => {
+    if (pinned.some((p) => p.id === s.id)) return true;
     if (classIds.length && !classIds.includes(s.class?.id ?? "")) return false;
     if (sectionIds.length && !sectionIds.includes(s.section?.id ?? "")) return false;
     if (search) {
@@ -324,6 +363,20 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
                   sx={{ flex: 1 }}
                 />
                 <Chip size="small" color="primary" label={`${selected.length} selected`} onDelete={selected.length ? () => setSelected([]) : undefined} />
+              </Box>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
+                <Typography variant="caption" color="text.secondary">
+                  {loadingStudents ? "Loading…" : `Showing ${students.length} of ${total} student${total === 1 ? "" : "s"}`}
+                </Typography>
+                {students.length < total ? (
+                  <Button size="small" onClick={() => setShowAll(true)} disabled={loadingStudents}>
+                    Load all {total}
+                  </Button>
+                ) : showAll ? (
+                  <Button size="small" onClick={() => setShowAll(false)}>
+                    Show first 10
+                  </Button>
+                ) : null}
               </Box>
               <Paper variant="outlined" sx={{ maxHeight: 330, overflow: "auto", borderRadius: 2 }}>
                 {loadingStudents ? (

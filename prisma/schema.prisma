@@ -350,6 +350,7 @@ model Class {
   feeStructures   FeeStructure[]
   timetables      Timetable[]
   exams           Exam[]
+  resultRule      ResultRule?
   students        Student[]
   teacherSubjects TeacherSubject[]
 
@@ -1270,4 +1271,39 @@ model Expense {
   @@index([date])
   @@index([category])
   @@map("expenses")
+}
+
+// ============================================
+// RESULT & PROMOTION RULES
+// ============================================
+
+// How results are worked out and who passes. One rule with classId = null is
+// the default for all classes; a class can have its own rule instead.
+model ResultRule {
+  id                    String   @id @default(uuid())
+  classId               String?  @unique
+  class                 Class?   @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  // FINAL_ONLY: the year's result is the final-term exam
+  // WEIGHTED:   weighted average of the year's exams by exam type (weights)
+  // EACH_EXAM:  every exam is judged on its own; the year is the latest exam
+  calculation           String   @default("FINAL_ONLY")
+  weights               Json?    // { "FINAL_TERM": 60, "MID_TERM": 30, "MONTHLY_TEST": 10 }
+
+  overallPassPercent    Float    @default(33)
+  subjectPassPercent    Float    @default(33)
+  // ALL: must pass every subject; ALLOW_SOME: up to allowedFailedSubjects may be failed;
+  // OVERALL_ONLY: only the overall percentage counts
+  subjectRule           String   @default("ALL")
+  allowedFailedSubjects Int      @default(0)
+  graceMarks            Float    @default(0)   // extra marks a subject may get to reach the pass mark
+  absentAsZero          Boolean  @default(true) // absent in a subject = 0 marks (otherwise left out)
+  minAttendancePercent  Float?                  // needed for promotion (empty = not checked)
+  gradeScale            Json?                   // [{ "min": 90, "grade": "A+" }, ...]
+
+  updatedById           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("result_rules")
 }

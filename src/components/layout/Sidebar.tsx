@@ -46,6 +46,7 @@ import {
   WorkspacePremium as CertificateIcon,
   TrendingUp as PromoteIcon,
   UploadFile as ImportIcon,
+  Gavel as RulesIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -156,6 +157,7 @@ export default function Sidebar() {
         { text: "Examinations", icon: <AssignmentIcon />, path: "/exams", permission: Permission.VIEW_EXAMS },
         { text: "Enter Marks", icon: <GradeIcon />, path: "/exams/marks", permission: Permission.ENTER_MARKS },
         { text: t("common.results"), icon: <AssessmentIcon />, path: "/results", permission: Permission.VIEW_RESULTS },
+        { text: "Result Rules", icon: <RulesIcon />, path: "/exams/rules", permission: Permission.VIEW_RESULTS },
       ],
     },
     { text: t("common.timetable"), icon: <ScheduleIcon />, path: "/timetable", permission: Permission.VIEW_TIMETABLE },

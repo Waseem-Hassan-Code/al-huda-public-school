@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission } from "@/lib/permissions";
+import { annualResultsForClass, ruleForClass } from "@/lib/result-rules";
+import { describeRule, evaluateExam, gradeFor } from "@/lib/result-rules-shared";
 
 export async function GET(
   request: NextRequest,
@@ -110,6 +112,9 @@ export async function GET(
       orderBy: [{ exam: { examDate: "desc" } }, { subject: { name: "asc" } }],
     });
 
+    // Result rules of the student's class (Exams > Result Rules)
+    const rule = await ruleForClass(student.classId);
+
     // Group marks by exam
     const resultsByExam: any[] = [];
     const examGroups = new Map<string, typeof studentMarks>();
@@ -151,24 +156,23 @@ export async function GET(
       const isPending =
         examMarks.length === 0 || subjectsWithMarks.length < examMarks.length;
 
-      // Calculate grade
-      const grade = calculateGrade(percentage);
-
-      // Determine pass/fail
-      const passedSubjects = examMarks.filter(
-        (m) =>
-          m.marksObtained !== null &&
-          m.marksObtained >= (exam.passingMarks || 33)
-      ).length;
-      const failedSubjects = examMarks.filter(
-        (m) =>
-          m.marksObtained !== null &&
-          m.marksObtained < (exam.passingMarks || 33)
-      ).length;
+      // Pass/fail and grade with the class's result rules
+      const evaluation = evaluateExam(
+        examMarks.map((m) => ({
+          subjectId: m.subject.id,
+          name: m.subject.name,
+          obtained: m.marksObtained,
+          total: m.totalMarks,
+          isAbsent: m.isAbsent,
+        })),
+        rule
+      );
+      const grade = evaluation.pending ? "-" : evaluation.grade;
+      const subjectPassed = new Map(evaluation.subjects.map((s) => [s.subjectId, s.passed]));
+      const failedSubjects = evaluation.failedSubjects;
       const absentSubjects = examMarks.filter((m) => m.isAbsent).length;
-
-      const isPassed =
-        failedSubjects === 0 && absentSubjects === 0 && passedSubjects > 0;
+      const passedSubjects = evaluation.subjects.filter((s) => s.passed).length;
+      const isPassed = !evaluation.pending && evaluation.passed;
 
       resultsByExam.push({
         exam: {
@@ -197,16 +201,22 @@ export async function GET(
           totalMarks: mark.totalMarks,
           marksObtained: mark.marksObtained,
           isAbsent: mark.isAbsent,
-          isPassed:
-            mark.marksObtained !== null &&
-            mark.marksObtained >= (exam.passingMarks || 33),
+          isPassed: subjectPassed.get(mark.subject.id) ?? false,
+          grade: mark.isAbsent
+            ? "AB"
+            : mark.marksObtained === null
+              ? "-"
+              : subjectPassed.get(mark.subject.id)
+                ? gradeFor(mark.totalMarks > 0 ? (mark.marksObtained / mark.totalMarks) * 100 : 0, rule.gradeScale)
+                : "F",
           remarks: mark.remarks,
         })),
         summary: {
           totalMarks: totalMarksSum,
           obtainedMarks: obtainedMarksSum,
-          percentage,
+          percentage: evaluation.pending ? percentage : evaluation.percentage,
           grade,
+          reasons: evaluation.reasons,
           passedSubjects,
           failedSubjects,
           absentSubjects,
@@ -222,7 +232,15 @@ export async function GET(
       passedExams: resultsByExam.filter((r) => r.status.isPassed).length,
     };
 
+    // The year's result (as used for promotion)
+    const yearSession = academicYearId || student.academicYearId;
+    const annual = yearSession
+      ? (await annualResultsForClass(student.classId, yearSession, [student.id], rule)).get(student.id) ?? null
+      : null;
+
     return NextResponse.json({
+      annual,
+      ruleText: describeRule(rule),
       student: {
         id: student.id,
         name: `${student.firstName || ""} ${student.lastName || ""}`.trim(),
@@ -244,17 +262,6 @@ export async function GET(
       { status: 500 }
     );
   }
-}
-
-// Helper function to calculate grade
-function calculateGrade(percentage: number): string {
-  if (percentage >= 90) return "A+";
-  if (percentage >= 80) return "A";
-  if (percentage >= 70) return "B";
-  if (percentage >= 60) return "C";
-  if (percentage >= 50) return "D";
-  if (percentage >= 33) return "E";
-  return "F";
 }
 
 // PUT - Update individual marks for a student (for editing from profile)

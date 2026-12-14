@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
+import { rulesForClasses } from "@/lib/result-rules";
+import { gradeFor } from "@/lib/result-rules-shared";
 
 // GET - Get student marks/results
 export async function GET(request: NextRequest) {
@@ -91,24 +93,19 @@ export async function GET(request: NextRequest) {
       ],
     });
 
-    // Add calculated fields
+    // Grade and pass/fail per subject mark, using the class's result rules
+    const rules = await rulesForClasses([...new Set(marks.map((m) => m.student.classId).filter(Boolean))] as string[]);
     const resultsWithGrades = marks.map((mark) => {
-      const percentage = mark.marksObtained
-        ? (mark.marksObtained / mark.totalMarks) * 100
-        : 0;
-      let grade = "F";
-      if (mark.isAbsent) grade = "AB";
-      else if (percentage >= 90) grade = "A+";
-      else if (percentage >= 80) grade = "A";
-      else if (percentage >= 70) grade = "B";
-      else if (percentage >= 60) grade = "C";
-      else if (percentage >= 50) grade = "D";
-      else if (percentage >= 33) grade = "E";
-
+      const rule = (mark.student.classId && rules.get(mark.student.classId)) || undefined;
+      const percentage = mark.marksObtained && mark.totalMarks ? (mark.marksObtained / mark.totalMarks) * 100 : 0;
+      const passPct = rule?.subjectPassPercent ?? 33;
+      const grace = rule?.graceMarks ?? 0;
       const isPassing =
         !mark.isAbsent &&
         mark.marksObtained !== null &&
-        mark.marksObtained >= mark.exam.passingMarks;
+        mark.totalMarks > 0 &&
+        ((mark.marksObtained + grace) / mark.totalMarks) * 100 + 1e-9 >= passPct;
+      const grade = mark.isAbsent ? "AB" : isPassing ? gradeFor(percentage, rule?.gradeScale) : "F";
 
       return {
         ...mark,

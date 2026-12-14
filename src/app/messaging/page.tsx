@@ -283,20 +283,14 @@ export default function MessagingPage() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [classesRes, studentsRes, settingsRes] = await Promise.all([
+        const [classesRes, settingsRes] = await Promise.all([
           fetch("/api/classes"),
-          fetch("/api/students?limit=1000"),
           fetch("/api/messaging/settings"),
         ]);
 
         if (classesRes.ok) {
           const data = await classesRes.json();
           setClasses(data.classes || []);
-        }
-
-        if (studentsRes.ok) {
-          const data = await studentsRes.json();
-          setStudents(data.data || []);
         }
 
         if (settingsRes.ok) {
@@ -345,6 +339,33 @@ export default function MessagingPage() {
       fetchMessageHistory();
     }
   }, [status]);
+
+  // Students are loaded from the server: the first 10 by default, all of
+  // them with "Load all". Search and class/section filters run on the server.
+  const [showAllStudents, setShowAllStudents] = useState(false);
+  const [studentsTotal, setStudentsTotal] = useState(0);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const t = setTimeout(async () => {
+      setStudentsLoading(true);
+      try {
+        const q = new URLSearchParams({ page: "1", limit: showAllStudents ? "5000" : "10", sortBy: "firstName", sortOrder: "asc" });
+        if (searchQuery.trim()) q.set("search", searchQuery.trim());
+        if (selectedClass) q.set("classId", selectedClass);
+        if (selectedSection) q.set("sectionId", selectedSection);
+        const res = await fetch(`/api/students?${q}`);
+        if (res.ok) {
+          const d = await res.json();
+          setStudents(d.data || []);
+          setStudentsTotal(d.pagination?.total ?? (d.data || []).length);
+        }
+      } finally {
+        setStudentsLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [status, searchQuery, selectedClass, selectedSection, showAllStudents]);
 
   // Filter students based on search and filters
   const filteredStudents = useMemo(() => {
@@ -792,6 +813,20 @@ export default function MessagingPage() {
                   color="primary"
                   variant="outlined"
                 />
+              </Box>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
+                <Typography variant="caption" color="text.secondary">
+                  {studentsLoading ? "Loading…" : `Showing ${students.length} of ${studentsTotal} student${studentsTotal === 1 ? "" : "s"}`}
+                </Typography>
+                {students.length < studentsTotal ? (
+                  <Button size="small" onClick={() => setShowAllStudents(true)} disabled={studentsLoading}>
+                    Load all {studentsTotal}
+                  </Button>
+                ) : showAllStudents ? (
+                  <Button size="small" onClick={() => setShowAllStudents(false)}>
+                    Show first 10
+                  </Button>
+                ) : null}
               </Box>
 
               <Divider sx={{ mb: 1 }} />

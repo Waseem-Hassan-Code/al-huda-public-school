@@ -197,8 +197,13 @@ const RISKY = [
 ];
 
 function riskyChanges(sql) {
+  // A unique index on a table created in this same migration is safe (the table is empty)
+  const created = new Set([...sql.matchAll(/CREATE TABLE\s+"?([\w.]+)"?/gi)].map((m) => m[1]));
+  const checked = sql.replace(/CREATE UNIQUE INDEX\s+"?[\w.]+"?\s+ON\s+"?([\w.]+)"?[^;]*;/gi, (stmt, table) =>
+    created.has(table) ? "" : stmt
+  );
   const found = [];
-  for (const [re, describe] of RISKY) for (const m of sql.matchAll(re)) found.push(describe(m));
+  for (const [re, describe] of RISKY) for (const m of checked.matchAll(re)) found.push(describe(m));
   return [...new Set(found)];
 }
 

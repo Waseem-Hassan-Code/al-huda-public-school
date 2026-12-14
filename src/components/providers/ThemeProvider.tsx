@@ -114,10 +114,77 @@ const theme = createTheme({
         },
       },
     },
+    // Pop-up windows: rounded, soft shadow, gentle scale-in, blurred backdrop
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 16,
+          borderRadius: 20,
+          boxShadow: "0 24px 70px rgba(13,42,92,0.28)",
+          border: "1px solid rgba(13,42,92,0.06)",
+          animation: "dialogIn .28s cubic-bezier(.2,.8,.2,1)",
+          "@keyframes dialogIn": {
+            from: { opacity: 0, transform: "translateY(12px) scale(.97)" },
+            to: { opacity: 1, transform: "none" },
+          },
+          "& .MuiOutlinedInput-root": { borderRadius: 10, backgroundColor: "#fafbfe" },
+          "& .MuiOutlinedInput-root.Mui-focused": { backgroundColor: "#fff", boxShadow: "0 0 0 4px rgba(26,74,156,0.12)" },
+          // Space between the title bar and the content
+          "& .MuiDialogTitle-root + .MuiDialogContent-root": { paddingTop: 20 },
+        },
+      },
+    },
+    MuiBackdrop: {
+      styleOverrides: {
+        root: {
+          "&:not(.MuiBackdrop-invisible)": {
+            backgroundColor: "rgba(11,31,71,0.42)",
+            backdropFilter: "blur(3px)",
+          },
+        },
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: {
+        root: {
+          fontWeight: 800,
+          fontSize: "1.2rem",
+          color: "#0d2a5c",
+          padding: "20px 24px 14px",
+          background: "linear-gradient(180deg, rgba(26,74,156,0.06), rgba(26,74,156,0))",
+          borderBottom: "1px solid rgba(13,42,92,0.08)",
+          position: "relative",
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            top: 0,
+            right: 0,
+            height: 4,
+            background: "linear-gradient(90deg, #0d2a5c, #1a4a9c, #4f8cff)",
+          },
+        },
+      },
+    },
+    MuiDialogContent: {
+      styleOverrides: {
+        root: { padding: "20px 24px" },
+        dividers: { borderColor: "rgba(13,42,92,0.08)" },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: {
+          padding: "14px 24px",
+          gap: 8,
+          backgroundColor: "#f8fafd",
+          borderTop: "1px solid rgba(13,42,92,0.08)",
+          "& .MuiButton-contained": {
+            borderRadius: 10,
+            paddingLeft: 20,
+            paddingRight: 20,
+            boxShadow: "0 6px 16px rgba(26,74,156,0.25)",
+          },
+          "& .MuiButton-root": { borderRadius: 10 },
         },
       },
     },
