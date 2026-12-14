@@ -228,6 +228,8 @@ export async function POST(request: NextRequest) {
       sessionFee: rawSessionFee,
       fees,
       previousBalance: rawPreviousBalance,
+      // Charge the admission month's tuition too (default: no, it starts next month)
+      chargeFirstMonth,
       // Admission draft to remove once the student is created
       draftId,
       // Session to admit into (defaults to the active session)
@@ -427,7 +429,8 @@ export async function POST(request: NextRequest) {
       // Note: The admission page already filters selected fees, so we use fees directly
       let admissionVoucher = null;
       const selectedFees = fees || [];
-      const hasAdmissionFees = selectedFees.length > 0 || monthlyFee > 0;
+      const firstMonthTuition = chargeFirstMonth === true ? monthlyFee : 0;
+      const hasAdmissionFees = selectedFees.length > 0 || firstMonthTuition > 0;
 
       if (hasAdmissionFees) {
         const currentDate = new Date();
@@ -444,7 +447,7 @@ export async function POST(request: NextRequest) {
           (sum: number, f: any) => sum + (f.amount - (f.discount || 0)),
           0
         );
-        const subtotal = (monthlyFee || 0) + additionalFeesTotal;
+        const subtotal = (firstMonthTuition || 0) + additionalFeesTotal;
 
         // Generate voucher number
         const voucherNo = await getNextSequenceValue("VOUCHER");
@@ -453,11 +456,11 @@ export async function POST(request: NextRequest) {
         const feeItems = [];
 
         // Add monthly fee as first item if > 0
-        if (monthlyFee > 0) {
+        if (firstMonthTuition > 0) {
           feeItems.push({
             feeType: FeeType.MONTHLY_FEE,
             description: `Monthly Tuition Fee - ${currentMonth}/${currentYear}`,
-            amount: monthlyFee,
+            amount: firstMonthTuition,
           });
         }
 

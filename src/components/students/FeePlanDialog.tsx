@@ -172,7 +172,7 @@ export default function FeePlanDialog({
               <Typography variant="body2" color="text.secondary">
                 One agreed fee for the whole session. No monthly tuition vouchers. It&apos;s payable from the start of the
                 session and due by its end; parents can pay in advance, in parts, or at the end, and any balance carries to
-                the next session as arrears. Other recurring fees (e.g. transport) still bill monthly.
+                the next session as arrears. No monthly vouchers are made for them.
               </Typography>
               <TextField
                 label="Session fee (Rs.)"

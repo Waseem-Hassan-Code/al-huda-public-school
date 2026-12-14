@@ -980,6 +980,20 @@ export default function StudentProfilePage({
             </Button>
             <Button
               variant="outlined"
+              startIcon={<Print />}
+              onClick={() => router.push(`/students/${id}/admission-form`)}
+            >
+              Admission Form
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<CertificateIcon />}
+              onClick={() => router.push(`/students/certificates/character?students=${id}`)}
+            >
+              Character Certificate
+            </Button>
+            <Button
+              variant="outlined"
               startIcon={<CertificateIcon />}
               onClick={() => router.push(`/students/certificates?students=${id}`)}
             >

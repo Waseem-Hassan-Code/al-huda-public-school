@@ -57,6 +57,7 @@ import { toast } from "sonner";
 import ReceivePaymentDialog from "@/components/dialogs/ReceivePaymentDialog";
 import QuickReceiveButton from "@/components/fees/QuickReceiveButton";
 import SessionFeeDialog from "@/components/fees/SessionFeeDialog";
+import SessionPlanCleanup from "@/components/fees/SessionPlanCleanup";
 import { periodLabel } from "@/lib/fee-utils";
 
 interface FeeVoucher {
@@ -596,6 +597,7 @@ export default function FeeVouchersPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
+        <SessionPlanCleanup onDone={() => window.location.reload()} />
         {/* Header */}
         <Box
           sx={{

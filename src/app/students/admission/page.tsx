@@ -249,6 +249,8 @@ export default function AdmissionPage() {
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // The admission month's tuition is not charged unless ticked
+  const [chargeFirstMonth, setChargeFirstMonth] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -640,6 +642,10 @@ export default function AdmissionPage() {
                 address: sp.address || prev.guardian.address,
                 city: sp.city || prev.guardian.city,
               },
+              phone: prev.phone || sp.phone || "",
+              email: prev.email || sp.email || "",
+              address: prev.address || sp.address || "",
+              city: prev.city || sp.city || "",
             }));
           }
         }
@@ -713,6 +719,16 @@ export default function AdmissionPage() {
           firstName: capitalizeFirst(formData.firstName),
           lastName: capitalizeFirst(formData.lastName),
           fees: selectedFees,
+          chargeFirstMonth,
+          // One contact for the family: also saved as the guardian's contact
+          guardian: {
+            ...formData.guardian,
+            phone: formData.phone || formData.guardian.phone,
+            whatsapp: formData.guardian.sameAsPhone ? formData.phone || formData.guardian.phone : formData.guardian.whatsapp,
+            email: formData.email || formData.guardian.email,
+            address: formData.address || formData.guardian.address,
+            city: formData.city || formData.guardian.city,
+          },
           previousBalance: formData.previousBalance || 0,
           parentId: formData.parentId || undefined,
           draftId: draftIdRef.current || undefined,
@@ -746,7 +762,8 @@ export default function AdmissionPage() {
     .filter((f) => f.selected)
     .reduce((s, f) => s + f.amount - f.discount, 0);
   // First voucher(s): monthly tuition + extra fees, or the session fee + extra fees
-  const tuitionNow = formData.feePlan === "SESSION" ? formData.sessionFee : formData.monthlyFee;
+  const tuitionNow =
+    formData.feePlan === "SESSION" ? formData.sessionFee : chargeFirstMonth ? formData.monthlyFee : 0;
   const totalFees = tuitionNow + additionalFees;
 
   const allSiblings = [
@@ -1049,6 +1066,10 @@ export default function AdmissionPage() {
         <Typography variant="h6" gutterBottom>
           Contact Information
         </Typography>
+        <Alert severity="info" variant="outlined" sx={{ py: 0.25, borderRadius: 2 }}>
+          This is the family&apos;s contact (student and parents share it). The phone number will be used to contact the
+          parent in case of any emergency or complaint, and for fee reminders. It&apos;s optional, but we recommend adding it.
+        </Alert>
       </Grid>
 
       <Grid size={{ xs: 12 }}>
@@ -1077,21 +1098,26 @@ export default function AdmissionPage() {
 
       <Grid size={{ xs: 12, md: 6 }}>
         <TextField
-          label="Phone"
+          label="Phone (optional)"
           fullWidth
           value={formData.phone}
-          onChange={(e) => handleInputChange("phone", e.target.value)}
+          onChange={(e) => {
+            const v = maskPhone(e.target.value);
+            handleInputChange("phone", v);
+            if (formData.guardian.sameAsPhone) handleGuardianChange("whatsapp", v);
+          }}
           placeholder="03XX-XXXXXXX"
+          helperText="Used for emergencies, complaints and fee reminders. Format: 03XX-XXXXXXX"
         />
       </Grid>
 
       <Grid size={{ xs: 12, md: 6 }}>
         <TextField
-          label="Email"
+          label="Email (optional)"
           type="email"
           fullWidth
           value={formData.email}
-          onChange={(e) => handleInputChange("email", e.target.value)}
+          onChange={(e) => handleInputChange("email", e.target.value.toLowerCase())}
         />
       </Grid>
     </Grid>
@@ -1367,26 +1393,10 @@ export default function AdmissionPage() {
       </Grid>
 
       <Grid size={{ xs: 12 }}>
-        <Alert severity="info" variant="outlined" sx={{ py: 0.25, borderRadius: 2 }}>
-          The phone number below will be used to contact the parent in case of any emergency or complaint, and for fee
-          reminders. It&apos;s optional, but we recommend adding it.
-        </Alert>
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          label="Phone (optional)"
-          fullWidth
-          value={formData.guardian.phone}
-          onChange={(e) => {
-            const v = maskPhone(e.target.value);
-            handleGuardianChange("phone", v);
-            if (formData.guardian.sameAsPhone) handleGuardianChange("whatsapp", v);
-          }}
-          placeholder="03XX-XXXXXXX"
-          error={!!errors["guardian.phone"]}
-          helperText={errors["guardian.phone"] || "Used for emergencies and complaints. Format: 03XX-XXXXXXX"}
-        />
+        <Typography variant="body2" color="text.secondary">
+          Phone, email and address are entered once under Contact Information (step 1) and shared with the parent.
+          {formData.phone ? ` Contact phone: ${formData.phone}` : ""}
+        </Typography>
       </Grid>
 
       <Grid size={{ xs: 12, md: 6 }}>
@@ -1406,7 +1416,7 @@ export default function AdmissionPage() {
                 onChange={(e) => {
                   handleGuardianChange("sameAsPhone", e.target.checked);
                   if (e.target.checked)
-                    handleGuardianChange("whatsapp", formData.guardian.phone);
+                    handleGuardianChange("whatsapp", formData.phone || formData.guardian.phone);
                 }}
                 size="small"
               />
@@ -1423,16 +1433,6 @@ export default function AdmissionPage() {
 
       <Grid size={{ xs: 12, md: 6 }}>
         <TextField
-          label="Email"
-          type="email"
-          fullWidth
-          value={formData.guardian.email}
-          onChange={(e) => handleGuardianChange("email", e.target.value.toLowerCase())}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
           label="Occupation"
           fullWidth
           value={formData.guardian.occupation}
@@ -1440,25 +1440,6 @@ export default function AdmissionPage() {
         />
       </Grid>
 
-      <Grid size={{ xs: 12 }}>
-        <TextField
-          label="Address"
-          fullWidth
-          multiline
-          rows={2}
-          value={formData.guardian.address}
-          onChange={(e) => handleGuardianChange("address", e.target.value)}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          label="City"
-          fullWidth
-          value={formData.guardian.city}
-          onChange={(e) => handleGuardianChange("city", e.target.value)}
-        />
-      </Grid>
     </Grid>
   );
 
@@ -1501,6 +1482,17 @@ export default function AdmissionPage() {
               }}
               sx={{ maxWidth: 300 }}
             />
+            <Box>
+              <FormControlLabel
+                sx={{ mt: 1 }}
+                control={<Checkbox checked={chargeFirstMonth} onChange={(e) => setChargeFirstMonth(e.target.checked)} />}
+                label={
+                  <Typography variant="body2">
+                    Also charge this month&apos;s tuition now (otherwise the first monthly voucher comes next month)
+                  </Typography>
+                }
+              />
+            </Box>
           </>
         ) : (
           <>
@@ -1628,7 +1620,7 @@ export default function AdmissionPage() {
               <TableRow sx={{ bgcolor: "primary.50" }}>
                 <TableCell colSpan={5} align="right">
                   <Typography variant="subtitle1" fontWeight="bold">
-                    Total (first month):
+                    Total charged now:
                   </Typography>
                 </TableCell>
                 <TableCell align="right">
@@ -1711,7 +1703,7 @@ export default function AdmissionPage() {
           {[
             ["Name", `${formData.guardian.firstName} ${formData.guardian.lastName}`],
             ["Relationship", formData.guardian.relationship],
-            ["Phone", formData.guardian.phone],
+            ["Phone", formData.phone || formData.guardian.phone],
             ["CNIC", formData.guardian.cnic],
           ].map(([label, value]) => (
             <Grid key={label} size={{ xs: 6, md: 3 }}>
@@ -1763,7 +1755,7 @@ export default function AdmissionPage() {
           )}
         </Grid>
         <Divider sx={{ my: 2 }} />
-        <Typography variant="body2" color="text.secondary">Total First Month</Typography>
+        <Typography variant="body2" color="text.secondary">Total Charged Now</Typography>
         <Typography variant="h4" color="primary" fontWeight="bold">
           {formatCurrency(totalFees)}
         </Typography>
@@ -1801,9 +1793,14 @@ export default function AdmissionPage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         <Box sx={{ mb: 3 }}>
-          <Button startIcon={<BackIcon />} onClick={() => router.push("/students")} sx={{ mb: 2 }}>
-            Back to Students
-          </Button>
+          <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
+            <Button startIcon={<BackIcon />} onClick={() => router.push("/students")}>
+              Back to Students
+            </Button>
+            <Button variant="outlined" onClick={() => router.push("/students/admission-form")}>
+              Print blank form
+            </Button>
+          </Box>
           <Typography variant="h4" fontWeight="bold" color="primary.main">
             New Student Admission
           </Typography>

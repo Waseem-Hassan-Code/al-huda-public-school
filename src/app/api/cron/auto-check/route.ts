@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     // Get count of active students
     const activeStudentsCount = await prisma.student.count({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", feePlan: { not: "SESSION" } },
     });
 
     // If most students already have vouchers, skip generation
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
 
     // Get all active students with their class info
     const students = await prisma.student.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", feePlan: { not: "SESSION" } },
       include: {
         class: true,
         section: true,
@@ -110,6 +110,14 @@ export async function POST(request: NextRequest) {
 
     for (const student of students) {
       try {
+        // No fee voucher for the month a student was admitted in: their
+        // first monthly voucher comes the next month.
+        const admitted = student.admissionDate ? new Date(student.admissionDate) : null;
+        if (admitted && admitted.getMonth() + 1 === targetMonth && admitted.getFullYear() === targetYear) {
+          skipped++;
+          continue;
+        }
+
         // Check if voucher already exists
         const existingVoucher = await prisma.feeVoucher.findFirst({
           where: {
@@ -130,7 +138,7 @@ export async function POST(request: NextRequest) {
         );
 
         // Students on the per-session plan pay tuition through their session
-        // fee voucher, so no monthly tuition for them (other recurring fees still apply)
+        // fee voucher; they are left out of monthly generation entirely (see the query above)
         const monthlyTuition = student.feePlan === "SESSION" ? 0 : student.monthlyFee || 0;
 
         if (applicableFees.length === 0 && monthlyTuition === 0) {
@@ -279,7 +287,7 @@ export async function GET() {
     const currentYear = now.getFullYear();
 
     const [activeStudents, vouchersThisMonth] = await Promise.all([
-      prisma.student.count({ where: { status: "ACTIVE" } }),
+      prisma.student.count({ where: { status: "ACTIVE", feePlan: { not: "SESSION" } } }),
       prisma.feeVoucher.count({
         where: {
           month: currentMonth,
