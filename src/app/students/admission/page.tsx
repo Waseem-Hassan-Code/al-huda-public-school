@@ -2005,13 +2005,19 @@ export default function AdmissionPage() {
           </Typography>
           {!admitted?.voucherId && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              No fee voucher was created because no fees were selected.
+              No fee voucher was created now (no fees were charged at admission).
             </Typography>
           )}
         </DialogContent>
         <DialogActions sx={{ flexWrap: "wrap", gap: 1, px: 3, pb: 2 }}>
+          <Button
+            variant="outlined"
+            onClick={() => admitted && window.open(`/students/${admitted.id}/admission-form?print=1`, "_blank")}
+          >
+            Print admission form
+          </Button>
           {admitted?.voucherId && (
-            <Button onClick={() => window.open(`/fees/vouchers/${admitted.voucherId}?print=1`, "_blank")}>
+            <Button variant="outlined" onClick={() => window.open(`/fees/vouchers/${admitted.voucherId}?print=1`, "_blank")}>
               Print fee voucher
             </Button>
           )}

@@ -27,6 +27,13 @@ export default function AdmissionFormPage({ studentId }: { studentId?: string })
 
   const ready = !studentId || !!student;
 
+  // Opened with ?print=1 (e.g. right after admission): print once it has loaded
+  useEffect(() => {
+    if (!ready || new URLSearchParams(window.location.search).get("print") !== "1") return;
+    const t = setTimeout(() => window.print(), 600);
+    return () => clearTimeout(t);
+  }, [ready]);
+
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
