@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
   Box,
+  Collapse,
   Typography,
   Paper,
   DialogActions,
@@ -33,6 +34,7 @@ import {
   FormControlLabel,
   Chip,
   Avatar,
+  Stack,
   List,
   ListItem,
   ListItemAvatar,
@@ -68,6 +70,7 @@ import {
   FactCheck as StepReviewIcon,
   Check as StepDoneIcon,
   Print as PrintIcon,
+  ExpandMore as ExpandMoreIcon,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 
@@ -117,7 +120,49 @@ interface SimilarStudent {
   status: string;
 }
 
+// A family found by guardian name (not linked until the user chooses it)
+interface FamilyCandidate {
+  key: string;
+  parentId: string | null;
+  name: string;
+  cnic?: string | null;
+  phone?: string | null;
+  relation?: string | null;
+  students: SimilarStudent[];
+}
+
+interface LinkedFamily {
+  key: string;
+  name: string;
+  relation: string;
+  children: string;
+}
+
+const RELATION_LABEL: Record<string, string> = {
+  FATHER: "Father",
+  MOTHER: "Mother",
+  BROTHER: "Brother",
+  SISTER: "Sister",
+  UNCLE: "Uncle",
+  AUNT: "Aunt",
+  GRANDFATHER: "Grandfather",
+  GRANDMOTHER: "Grandmother",
+};
+const relationLabel = (r?: string | null) => (r && RELATION_LABEL[r.toUpperCase()]) || "Guardian";
+const joinNames = (n: string[]) => (n.length <= 1 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`);
+const childrenText = (c: FamilyCandidate) =>
+  joinNames(
+    c.students.map(
+      (s) => `${s.firstName} ${s.lastName ?? ""}`.trim() + (s.class ? ` (${s.class.name}${s.section ? ` · ${s.section.name}` : ""})` : "")
+    )
+  );
+const maskTail = (v?: string | null, keep = 4) => {
+  const d = (v || "").replace(/\D/g, "");
+  return d.length > keep ? d.slice(-keep) : "";
+};
+
 interface ParentMatch {
+  candidates?: FamilyCandidate[];
   parent: { id: string; name: string; cnic?: string; phone: string } | null;
   syntheticParent: {
     name: string;
@@ -169,6 +214,9 @@ interface FormData {
     city: string;
   };
   parentId: string | null;
+  /** Family chosen by hand (name match, no CNIC): students to link with */
+  siblingStudentIds: string[];
+  linkedFamily: LinkedFamily | null;
   monthlyFee: number;
   feePlan: "MONTHLY" | "SESSION";
   sessionFee: number;
@@ -244,6 +292,8 @@ function createEmptyForm(): FormData {
     city: "",
   },
   parentId: null,
+  siblingStudentIds: [],
+  linkedFamily: null,
   monthlyFee: 0,
   feePlan: "MONTHLY",
   sessionFee: 0,
@@ -271,6 +321,8 @@ export default function AdmissionPage() {
   const [submitting, setSubmitting] = useState(false);
   // The admission month's tuition is not charged unless ticked
   const [chargeFirstMonth, setChargeFirstMonth] = useState(false);
+  // "Additional fees" on the fee step starts collapsed
+  const [showExtraFees, setShowExtraFees] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -689,6 +741,19 @@ export default function AdmissionPage() {
       setErrors((prev) => ({ ...prev, [`guardian.${field}`]: "" }));
   };
 
+  // Link this student to a family found by name (when there is no CNIC match)
+  const linkFamily = (c: FamilyCandidate) => {
+    setFormData((prev) => ({
+      ...prev,
+      parentId: c.parentId,
+      siblingStudentIds: c.parentId ? [] : c.students.map((s) => s.id),
+      linkedFamily: { key: c.key, name: c.name, relation: relationLabel(c.relation), children: childrenText(c) },
+    }));
+    toast.success(`Linked to the family of ${c.name}`);
+  };
+  const unlinkFamily = () =>
+    setFormData((prev) => ({ ...prev, parentId: null, siblingStudentIds: [], linkedFamily: null }));
+
   const handleFeeChange = (index: number, field: string, value: any) => {
     setFormData((prev) => {
       const newFees = [...prev.fees];
@@ -709,7 +774,20 @@ export default function AdmissionPage() {
     return Object.keys(newErrors).length === 0;
   };
 
+  // The first name is the only required field: no moving past step 1 without it
+  const nameMissing = () => {
+    if (formData.firstName.trim()) return false;
+    setErrors((prev) => ({ ...prev, firstName: "Enter the student's first name to continue" }));
+    setActiveStep(0);
+    toast.error("Enter the student's first name to continue");
+    return true;
+  };
+  const goToStep = (index: number) => {
+    if (index > 0 && nameMissing()) return;
+    setActiveStep(index);
+  };
   const handleNext = () => {
+    if (nameMissing()) return;
     setActiveStep((p) => Math.min(p + 1, steps.length - 1));
   };
   const handleBack = () => setActiveStep((p) => p - 1);
@@ -751,6 +829,7 @@ export default function AdmissionPage() {
           },
           previousBalance: formData.previousBalance || 0,
           parentId: formData.parentId || undefined,
+          siblingStudentIds: formData.siblingStudentIds?.length ? formData.siblingStudentIds : undefined,
           draftId: draftIdRef.current || undefined,
         }),
       });
@@ -837,7 +916,7 @@ export default function AdmissionPage() {
                 value={formData.firstName}
                 onChange={(e) => handleInputChange("firstName", e.target.value)}
                 error={!!errors.firstName}
-                helperText={errors.firstName}
+                helperText={errors.firstName || "Required. Everything else is optional."}
                 InputProps={{
                   endAdornment: searchingStudents ? (
                     <InputAdornment position="end">
@@ -1275,6 +1354,85 @@ export default function AdmissionPage() {
         </Grid>
       )}
 
+      {/* Linked by hand */}
+      {formData.linkedFamily && (
+        <Grid size={{ xs: 12 }}>
+          <Alert
+            severity="success"
+            icon={<FamilyIcon />}
+            action={
+              <Button color="inherit" size="small" onClick={unlinkFamily}>
+                Undo
+              </Button>
+            }
+          >
+            <AlertTitle fontWeight={700}>Linked to an existing family</AlertTitle>
+            <Typography variant="body2">
+              This student will join the family of <strong>{formData.linkedFamily.name}</strong> ({formData.linkedFamily.relation}{" "}
+              of {formData.linkedFamily.children}) and be shown as their sibling.
+            </Typography>
+          </Alert>
+        </Grid>
+      )}
+
+      {/* Possible families by guardian name: the user decides */}
+      {!searchingParent && !formData.linkedFamily && parentMatch?.matchedBy === "name" && (parentMatch.candidates?.length ?? 0) > 0 && (
+        <Grid size={{ xs: 12 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, borderColor: alpha(BLUE, 0.3), bgcolor: alpha(BLUE, 0.03) }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+              <FamilyIcon sx={{ color: BLUE }} />
+              <Typography fontWeight={800} sx={{ color: NAVY }}>
+                Possible family already in the school
+              </Typography>
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              The guardian name matches the records below. Families are linked automatically only when the CNIC matches. If this
+              student is a brother or sister of these children, link them here.
+            </Typography>
+            <Stack spacing={1}>
+              {parentMatch.candidates!.map((c) => (
+                <Box
+                  key={c.key}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    p: 1.25,
+                    borderRadius: 2.5,
+                    bgcolor: "white",
+                    border: 1,
+                    borderColor: "divider",
+                    transition: "box-shadow .2s",
+                    "&:hover": { boxShadow: "0 6px 18px rgba(13,42,92,0.08)" },
+                  }}
+                >
+                  <Avatar sx={{ bgcolor: alpha(BLUE, 0.12), color: BLUE, fontWeight: 700 }}>
+                    {(c.name || "?").trim()[0]?.toUpperCase()}
+                  </Avatar>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2">
+                      <strong>{c.name}</strong>
+                      <Box component="span" sx={{ color: "text.secondary" }}>
+                        {" "}
+                        · {relationLabel(c.relation)} of {childrenText(c)}
+                      </Box>
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {[c.cnic ? `CNIC ending ${maskTail(c.cnic, 3)}` : "No CNIC on record", c.phone ? `Phone ending ${maskTail(c.phone)}` : ""]
+                        .filter(Boolean)
+                        .join("  ·  ")}
+                    </Typography>
+                  </Box>
+                  <Button variant="outlined" size="small" startIcon={<FamilyIcon />} onClick={() => linkFamily(c)} sx={{ borderRadius: 2.5, flexShrink: 0 }}>
+                    Link as family
+                  </Button>
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+        </Grid>
+      )}
+
       {!searchingParent && parentMatch?.matchedBy && !hasSiblings && parentMatch.parent && (
         <Grid size={{ xs: 12 }}>
           <Alert severity="success" icon={<CheckCircleIcon />}>
@@ -1577,11 +1735,36 @@ export default function AdmissionPage() {
         />
       </Paper>
 
-      {/* Additional Fees */}
-      <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-        Additional Fees (Optional — select what applies)
-      </Typography>
+      {/* Additional Fees: collapsed until opened */}
+      <Box
+        onClick={() => setShowExtraFees((v) => !v)}
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5,
+          p: 1.5,
+          mb: 1,
+          borderRadius: 3,
+          cursor: "pointer",
+          border: 1,
+          borderColor: "divider",
+          bgcolor: showExtraFees ? alpha(BLUE, 0.05) : "transparent",
+          transition: "background-color .2s",
+          "&:hover": { bgcolor: alpha(BLUE, 0.06) },
+        }}
+      >
+        <Box sx={{ flex: 1 }}>
+          <Typography fontWeight={700}>Additional fees (optional)</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {formData.fees.filter((f) => f.selected).length > 0
+              ? `${formData.fees.filter((f) => f.selected).length} selected · ${formatCurrency(additionalFees)}`
+              : "Admission fee, books, uniform and other one-time charges"}
+          </Typography>
+        </Box>
+        <ExpandMoreIcon sx={{ transition: "transform .3s", transform: showExtraFees ? "rotate(180deg)" : "none", color: BLUE }} />
+      </Box>
 
+      <Collapse in={showExtraFees} timeout={280}>
       {formData.fees.length === 0 ? (
         <Alert severity="info">
           Select a class in Step 2 to see applicable fees.
@@ -1657,6 +1840,7 @@ export default function AdmissionPage() {
           </Table>
         </TableContainer>
       )}
+      </Collapse>
     </Box>
   );
 
@@ -1736,6 +1920,14 @@ export default function AdmissionPage() {
             </Grid>
           ))}
         </Grid>
+        {formData.linkedFamily && (
+          <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
+            <Typography variant="caption" color="success.main">
+              <FamilyIcon sx={{ fontSize: 14, mr: 0.5, verticalAlign: "middle" }} />
+              Family: {formData.linkedFamily.name} ({formData.linkedFamily.relation} of {formData.linkedFamily.children})
+            </Typography>
+          </Box>
+        )}
         {hasSiblings && (
           <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
             <Typography variant="caption" color="info.main">
@@ -1946,7 +2138,7 @@ export default function AdmissionPage() {
               return (
                 <Box
                   key={label}
-                  onClick={() => setActiveStep(index)}
+                  onClick={() => goToStep(index)}
                   sx={{
                     display: "flex",
                     alignItems: "center",

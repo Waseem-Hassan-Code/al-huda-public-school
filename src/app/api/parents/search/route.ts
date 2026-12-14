@@ -104,41 +104,75 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // ── 3. Name-based match (secondary) ─────────────────────────────────────
+    // ── 3. Name-based match: possible families, NOT linked automatically ────
+    // The user decides on the form whether the new student belongs to one of
+    // these families ("Link as family").
     if (name && name.length >= 2) {
-      const parents = await prisma.parent.findMany({
-        where: { name: { contains: name, mode: "insensitive" } },
-        include: { students: { select: siblingSelect } },
-        take: 3,
-      });
+      const familySelect = {
+        ...siblingSelect,
+        parentId: true,
+        guardianName: true,
+        guardianRelation: true,
+        guardianCnic: true,
+        guardianPhone: true,
+      };
+      const [parents, looseStudents] = await Promise.all([
+        prisma.parent.findMany({
+          where: { name: { contains: name, mode: "insensitive" } },
+          include: { students: { select: familySelect } },
+          take: 5,
+        }),
+        // Students whose guardian name matches but who have no family record yet
+        prisma.student.findMany({
+          where: {
+            guardianName: { contains: name, mode: "insensitive" },
+            parentId: null,
+            status: { in: ["ACTIVE", "INACTIVE"] },
+          },
+          select: familySelect,
+          take: 10,
+        }),
+      ]);
 
-      if (parents.length > 0) {
-        return NextResponse.json({
-          parent: parents[0],
-          siblings: parents[0].students,
-          legacySiblings: [],
-          matchedBy: "name",
-          otherMatches: parents.slice(1),
-        });
-      }
+      type Fam = (typeof parents)[number]["students"][number];
+      const relationOf = (list: Fam[]) => list.find((s) => s.guardianRelation)?.guardianRelation ?? null;
+      const candidates = [
+        ...parents
+          .filter((p) => p.students.length > 0)
+          .map((p) => ({
+            key: `parent:${p.id}`,
+            parentId: p.id,
+            name: p.name,
+            cnic: p.cnic,
+            phone: p.phone,
+            relation: relationOf(p.students),
+            students: p.students,
+          })),
+        // Group loose students by guardian name + phone (same family)
+        ...Object.values(
+          looseStudents.reduce<Record<string, Fam[]>>((acc, s) => {
+            const k = `${(s.guardianName || "").trim().toLowerCase()}|${(s.guardianPhone || "").replace(/\D/g, "")}`;
+            (acc[k] ??= []).push(s);
+            return acc;
+          }, {})
+        ).map((list) => ({
+          key: `students:${list.map((s) => s.id).join(",")}`,
+          parentId: null,
+          name: list[0].guardianName,
+          cnic: list[0].guardianCnic,
+          phone: list[0].guardianPhone,
+          relation: relationOf(list),
+          students: list,
+        })),
+      ].slice(0, 6);
 
-      // Legacy name match
-      const legacyStudents = await prisma.student.findMany({
-        where: {
-          guardianName: { contains: name, mode: "insensitive" },
-          status: { in: ["ACTIVE", "INACTIVE"] },
-        },
-        select: siblingSelect,
-        take: 5,
-      });
-
-      if (legacyStudents.length > 0) {
+      if (candidates.length > 0) {
         return NextResponse.json({
           parent: null,
-          syntheticParent: null,
           siblings: [],
-          legacySiblings: legacyStudents,
-          matchedBy: "legacy_name",
+          legacySiblings: [],
+          matchedBy: "name",
+          candidates,
         });
       }
     }

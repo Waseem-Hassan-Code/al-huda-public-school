@@ -221,6 +221,8 @@ export async function POST(request: NextRequest) {
       guardian,
       // Family linking (optional — if provided, skip auto-create)
       parentId: suppliedParentId,
+      // Students chosen on the form as brothers/sisters (linked by hand, e.g. no CNIC)
+      siblingStudentIds,
       // Fee info
       monthlyFee: rawMonthlyFee,
       // "MONTHLY" (default) or "SESSION": one agreed fee for the whole session
@@ -351,6 +353,38 @@ export async function POST(request: NextRequest) {
           },
         });
         resolvedParentId = newParent.id;
+      }
+    }
+
+    // ── Family linked by hand on the form: put those students in this family ──
+    const manualSiblings: string[] = Array.isArray(siblingStudentIds) ? siblingStudentIds.map(String).slice(0, 20) : [];
+    if (manualSiblings.length > 0) {
+      if (!resolvedParentId) {
+        // No guardian entered: use the first sibling's guardian details for the family
+        const sib = await prisma.student.findFirst({
+          where: { id: { in: manualSiblings } },
+          select: { parentId: true, guardianName: true, guardianCnic: true, guardianPhone: true, guardianWhatsapp: true, city: true, address: true },
+        });
+        if (sib?.parentId) resolvedParentId = sib.parentId;
+        else if (sib) {
+          const p = await prisma.parent.create({
+            data: {
+              name: sib.guardianName || "Guardian",
+              cnic: sib.guardianCnic,
+              phone: sib.guardianPhone || "",
+              whatsapp: sib.guardianWhatsapp,
+              city: sib.city,
+              address: sib.address,
+            },
+          });
+          resolvedParentId = p.id;
+        }
+      }
+      if (resolvedParentId) {
+        await prisma.student.updateMany({
+          where: { id: { in: manualSiblings }, parentId: null },
+          data: { parentId: resolvedParentId },
+        });
       }
     }
 

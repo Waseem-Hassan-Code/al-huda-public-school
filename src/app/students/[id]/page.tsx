@@ -36,6 +36,10 @@ import {
   Stack,
   CircularProgress,
   Alert,
+  Menu,
+  ListItemIcon,
+  ListItemText,
+  ButtonGroup,
 } from "@mui/material";
 import {
   Edit,
@@ -68,6 +72,23 @@ import {
   TrendingUp as PromoteIcon,
   ExitToApp as LeaveIcon,
   WorkspacePremium as CertificateIcon,
+  EventAvailable as AttendanceTabIcon,
+  Assessment as ResultsTabIcon,
+  Description as DocumentsIcon,
+  MoreHoriz as MoreIcon,
+  KeyboardArrowDown as ArrowDownIcon,
+  ChevronRight as ChevronRightIcon,
+  Cake as PiCakeIcon,
+  Wc as PiGenderIcon,
+  Public as PiNationIcon,
+  MenuBook as PiReligionIcon,
+  LocationOn as PiAddressIcon,
+  LocationCity as PiCityIcon,
+  WhatsApp as PiWhatsAppIcon,
+  FamilyRestroom as PiRelationIcon,
+  HowToReg as PiAdmissionTypeIcon,
+  Event as PiEventIcon,
+  ContentCopy as PiCopyIcon,
 } from "@mui/icons-material";
 import { LeaveDialog, PromoteDialog } from "@/components/students/StudentProgressDialogs";
 import { useRouter } from "next/navigation";
@@ -235,7 +256,17 @@ function TabPanel({ children, value, index, ...other }: TabPanelProps) {
       id={`student-tabpanel-${index}`}
       {...other}
     >
-      {value === index && <Box sx={{ py: 3 }}>{children}</Box>}
+      {value === index && (
+        <Box
+          sx={{
+            py: 3,
+            animation: "tabIn .35s cubic-bezier(.2,.8,.2,1) both",
+            "@keyframes tabIn": { from: { opacity: 0, transform: "translateY(10px)" }, to: { opacity: 1, transform: "none" } },
+          }}
+        >
+          {children}
+        </Box>
+      )}
     </div>
   );
 }
@@ -254,6 +285,123 @@ const monthNames = [
   "November",
   "December",
 ];
+
+/* ---------- Personal info tab building blocks ---------- */
+function InfoSection({
+  title,
+  subtitle,
+  icon,
+  accent,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: React.ReactNode;
+  accent: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Paper
+      className="info-section"
+      sx={{
+        height: "100%",
+        borderRadius: "18px !important",
+        overflow: "hidden",
+        border: "1px solid rgba(13,42,92,0.08)",
+        boxShadow: "0 8px 30px rgba(13,42,92,0.06)",
+        position: "relative",
+        transition: "transform .2s ease, box-shadow .2s ease",
+        "&:hover": { transform: "translateY(-2px)", boxShadow: "0 14px 36px rgba(13,42,92,0.1)" },
+        "&::before": { content: '""', position: "absolute", left: 0, top: 0, right: 0, height: 4, background: accent },
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 2.5, pt: 2.5, pb: 1.5 }}>
+        <Box
+          sx={{
+            width: 40,
+            height: 40,
+            borderRadius: "12px",
+            display: "grid",
+            placeItems: "center",
+            color: "white",
+            background: accent,
+            boxShadow: "0 6px 14px rgba(13,42,92,0.18)",
+            flexShrink: 0,
+          }}
+        >
+          {icon}
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography sx={{ fontWeight: 800, color: "#0d2a5c", fontSize: "1.02rem", lineHeight: 1.2 }}>{title}</Typography>
+          {subtitle && (
+            <Typography variant="caption" color="text.secondary">
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
+        {action}
+      </Box>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.25, px: 2.5, pb: 2.5 }}>
+        {children}
+      </Box>
+    </Paper>
+  );
+}
+
+function InfoField({
+  label,
+  value,
+  icon,
+  full,
+  onCopy,
+}: {
+  label: string;
+  value?: React.ReactNode;
+  icon: React.ReactNode;
+  full?: boolean;
+  onCopy?: () => void;
+}) {
+  const empty = value === undefined || value === null || value === "";
+  return (
+    <Box
+      sx={{
+        gridColumn: full ? { sm: "1 / -1" } : undefined,
+        display: "flex",
+        alignItems: "center",
+        gap: 1.25,
+        p: 1.25,
+        borderRadius: "12px",
+        bgcolor: "#f6f8fc",
+        border: "1px solid transparent",
+        transition: "all .18s ease",
+        "&:hover": { bgcolor: "white", borderColor: "rgba(26,74,156,0.18)" },
+        "&:hover .copy-btn": { opacity: 1 },
+        minWidth: 0,
+      }}
+    >
+      <Box sx={{ color: "#1a4a9c", display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: "10px", bgcolor: "rgba(26,74,156,0.08)", flexShrink: 0, "& svg": { fontSize: 18 } }}>
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.8px", textTransform: "uppercase", color: "text.secondary" }}>
+          {label}
+        </Typography>
+        <Typography sx={{ fontWeight: 600, color: empty ? "text.disabled" : "#1b2433", wordBreak: "break-word", fontSize: "0.95rem" }}>
+          {empty ? "Not provided" : value}
+        </Typography>
+      </Box>
+      {onCopy && !empty && (
+        <Tooltip title="Copy">
+          <IconButton className="copy-btn" size="small" onClick={onCopy} sx={{ opacity: 0.4, transition: "opacity .15s" }}>
+            <PiCopyIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      )}
+    </Box>
+  );
+}
 
 export default function StudentProfilePage({
   params,
@@ -314,6 +462,9 @@ export default function StudentProfilePage({
   const [newOpeningBalance, setNewOpeningBalance] = useState<string>("0");
   const [savingOpeningBalance, setSavingOpeningBalance] = useState(false);
   const [editingOb, setEditingOb] = useState(false);
+  // Top bar menus
+  const [docsMenu, setDocsMenu] = useState<HTMLElement | null>(null);
+  const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null);
 
   // Mobile access state
   const [mobileIdentityExists, setMobileIdentityExists] = useState<boolean | null>(null);
@@ -929,124 +1080,227 @@ export default function StudentProfilePage({
 
   return (
     <MainLayout>
-      <Box sx={{ p: 3 }}>
-        {/* Header */}
+      <Box
+        sx={{
+          p: { xs: 2, md: 3 },
+          // Modern look for every card, table and tab section on the profile
+          "& .MuiPaper-root.MuiPaper-elevation:not(.profile-hero):not(.profile-tabs)": {
+            borderRadius: "18px",
+            boxShadow: "0 8px 30px rgba(13,42,92,0.06)",
+            border: "1px solid rgba(13,42,92,0.06)",
+          },
+          "& .MuiCard-root": {
+            borderRadius: "18px !important",
+            transition: "transform .25s ease, box-shadow .25s ease",
+            "&:hover": { transform: "translateY(-3px)", boxShadow: "0 14px 34px rgba(13,42,92,0.12) !important" },
+          },
+          "& .MuiTableHead-root .MuiTableCell-root": {
+            bgcolor: "#f3f6fb",
+            color: "text.secondary",
+            fontSize: 12,
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            borderBottom: "1px solid rgba(13,42,92,0.08)",
+          },
+          "& .MuiTableBody-root .MuiTableRow-root": {
+            transition: "background-color .15s ease",
+            "&:hover": { bgcolor: "#f7f9fd" },
+          },
+          "& .MuiButton-root": { borderRadius: "10px" },
+          "& .MuiChip-root": { fontWeight: 600 },
+          "& [role=tabpanel] .MuiTypography-h6": { fontWeight: 800, color: "#0d2a5c" },
+        }}
+      >
+        {/* Top bar: breadcrumb on the left, grouped actions on the right */}
         <Box
           sx={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-start",
-            mb: 3,
+            alignItems: "center",
+            gap: 1.5,
+            flexWrap: "wrap",
+            mb: 2,
           }}
         >
-          <Box>
-            <Button
-              startIcon={<ArrowBack />}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
+            <IconButton
+              size="small"
               onClick={() => router.push("/students")}
-              sx={{ mb: 1 }}
+              sx={{ bgcolor: "white", border: "1px solid rgba(13,42,92,0.12)", mr: 0.75, "&:hover": { bgcolor: "#f3f6fb" } }}
             >
-              Back to Students
-            </Button>
-            <Typography variant="h4" fontWeight="bold">
-              Student Profile
+              <ArrowBack fontSize="small" />
+            </IconButton>
+            <Typography
+              variant="body2"
+              onClick={() => router.push("/students")}
+              sx={{ cursor: "pointer", fontWeight: 600, "&:hover": { color: "#1a4a9c" } }}
+            >
+              Students
+            </Typography>
+            <ChevronRightIcon fontSize="small" />
+            <Typography variant="body2" fontWeight={700} color="text.primary" noWrap>
+              {student.firstName} {student.lastName}
             </Typography>
           </Box>
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            {student.email && (
+
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+            {can(Permission.PROMOTE_STUDENT) && student.status === "ACTIVE" && (
               <Button
                 variant="outlined"
-                color={mobileIdentityExists ? "success" : "primary"}
-                startIcon={
-                  provisioningAccess ? (
-                    <CircularProgress size={18} color="inherit" />
-                  ) : (
-                    <PhoneAndroid />
-                  )
-                }
-                onClick={handleProvisionMobileAccess}
-                disabled={provisioningAccess || mobileIdentityExists === null}
+                color="success"
+                startIcon={<PromoteIcon />}
+                onClick={() => setProgressDialog("promote")}
+                sx={{ bgcolor: "white" }}
               >
-                {mobileIdentityExists
-                  ? "Update Mobile Access"
-                  : "Enable Mobile Access"}
+                Promote
               </Button>
             )}
             <Button
               variant="outlined"
-              startIcon={<Print />}
-              onClick={() => window.print()}
+              startIcon={<DocumentsIcon />}
+              endIcon={<ArrowDownIcon />}
+              onClick={(e) => setDocsMenu(e.currentTarget)}
+              sx={{ bgcolor: "white" }}
             >
-              Print
+              Documents
             </Button>
-            <Button
-              variant="outlined"
-              startIcon={<Print />}
-              onClick={() => router.push(`/students/${id}/admission-form`)}
-            >
-              Admission Form
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<CertificateIcon />}
-              onClick={() => router.push(`/students/certificates/character?students=${id}`)}
-            >
-              Character Certificate
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<CertificateIcon />}
-              onClick={() => router.push(`/students/certificates?students=${id}`)}
-            >
-              Certificates
-            </Button>
-            {can(Permission.PROMOTE_STUDENT) && student.status === "ACTIVE" && (
-              <Button variant="outlined" color="success" startIcon={<PromoteIcon />} onClick={() => setProgressDialog("promote")}>
-                Promote / Graduate
+            <ButtonGroup variant="contained" sx={{ boxShadow: "0 8px 20px rgba(26,74,156,0.28)", borderRadius: "10px", overflow: "hidden" }}>
+              <Button
+                startIcon={<Edit />}
+                onClick={() => router.push(`/students/${id}/edit`)}
+                sx={{ background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", borderRadius: "10px 0 0 10px !important" }}
+              >
+                Edit Student
               </Button>
+              <Button
+                size="small"
+                aria-label="More actions"
+                onClick={(e) => setMoreMenu(e.currentTarget)}
+                sx={{ background: "#1a4a9c", px: 1, borderRadius: "0 10px 10px 0 !important" }}
+              >
+                <MoreIcon />
+              </Button>
+            </ButtonGroup>
+          </Box>
+
+          {/* Documents */}
+          <Menu
+            anchorEl={docsMenu}
+            open={!!docsMenu}
+            onClose={() => setDocsMenu(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={{ paper: { sx: { mt: 1, borderRadius: 3, minWidth: 250, boxShadow: "0 16px 40px rgba(13,42,92,0.18)" } } }}
+          >
+            {[
+              { label: "Print profile", icon: <Print fontSize="small" />, act: () => window.print() },
+              { label: "Admission form", icon: <Print fontSize="small" />, act: () => router.push(`/students/${id}/admission-form`) },
+              { label: "Character certificate", icon: <CertificateIcon fontSize="small" />, act: () => router.push(`/students/certificates/character?students=${id}`) },
+              { label: "All certificates", icon: <CertificateIcon fontSize="small" />, act: () => router.push(`/students/certificates?students=${id}`) },
+            ].map((m) => (
+              <MenuItem
+                key={m.label}
+                onClick={() => {
+                  setDocsMenu(null);
+                  m.act();
+                }}
+              >
+                <ListItemIcon sx={{ color: "#1a4a9c" }}>{m.icon}</ListItemIcon>
+                <ListItemText primary={m.label} />
+              </MenuItem>
+            ))}
+          </Menu>
+
+          {/* More actions */}
+          <Menu
+            anchorEl={moreMenu}
+            open={!!moreMenu}
+            onClose={() => setMoreMenu(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={{ paper: { sx: { mt: 1, borderRadius: 3, minWidth: 250, boxShadow: "0 16px 40px rgba(13,42,92,0.18)" } } }}
+          >
+            {student.email && (
+              <MenuItem
+                disabled={provisioningAccess || mobileIdentityExists === null}
+                onClick={() => {
+                  setMoreMenu(null);
+                  handleProvisionMobileAccess();
+                }}
+              >
+                <ListItemIcon>{provisioningAccess ? <CircularProgress size={18} /> : <PhoneAndroid fontSize="small" />}</ListItemIcon>
+                <ListItemText primary={mobileIdentityExists ? "Update mobile access" : "Enable mobile access"} />
+              </MenuItem>
+            )}
+            {can(Permission.PROMOTE_STUDENT) && student.status === "ACTIVE" && (
+              <MenuItem
+                onClick={() => {
+                  setMoreMenu(null);
+                  setProgressDialog("promote");
+                }}
+              >
+                <ListItemIcon sx={{ color: "success.main" }}>
+                  <PromoteIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="Promote / graduate" />
+              </MenuItem>
             )}
             {can(Permission.UPDATE_STUDENT) && student.status === "ACTIVE" && (
-              <Button variant="outlined" color="error" startIcon={<LeaveIcon />} onClick={() => setProgressDialog("leave")}>
-                Leaving School
-              </Button>
+              <MenuItem
+                onClick={() => {
+                  setMoreMenu(null);
+                  setProgressDialog("leave");
+                }}
+              >
+                <ListItemIcon sx={{ color: "error.main" }}>
+                  <LeaveIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="Leaving school" />
+              </MenuItem>
             )}
-            <Button
-              variant="contained"
-              startIcon={<Edit />}
-              onClick={() => router.push(`/students/${id}/edit`)}
-            >
-              Edit Student
-            </Button>
+            {can(Permission.UPDATE_STUDENT) && <Divider />}
             {can(Permission.UPDATE_STUDENT) &&
               (student.status === "INACTIVE" ? (
-                <Button
-                  variant="outlined"
-                  color="success"
-                  startIcon={<UnarchiveIcon />}
-                  onClick={() => setLifecycleMode("restore")}
+                <MenuItem
+                  onClick={() => {
+                    setMoreMenu(null);
+                    setLifecycleMode("restore");
+                  }}
                 >
-                  Restore
-                </Button>
+                  <ListItemIcon sx={{ color: "success.main" }}>
+                    <UnarchiveIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText primary="Restore" />
+                </MenuItem>
               ) : (
-                <Button
-                  variant="outlined"
-                  color="warning"
-                  startIcon={<ArchiveIcon />}
-                  onClick={() => setLifecycleMode("archive")}
+                <MenuItem
+                  onClick={() => {
+                    setMoreMenu(null);
+                    setLifecycleMode("archive");
+                  }}
                 >
-                  Archive
-                </Button>
+                  <ListItemIcon sx={{ color: "warning.main" }}>
+                    <ArchiveIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText primary="Archive (keep records)" />
+                </MenuItem>
               ))}
             {can(Permission.DELETE_STUDENT) && (
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={<DeleteForeverIcon />}
-                onClick={() => setLifecycleMode("delete")}
+              <MenuItem
+                onClick={() => {
+                  setMoreMenu(null);
+                  setLifecycleMode("delete");
+                }}
+                sx={{ color: "error.main" }}
               >
-                Delete
-              </Button>
+                <ListItemIcon sx={{ color: "error.main" }}>
+                  <DeleteForeverIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="Delete permanently" />
+              </MenuItem>
             )}
-          </Box>
+          </Menu>
         </Box>
 
         {student.status === "INACTIVE" && (
@@ -1102,15 +1356,45 @@ export default function StudentProfilePage({
 
         {/* Profile Header Card */}
         <Paper
+          className="profile-hero"
+          elevation={0}
           sx={{
-            p: 3,
+            p: { xs: 2, md: 2.5 },
             mb: 3,
-            background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+            borderRadius: "22px",
             color: "white",
+            position: "relative",
+            overflow: "hidden",
+            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 55%, #2f6fd1 100%)",
+            boxShadow: "0 18px 40px rgba(13,42,92,0.25)",
+            animation: "heroIn .5s cubic-bezier(.2,.8,.2,1) both",
+            "@keyframes heroIn": { from: { opacity: 0, transform: "translateY(12px)" }, to: { opacity: 1, transform: "none" } },
+            "&::before": {
+              content: '""',
+              position: "absolute",
+              right: -80,
+              top: -80,
+              width: 300,
+              height: 300,
+              borderRadius: "50%",
+              background: "radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%)",
+            },
+            "&::after": {
+              content: '""',
+              position: "absolute",
+              left: -60,
+              bottom: -100,
+              width: 260,
+              height: 260,
+              borderRadius: "50%",
+              background: "radial-gradient(circle, rgba(79,140,255,0.25), transparent 70%)",
+            },
+            "& > *": { position: "relative", zIndex: 1 },
+            "& .MuiAvatar-root": { boxShadow: "0 10px 30px rgba(0,0,0,0.25)" },
           }}
         >
-          <Grid container spacing={3} alignItems="center">
-            <Grid size={{ xs: 12, md: 3 }}>
+          <Grid container spacing={2.5} alignItems="center">
+            <Grid size={{ xs: 12, md: "auto" }}>
               <Box sx={{ textAlign: "center" }}>
                 {editingPhoto ? (
                   <Box>
@@ -1118,7 +1402,7 @@ export default function StudentProfilePage({
                       value={tempPhoto}
                       onChange={handlePhotoChange}
                       type="student"
-                      size={150}
+                      size={110}
                       name={`${student.firstName} ${student.lastName}`}
                     />
                     <Box
@@ -1172,9 +1456,9 @@ export default function StudentProfilePage({
                     <Avatar
                       src={student.photo ? student.photo : undefined}
                       sx={{
-                        width: 150,
-                        height: 150,
-                        fontSize: "3rem",
+                        width: 112,
+                        height: 112,
+                        fontSize: "2.4rem",
                         bgcolor: "rgba(255,255,255,0.2)",
                         border: "4px solid rgba(255,255,255,0.5)",
                       }}
@@ -1201,11 +1485,11 @@ export default function StudentProfilePage({
                 )}
               </Box>
             </Grid>
-            <Grid size={{ xs: 12, md: 5 }}>
+            <Grid size={{ xs: 12, md: "grow" }}>
               <Box
                 sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}
               >
-                <Typography variant="h4" fontWeight="bold">
+                <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: "-0.5px" }}>
                   {student.firstName} {student.lastName}
                 </Typography>
                 {isDefaulter() && (
@@ -1314,47 +1598,87 @@ export default function StudentProfilePage({
                 )}
               </Box>
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card
+            <Grid size={{ xs: 12, lg: 6 }}>
+              <Box
                 sx={{
-                  bgcolor: "rgba(255,255,255,0.15)",
-                  backdropFilter: "blur(10px)",
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                  gap: 1.25,
+                  "& > .fee-tile": {
+                    p: 1.75,
+                    borderRadius: "14px",
+                    bgcolor: "rgba(255,255,255,0.13)",
+                    border: "1px solid rgba(255,255,255,0.2)",
+                    backdropFilter: "blur(10px)",
+                  },
+                  "& .tile-label": {
+                    fontSize: 11,
+                    fontWeight: 800,
+                    letterSpacing: "1px",
+                    textTransform: "uppercase",
+                    color: "rgba(255,255,255,0.75)",
+                    mb: 0.5,
+                    display: "block",
+                  },
                 }}
               >
-                <CardContent>
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ color: "rgba(255,255,255,0.8)", mb: 1 }}
-                  >
+                <Box className="fee-tile">
+                  <Typography className="tile-label">
                     Monthly Tuition Fee
                   </Typography>
                   {editingFee ? (
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
                       <TextField
                         value={tempFee}
                         onChange={(e) => setTempFee(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") saveMonthlyFee();
+                          if (e.key === "Escape") {
+                            setEditingFee(false);
+                            setTempFee(student.monthlyFee?.toString() || "0");
+                          }
+                        }}
+                        autoFocus
                         type="number"
                         size="small"
-                        InputProps={{
-                          startAdornment: (
-                            <InputAdornment position="start">
-                              Rs.
-                            </InputAdornment>
-                          ),
+                        placeholder="0"
+                        slotProps={{
+                          input: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Typography sx={{ fontWeight: 800, color: "#1a4a9c", fontSize: 14 }}>Rs</Typography>
+                              </InputAdornment>
+                            ),
+                          },
                         }}
                         sx={{
-                          bgcolor: "white",
-                          borderRadius: 1,
-                          "& .MuiOutlinedInput-root": { borderRadius: 1 },
+                          flex: 1,
+                          minWidth: 0,
+                          "& .MuiOutlinedInput-root": {
+                            bgcolor: "white",
+                            borderRadius: "10px",
+                            fontWeight: 800,
+                            fontSize: "1.1rem",
+                            color: "#0d2a5c",
+                            boxShadow: "0 0 0 3px rgba(255,255,255,0.25)",
+                            "& fieldset": { border: "none" },
+                          },
+                          "& input": { py: 0.9 },
+                          "& input::-webkit-outer-spin-button, & input::-webkit-inner-spin-button": { WebkitAppearance: "none", margin: 0 },
+                          "& input[type=number]": { MozAppearance: "textfield" },
                         }}
                       />
                       <IconButton
                         onClick={saveMonthlyFee}
                         disabled={savingFee}
                         sx={{
-                          bgcolor: "success.main",
+                          width: 36,
+                          height: 36,
+                          borderRadius: "10px",
+                          bgcolor: "#22c55e",
                           color: "white",
-                          "&:hover": { bgcolor: "success.dark" },
+                          boxShadow: "0 6px 14px rgba(34,197,94,0.35)",
+                          "&:hover": { bgcolor: "#16a34a" },
                         }}
                         size="small"
                       >
@@ -1370,9 +1694,13 @@ export default function StudentProfilePage({
                           setTempFee(student.monthlyFee?.toString() || "0");
                         }}
                         sx={{
-                          bgcolor: "error.main",
+                          width: 36,
+                          height: 36,
+                          borderRadius: "10px",
+                          bgcolor: "rgba(255,255,255,0.16)",
                           color: "white",
-                          "&:hover": { bgcolor: "error.dark" },
+                          border: "1px solid rgba(255,255,255,0.35)",
+                          "&:hover": { bgcolor: "rgba(239,68,68,0.85)", borderColor: "transparent" },
                         }}
                         size="small"
                       >
@@ -1381,34 +1709,35 @@ export default function StudentProfilePage({
                     </Box>
                   ) : (
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Typography variant="h4" fontWeight="bold">
+                      <Typography sx={{ fontSize: "1.6rem", fontWeight: 800, lineHeight: 1.2 }}>
                         {formatCurrency(student.monthlyFee || 0)}
                       </Typography>
-                      <Tooltip title="Edit Monthly Fee">
-                        <IconButton
+                      <Tooltip title="Edit monthly fee">
+                        <Button
                           onClick={() => setEditingFee(true)}
                           size="small"
-                          sx={{ color: "rgba(255,255,255,0.8)" }}
+                          startIcon={<Edit sx={{ fontSize: "15px !important" }} />}
+                          sx={{
+                            ml: "auto",
+                            minWidth: 0,
+                            px: 1.25,
+                            py: 0.25,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: "white",
+                            borderRadius: "999px !important",
+                            bgcolor: "rgba(255,255,255,0.14)",
+                            border: "1px solid rgba(255,255,255,0.3)",
+                            textTransform: "none",
+                            "&:hover": { bgcolor: "rgba(255,255,255,0.26)" },
+                          }}
                         >
-                          <Edit fontSize="small" />
-                        </IconButton>
+                          Edit
+                        </Button>
                       </Tooltip>
                     </Box>
                   )}
-                  <Button
-                    variant="contained"
-                    size="small"
-                    startIcon={<Receipt />}
-                    onClick={handleOpenVoucherDialog}
-                    sx={{
-                      mt: 2,
-                      bgcolor: "white",
-                      color: "primary.main",
-                      "&:hover": { bgcolor: "grey.100" },
-                    }}
-                  >
-                    Generate Voucher
-                  </Button>
+                </Box>
 
                   {/* Fee plan: monthly tuition or one fee for the whole session */}
                   {(() => {
@@ -1420,17 +1749,30 @@ export default function StudentProfilePage({
                     );
                     const onSessionPlan = student.feePlan === "SESSION";
                     return (
-                      <Box sx={{ mt: 2, pt: 2, borderTop: "1px solid rgba(255,255,255,0.3)" }}>
-                        <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.75)", display: "block", mb: 0.5 }}>
-                          Fee plan
-                        </Typography>
-                        <Typography variant="body1" fontWeight={600}>
-                          {onSessionPlan
-                            ? `Per session: ${formatCurrency(student.sessionFee || 0)}`
-                            : "Monthly"}
-                        </Typography>
+                      <Box className="fee-tile">
+                        <Typography className="tile-label">Fee plan</Typography>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                          <Box
+                            component="span"
+                            sx={{
+                              px: 1.25,
+                              py: 0.25,
+                              borderRadius: "8px",
+                              fontSize: 13,
+                              fontWeight: 800,
+                              letterSpacing: "0.5px",
+                              bgcolor: onSessionPlan ? "#ffc857" : "rgba(255,255,255,0.92)",
+                              color: onSessionPlan ? "#3d2c00" : "#0d2a5c",
+                            }}
+                          >
+                            {onSessionPlan ? "PER SESSION" : "MONTHLY"}
+                          </Box>
+                          {onSessionPlan && (
+                            <Typography sx={{ fontSize: "1.35rem", fontWeight: 800 }}>{formatCurrency(student.sessionFee || 0)}</Typography>
+                          )}
+                        </Box>
                         {onSessionPlan && (
-                          <Typography variant="caption" sx={{ opacity: 0.8, display: "block" }}>
+                          <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.75, color: "rgba(255,255,255,0.95)" }}>
                             {sessionVoucher
                               ? `${student.academicYear?.name ?? "This session"}: ${
                                   sessionVoucher.balanceDue > 0
@@ -1446,9 +1788,9 @@ export default function StudentProfilePage({
                             size="small"
                             variant="outlined"
                             onClick={() => setFeePlanOpen(true)}
-                            sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)" }}
+                            sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", py: 0.25 }}
                           >
-                            Change fee plan
+                            Change plan
                           </Button>
                           {onSessionPlan && !sessionVoucher && (student.sessionFee || 0) > 0 && (
                             <Button
@@ -1501,13 +1843,8 @@ export default function StudentProfilePage({
 
                   {/* Opening balance */}
                   {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED") && (
-                    <Box sx={{ mt: 2, pt: 2, borderTop: "1px solid rgba(255,255,255,0.3)" }}>
-                      <Typography
-                        variant="caption"
-                        sx={{ color: "rgba(255,255,255,0.75)", display: "block", mb: 0.5 }}
-                      >
-                        Opening Balance
-                      </Typography>
+                    <Box className="fee-tile" sx={{ gridColumn: { sm: "1 / -1" } }}>
+                      <Typography className="tile-label">Opening Balance</Typography>
                       {(() => {
                         const ob = student.feeVouchers?.find((v) => v.isOpeningBalance && v.status !== "CANCELLED");
                         if (!ob) return null;
@@ -1573,8 +1910,7 @@ export default function StudentProfilePage({
                       })()}
                     </Box>
                   )}
-                </CardContent>
-              </Card>
+              </Box>
             </Grid>
           </Grid>
         </Paper>
@@ -1736,6 +2072,7 @@ export default function StudentProfilePage({
             }}
             disabled={totalBalance <= 0}
             size="medium"
+            sx={{ px: 2.5, background: "linear-gradient(120deg, #1b5e20, #2e7d32)", boxShadow: "0 8px 20px rgba(46,125,50,0.28)" }}
           >
             Receive Payment
           </Button>
@@ -1743,7 +2080,7 @@ export default function StudentProfilePage({
             variant="contained"
             startIcon={<Add />}
             onClick={() => setVoucherDialogOpen(true)}
-            sx={{ bgcolor: "#1a237e", "&:hover": { bgcolor: "#283593" } }}
+            sx={{ px: 2.5, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.28)" }}
             size="medium"
           >
             Generate Voucher
@@ -1762,16 +2099,47 @@ export default function StudentProfilePage({
         </Box>
 
         {/* Tabs */}
-        <Paper sx={{ mb: 3, borderRadius: 3 }}>
+        <Paper
+          className="profile-tabs"
+          elevation={0}
+          sx={{
+            mb: 1,
+            p: 0.75,
+            borderRadius: "16px",
+            position: "sticky",
+            top: 72,
+            zIndex: 5,
+            bgcolor: "rgba(255,255,255,0.9)",
+            backdropFilter: "blur(10px)",
+            border: "1px solid rgba(13,42,92,0.08)",
+            boxShadow: "0 8px 24px rgba(13,42,92,0.06)",
+          }}
+        >
           <Tabs
             value={tabValue}
             onChange={(_, v) => setTabValue(v)}
             variant="scrollable"
             scrollButtons="auto"
             sx={{
-              "& .MuiTab-root": { fontWeight: 600 },
-              "& .Mui-selected": { color: "#1a237e" },
-              "& .MuiTabs-indicator": { bgcolor: "#1a237e" },
+              minHeight: 44,
+              "& .MuiTabs-indicator": { display: "none" },
+              "& .MuiTab-root": {
+                minHeight: 44,
+                fontWeight: 700,
+                textTransform: "none",
+                fontSize: 14,
+                borderRadius: "12px",
+                mx: 0.25,
+                px: 2,
+                color: "text.secondary",
+                transition: "all .25s ease",
+                "&:hover": { bgcolor: "rgba(26,74,156,0.07)", color: "#1a4a9c" },
+              },
+              "& .MuiTab-root.Mui-selected": {
+                color: "white",
+                background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)",
+                boxShadow: "0 6px 16px rgba(26,74,156,0.3)",
+              },
             }}
           >
             <Tab
@@ -1794,8 +2162,8 @@ export default function StudentProfilePage({
               icon={<Person sx={{ fontSize: 18 }} />}
               iconPosition="start"
             />
-            <Tab label="Attendance" />
-            <Tab label="Results" />
+            <Tab label="Attendance" icon={<AttendanceTabIcon sx={{ fontSize: 18 }} />} iconPosition="start" />
+            <Tab label="Results" icon={<ResultsTabIcon sx={{ fontSize: 18 }} />} iconPosition="start" />
             <Tab
               label="Family"
               icon={<FamilyRestroom sx={{ fontSize: 18 }} />}
@@ -2119,219 +2487,84 @@ export default function StudentProfilePage({
 
         {/* Personal Info Tab */}
         <TabPanel value={tabValue} index={3}>
-          <Grid container spacing={3}>
-            {/* Personal Details */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Paper sx={{ p: 3, height: "100%", borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    color: "#1a237e",
-                  }}
-                >
-                  <Person color="primary" /> Personal Details
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-                <Grid container spacing={2}>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Full Name
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.firstName} {student.lastName}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Father Name
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.fatherName}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Date of Birth
-                    </Typography>
-                    <Typography variant="body1">
-                      {formatDate(student.dateOfBirth)}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Gender
-                    </Typography>
-                    <Typography variant="body1">{student.gender}</Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Religion
-                    </Typography>
-                    <Typography variant="body1">{student.religion}</Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Nationality
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.nationality}
-                    </Typography>
-                  </Grid>
+          {(() => {
+            const copy = (text?: string | null) => { if (text) { navigator.clipboard.writeText(text); toast.success("Copied to clipboard"); } };
+            return (
+              <Grid container spacing={2.5}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <InfoSection
+                    title="Personal Details"
+                    subtitle="Basic identity information"
+                    icon={<Person />}
+                    accent="linear-gradient(120deg, #0d2a5c, #2f6fd1)"
+                  >
+                    <InfoField label="Full name" icon={<Person />} value={`${student.firstName} ${student.lastName || ""}`.trim()} full />
+                    <InfoField label="Father name" icon={<PiRelationIcon />} value={student.fatherName} />
+                    <InfoField label="Date of birth" icon={<PiCakeIcon />} value={student.dateOfBirth ? formatDate(student.dateOfBirth) : ""} />
+                    <InfoField label="Gender" icon={<PiGenderIcon />} value={student.gender} />
+                    <InfoField label="Religion" icon={<PiReligionIcon />} value={student.religion} />
+                    <InfoField label="Nationality" icon={<PiNationIcon />} value={student.nationality} full />
+                  </InfoSection>
                 </Grid>
-              </Paper>
-            </Grid>
 
-            {/* Contact Details */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Paper sx={{ p: 3, height: "100%", borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{ display: "flex", alignItems: "center", gap: 1, color: "#1a237e" }}
-                >
-                  <Phone color="primary" /> Contact Details
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-                <Grid container spacing={2}>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Phone
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.phone || "N/A"}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Official Email
-                    </Typography>
-                    <Box sx={{ mt: 0.5 }}>
-                      {student.email ? (
-                        <Chip 
-                          label={student.email} 
-                          size="small" 
-                          color="primary" 
-                          variant="outlined"
-                          onClick={() => {
-                            navigator.clipboard.writeText(student.email || "");
-                            toast.success("Email copied to clipboard");
-                          }}
-                          sx={{ cursor: "pointer" }}
-                        />
-                      ) : (
-                        <Typography variant="body1">N/A</Typography>
-                      )}
-                    </Box>
-                  </Grid>
-                  <Grid size={12}>
-                    <Typography variant="caption" color="text.secondary">
-                      Address
-                    </Typography>
-                    <Typography variant="body1">{student.address}</Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      City
-                    </Typography>
-                    <Typography variant="body1">{student.city}</Typography>
-                  </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <InfoSection
+                    title="Contact Details"
+                    subtitle="How to reach the student"
+                    icon={<Phone />}
+                    accent="linear-gradient(120deg, #0f766e, #14b8a6)"
+                  >
+                    <InfoField label="Phone" icon={<Phone />} value={student.phone} onCopy={() => copy(student.phone)} />
+                    <InfoField label="Official email" icon={<EmailIcon />} value={student.email} onCopy={() => copy(student.email)} />
+                    <InfoField label="Address" icon={<PiAddressIcon />} value={student.address} full />
+                    <InfoField label="City" icon={<PiCityIcon />} value={student.city} full />
+                  </InfoSection>
                 </Grid>
-              </Paper>
-            </Grid>
 
-            {/* Guardian Details */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Paper sx={{ p: 3, borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{ display: "flex", alignItems: "center", gap: 1, color: "#1a237e" }}
-                >
-                  <Person color="primary" /> Guardian Details
-                  <Tooltip title="Edit guardian details">
-                    <IconButton
-                      size="small"
-                      sx={{ ml: "auto" }}
-                      onClick={() => router.push(`/students/${id}/edit#guardian`)}
-                    >
-                      <Edit fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-                <Grid container spacing={2}>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Guardian Name
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.guardianName}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Relationship
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.guardianRelation}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Phone
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.guardianPhone}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      WhatsApp
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.guardianWhatsapp || student.guardianPhone}
-                    </Typography>
-                  </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <InfoSection
+                    title="Guardian Details"
+                    subtitle="Primary contact for the family"
+                    icon={<PiRelationIcon />}
+                    accent="linear-gradient(120deg, #7c3aed, #a78bfa)"
+                    action={
+                      <Tooltip title="Edit guardian details">
+                        <IconButton
+                          size="small"
+                          onClick={() => router.push(`/students/${id}/edit#guardian`)}
+                          sx={{ bgcolor: "rgba(124,58,237,0.08)", color: "#6d28d9", "&:hover": { bgcolor: "rgba(124,58,237,0.16)" } }}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    }
+                  >
+                    <InfoField label="Guardian name" icon={<Person />} value={student.guardianName} />
+                    <InfoField label="Relationship" icon={<PiRelationIcon />} value={student.guardianRelation} />
+                    <InfoField label="Phone" icon={<Phone />} value={student.guardianPhone} onCopy={() => copy(student.guardianPhone)} />
+                    <InfoField
+                      label="WhatsApp"
+                      icon={<PiWhatsAppIcon />}
+                      value={student.guardianWhatsapp || student.guardianPhone}
+                      onCopy={() => copy(student.guardianWhatsapp || student.guardianPhone)}
+                    />
+                  </InfoSection>
                 </Grid>
-              </Paper>
-            </Grid>
 
-            {/* Admission Details */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Paper sx={{ p: 3, borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{ display: "flex", alignItems: "center", gap: 1, color: "#1a237e" }}
-                >
-                  <CalendarMonth color="primary" /> Admission Details
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-                <Grid container spacing={2}>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Admission Type
-                    </Typography>
-                    <Typography variant="body1">
-                      {student.admissionType}
-                    </Typography>
-                  </Grid>
-                  <Grid size={6}>
-                    <Typography variant="caption" color="text.secondary">
-                      Admission Date
-                    </Typography>
-                    <Typography variant="body1">
-                      {formatDate(student.admissionDate)}
-                    </Typography>
-                  </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <InfoSection
+                    title="Admission Details"
+                    subtitle="Enrollment record"
+                    icon={<CalendarMonth />}
+                    accent="linear-gradient(120deg, #c2410c, #f59e0b)"
+                  >
+                    <InfoField label="Admission type" icon={<PiAdmissionTypeIcon />} value={student.admissionType} />
+                    <InfoField label="Admission date" icon={<PiEventIcon />} value={student.admissionDate ? formatDate(student.admissionDate) : ""} />
+                  </InfoSection>
                 </Grid>
-              </Paper>
-            </Grid>
-          </Grid>
+              </Grid>
+            );
+          })()}
         </TabPanel>
 
         {/* Attendance Tab */}

@@ -25,6 +25,7 @@ import MainLayout from "@/components/layout/MainLayout";
 import ImageUpload from "@/components/common/ImageUpload";
 import { maskCNIC, maskPhone, capitalizeFirst } from "@/lib/utils";
 import { toast } from "sonner";
+import FamilyLinkPanel from "@/components/students/FamilyLinkPanel";
 
 interface ClassOption {
   id: string;
@@ -754,6 +755,9 @@ export default function EditStudentPage({
                     </Alert>
                   </Grid>
                 )}
+                <Grid size={{ xs: 12 }}>
+                  <FamilyLinkPanel studentId={id} defaultName={(formData.guardianName || formData.fatherName || "").trim()} />
+                </Grid>
               </Grid>
             </Paper>
           </Grid>

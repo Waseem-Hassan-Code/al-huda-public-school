@@ -480,13 +480,24 @@ export default function StudentsPage() {
           </Box>
         </Paper>
 
-        {/* Filters */}
-        <Paper sx={{ p: 1.5, mb: 3, borderRadius: 3 }}>
-          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+        {/* Search and filters */}
+        <Paper
+          elevation={0}
+          sx={{
+            mb: 3,
+            borderRadius: 4,
+            border: 1,
+            borderColor: "divider",
+            overflow: "hidden",
+            boxShadow: "0 8px 30px rgba(13,42,92,0.05)",
+            "& .filter-row .MuiOutlinedInput-root": { borderRadius: 2.5, bgcolor: "#fff" },
+            "& .MuiOutlinedInput-root.Mui-focused": { bgcolor: "#fff", boxShadow: "0 0 0 4px rgba(26,74,156,0.12)" },
+          }}
+        >
+          <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", p: 1.5, flexWrap: "wrap" }}>
             <TextField
-              placeholder="Search name, reg. no, roll no, guardian, phone"
-              size="small"
-              sx={{ flex: 1, minWidth: 260 }}
+              placeholder="Search students by name, registration no, roll no, guardian or phone"
+              sx={{ flex: 1, minWidth: 260, "& .MuiOutlinedInput-root": { borderRadius: 999, height: 46, bgcolor: "#f5f7fc", px: 1 } }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -496,6 +507,48 @@ export default function StudentsPage() {
               }}
               onChange={(e) => debouncedSearch(e.target.value)}
             />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && changeView(v)}
+              sx={{ "& .MuiToggleButton-root": { px: 1.5, borderRadius: 2.5 }, "& .Mui-selected": { bgcolor: "#1a4a9c !important", color: "white !important" } }}
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Cards">
+                  <GridViewIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+          <Box
+            className="filter-row"
+            sx={{
+              display: "flex",
+              gap: 1.5,
+              flexWrap: "wrap",
+              alignItems: "center",
+              px: 1.5,
+              py: 1.25,
+              borderTop: 1,
+              borderColor: "divider",
+              bgcolor: "#fbfcfe",
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "#1a4a9c", mr: 0.5 }}>
+              <FilterIcon fontSize="small" />
+              <Typography variant="body2" fontWeight={700}>
+                Filters
+              </Typography>
+              {filtersOn && (
+                <Chip size="small" label={[classFilter, sectionFilter, statusFilter, incompleteFilter].filter(Boolean).length} sx={{ height: 20, bgcolor: "#1a4a9c", color: "white", fontWeight: 700 }} />
+              )}
+            </Box>
             <FormControl size="small" sx={{ minWidth: 140 }}>
               <InputLabel>Class</InputLabel>
               <Select
@@ -568,6 +621,8 @@ export default function StudentsPage() {
             {filtersOn && (
               <Button
                 size="small"
+                color="error"
+                sx={{ borderRadius: 2.5 }}
                 startIcon={<FilterIcon />}
                 onClick={() => {
                   setClassFilter("");
@@ -580,24 +635,6 @@ export default function StudentsPage() {
                 Clear
               </Button>
             )}
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={view}
-              onChange={(_, v) => v && changeView(v)}
-              sx={{ ml: "auto" }}
-            >
-              <ToggleButton value="table" aria-label="Table view">
-                <Tooltip title="Table">
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="cards" aria-label="Card view">
-                <Tooltip title="Cards">
-                  <GridViewIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
           </Box>
         </Paper>
 
