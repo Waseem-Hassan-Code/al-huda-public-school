@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 
-const CODES: Record<string, string> = { leaving: "SLC", character: "CC" };
+const CODES: Record<string, string> = { leaving: "SLC", character: "CC", birth: "BC" };
 
 // POST { type, studentIds, issue? }
 // Returns the details printed on certificates for these students. With
@@ -32,6 +32,12 @@ export async function POST(request: NextRequest) {
         firstName: true,
         lastName: true,
         fatherName: true,
+        motherName: true,
+        cnic: true,
+        religion: true,
+        nationality: true,
+        address: true,
+        city: true,
         gender: true,
         dateOfBirth: true,
         admissionDate: true,
@@ -65,6 +71,11 @@ export async function POST(request: NextRequest) {
         firstName: r.firstName,
         lastName: r.lastName,
         fatherName: r.fatherName,
+        motherName: r.motherName,
+        cnic: r.cnic,
+        religion: r.religion,
+        nationality: r.nationality,
+        address: [r.address, r.city].filter(Boolean).join(", "),
         gender: r.gender,
         dateOfBirth: r.dateOfBirth,
         admissionDate: r.admissionDate,

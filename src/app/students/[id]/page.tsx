@@ -810,9 +810,14 @@ export default function StudentProfilePage({
     setShowPrintView(true);
     setTimeout(() => {
       window.print();
-      setTimeout(() => {
+      // The slip is copied as a picture before printing; keep it mounted
+      // until the print dialog has closed
+      const done = () => {
         setShowPrintView(false);
-      }, 100);
+        window.removeEventListener("afterprint", done);
+      };
+      window.addEventListener("afterprint", done);
+      setTimeout(done, 60000);
     }, 100);
   };
 
@@ -1197,6 +1202,7 @@ export default function StudentProfilePage({
               { label: "Print profile", icon: <Print fontSize="small" />, act: () => window.print() },
               { label: "Admission form", icon: <Print fontSize="small" />, act: () => router.push(`/students/${id}/admission-form`) },
               { label: "Character certificate", icon: <CertificateIcon fontSize="small" />, act: () => router.push(`/students/certificates/character?students=${id}`) },
+              { label: "Birth certificate", icon: <CertificateIcon fontSize="small" />, act: () => router.push(`/students/certificates/birth?students=${id}`) },
               { label: "All certificates", icon: <CertificateIcon fontSize="small" />, act: () => router.push(`/students/certificates?students=${id}`) },
             ].map((m) => (
               <MenuItem

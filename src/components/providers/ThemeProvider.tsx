@@ -6,6 +6,7 @@ import {
 } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { EmotionRegistry } from "./EmotionRegistry";
+import ThermalPrintPatch from "@/components/print/ThermalPrintPatch";
 
 const theme = createTheme({
   palette: {
@@ -203,6 +204,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     <EmotionRegistry>
       <MUIThemeProvider theme={theme}>
         <CssBaseline />
+        <ThermalPrintPatch />
         {children}
       </MUIThemeProvider>
     </EmotionRegistry>

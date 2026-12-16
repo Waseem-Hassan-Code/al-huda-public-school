@@ -21,6 +21,11 @@ export interface CertStudent {
   firstName: string;
   lastName: string;
   fatherName?: string | null;
+  motherName?: string | null;
+  cnic?: string | null;
+  religion?: string | null;
+  nationality?: string | null;
+  address?: string | null;
   gender?: string | null;
   dateOfBirth?: string | null;
   admissionDate?: string | null;
@@ -268,6 +273,8 @@ export function FormalCertificate({
   const name = `${student.firstName} ${student.lastName}`.trim();
   const cls = [student.className, student.sectionName].filter(Boolean).join(" ");
   const isLeaving = type.layout === "leaving";
+  const isBirth = type.layout === "birth";
+  const titleCase = (v?: string | null) => (v ? v.charAt(0) + v.slice(1).toLowerCase() : "-");
   const dues =
     student.outstanding && student.outstanding > 0 ? `Rs. ${Math.round(student.outstanding).toLocaleString()} outstanding` : "All dues cleared";
 
@@ -315,11 +322,41 @@ export function FormalCertificate({
               pb: "1mm",
             }}
           >
-            {isLeaving ? "SCHOOL LEAVING CERTIFICATE" : "CHARACTER CERTIFICATE"}
+            {isLeaving ? "SCHOOL LEAVING CERTIFICATE" : isBirth ? "BIRTH CERTIFICATE" : "CHARACTER CERTIFICATE"}
           </Box>
         </Box>
 
-        {isLeaving ? (
+        {isBirth ? (
+          <>
+            <Box sx={{ fontSize: "16.5px", lineHeight: 1.8, textAlign: "justify", mb: "5mm" }}>
+              This is to certify that according to the admission register of <strong>{SCHOOL.name}</strong>, the particulars of{" "}
+              <strong>{name}</strong> are as follows:
+            </Box>
+            <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "15.5px" }}>
+              <tbody>
+                <Row label="Name of student">
+                  <strong>{name}</strong>
+                </Row>
+                <Row label="Father's name">{student.fatherName || "-"}</Row>
+                {student.motherName && <Row label="Mother's name">{student.motherName}</Row>}
+                <Row label="Gender">{titleCase(student.gender)}</Row>
+                <Row label="Date of birth (figures)">
+                  <strong>{student.dateOfBirth ? longDate(student.dateOfBirth) : "-"}</strong>
+                </Row>
+                <Row label="Date of birth (words)">{dateInWords(student.dateOfBirth)}</Row>
+                {student.cnic && <Row label="B-Form / CNIC No">{student.cnic}</Row>}
+                <Row label="Admission / Reg. No">{student.registrationNo}</Row>
+                <Row label="Date of admission">{student.admissionDate ? longDate(student.admissionDate) : "-"}</Row>
+                <Row label="Present class">{cls || "-"}</Row>
+                {student.religion && <Row label="Religion">{titleCase(student.religion)}</Row>}
+                {student.nationality && <Row label="Nationality">{student.nationality}</Row>}
+                {student.address && <Row label="Address">{student.address}</Row>}
+                {details.remarks && <Row label="Remarks">{details.remarks}</Row>}
+              </tbody>
+            </Box>
+            <Box sx={{ mt: "7mm", fontSize: "16.5px", lineHeight: 1.7, textAlign: "justify" }}>{fillText(details.text, student, details)}</Box>
+          </>
+        ) : isLeaving ? (
           <>
             <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "15.5px" }}>
               <tbody>
@@ -370,7 +407,7 @@ export function FormalCertificate({
             School Stamp
           </Box>
           <Box sx={{ display: "flex", gap: "10mm" }}>
-            {isLeaving && (
+            {(isLeaving || isBirth) && (
               <Box sx={{ textAlign: "center", minWidth: "48mm" }}>
                 <Box sx={{ borderTop: "1.3px solid #111", pt: "1.5mm", fontWeight: 700, fontSize: "14.5px" }}>{details.leftSignName || " "}</Box>
                 <Box sx={{ fontSize: "14px" }}>{details.leftSignTitle}</Box>

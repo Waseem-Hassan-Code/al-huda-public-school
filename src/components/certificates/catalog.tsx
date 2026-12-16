@@ -128,7 +128,7 @@ export interface CertTheme {
 
 const GOLD = "#b8892b";
 
-export type CertLayout = "award" | "leaving" | "character";
+export type CertLayout = "award" | "leaving" | "character" | "birth";
 
 export interface CertificateType {
   id: string;
@@ -173,6 +173,18 @@ export const CERTIFICATES: CertificateType[] = [
     theme: { primary: "#0d2a5c", accent: GOLD, tint: "#f4f6fb" },
     defaultText:
       "During the stay at this institution, {he} remained a regular and obedient student. {His} conduct and character have been {conduct}. {He} did not take part in any activity against the discipline of the school. We wish {him} every success in life.",
+  },
+  {
+    id: "birth",
+    title: "Birth Certificate",
+    kind: "DATE OF BIRTH",
+    category: "Documents",
+    description: "Confirms the student's date of birth and family details as recorded in the school admission register.",
+    layout: "birth",
+    icon: "verified",
+    theme: { primary: "#0d2a5c", accent: GOLD, tint: "#f4f6fb" },
+    defaultText:
+      "Certified that the above particulars, including the date of birth, are correct according to the admission register of this school. This certificate is issued on request for official purposes.",
   },
   {
     id: "sports",

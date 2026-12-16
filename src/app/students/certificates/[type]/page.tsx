@@ -55,6 +55,7 @@ const SAMPLE: CertStudent = {
   firstName: "Student",
   lastName: "Name",
   fatherName: "Father Name",
+  motherName: "Mother Name",
   gender: "MALE",
   className: "Class 5",
   sectionName: "A",
@@ -98,7 +99,7 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
     icon: type?.icon ?? "trophy",
     text: type?.defaultText ?? "",
     date: today(),
-    leftSignTitle: type?.layout === "leaving" ? "Office Clerk" : "Class Teacher",
+    leftSignTitle: type?.layout === "leaving" || type?.layout === "birth" ? "Office Clerk" : "Class Teacher",
     leftSignName: "",
     rightSignTitle: "Principal",
     rightSignName: "",
@@ -450,7 +451,10 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
                     ))}
                   </TextField>
                 )}
-                {isFormal && (
+                {type.layout === "birth" && (
+                  <TextField size="small" label="Remarks (optional)" value={details.remarks} onChange={(e) => set({ remarks: e.target.value })} />
+                )}
+                {isFormal && type.layout !== "birth" && (
                   <>
                     <TextField type="date" size="small" label={type.layout === "leaving" ? "Date of leaving" : "Studied until (leave empty if still studying)"} value={details.leavingDate} onChange={(e) => set({ leavingDate: e.target.value })} InputLabelProps={{ shrink: true }} />
                     {type.layout === "leaving" && (

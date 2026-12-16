@@ -133,7 +133,7 @@ export function PrintSheet({ id, children }: { id?: string; children: ReactNode 
   return (
     <Box
       id={id}
-      className="print-target"
+      className="print-target thermal-sheet"
       sx={{
         width: "80mm",
         boxSizing: "border-box",

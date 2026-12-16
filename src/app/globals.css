@@ -64,6 +64,11 @@ body {
   text-align: right;
 }
 
+/* Thermal print picture: only visible on paper */
+.thermal-raster {
+  display: none;
+}
+
 /* Print styles */
 @media print {
   /* Hide EVERYTHING */
@@ -78,6 +83,21 @@ body {
      browser prints one page instead of repeating the slip on every page. */
   body:has(.print-target) *:not(:has(.print-target)):not(.print-target):not(.print-target *) {
     display: none !important;
+  }
+
+  /* Thermal slips printed as a picture (see lib/thermal-print.ts) */
+  .thermal-sheet.is-rasterized {
+    padding: 0 !important;
+  }
+  .thermal-sheet.is-rasterized > :not(.thermal-raster) {
+    display: none !important;
+  }
+  .thermal-sheet.is-rasterized > .thermal-raster {
+    display: block !important;
+    visibility: visible !important;
+    width: 100% !important;
+    height: auto !important;
+    image-rendering: pixelated;
   }
 
   /* Fixed page size for thermal printer */
