@@ -97,7 +97,7 @@ import ImageUpload from "@/components/common/ImageUpload";
 import MainLayout from "@/components/layout/MainLayout";
 import ReceivePaymentDialog from "@/components/dialogs/ReceivePaymentDialog";
 import ResultCardsTab from "@/components/students/ResultCardsTab";
-import AttendanceCalendar from "@/components/common/AttendanceCalendar";
+import StudentAttendanceView from "@/components/students/StudentAttendanceView";
 import RemainingBalancePrint from "@/components/students/RemainingBalancePrint";
 import { isOutstanding, periodLabel, round2, voucherCharge } from "@/lib/fee-utils";
 import StudentLifecycleDialog, { LifecycleMode } from "@/components/students/StudentLifecycleDialog";
@@ -443,6 +443,7 @@ export default function StudentProfilePage({
   const [editVoucherDiscount, setEditVoucherDiscount] = useState<string>("0");
   const [editVoucherLateFee, setEditVoucherLateFee] = useState<string>("0");
   const [savingVoucher, setSavingVoucher] = useState(false);
+  const [loadingVoucherItems, setLoadingVoucherItems] = useState(false);
 
   // Receive payment state
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
@@ -465,6 +466,7 @@ export default function StudentProfilePage({
   // Top bar menus
   const [docsMenu, setDocsMenu] = useState<HTMLElement | null>(null);
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null);
+  const [voucherFilter, setVoucherFilter] = useState<"ALL" | "OPEN" | "PAID" | "OTHER">("ALL");
 
   // Mobile access state
   const [mobileIdentityExists, setMobileIdentityExists] = useState<boolean | null>(null);
@@ -725,7 +727,7 @@ export default function StudentProfilePage({
     setSelectedVoucher(voucher);
     setEditVoucherDiscount(voucher.discount.toString());
     setEditVoucherLateFee(voucher.lateFee.toString());
-    // Set fee items - we'll load from subtotal since we don't have items in the list
+    // Start with the subtotal, then load the voucher's real fee items
     setEditVoucherItems([
       {
         feeType: "MONTHLY_FEE",
@@ -734,6 +736,17 @@ export default function StudentProfilePage({
       },
     ]);
     setEditVoucherDialogOpen(true);
+    setLoadingVoucherItems(true);
+    fetch(`/api/fee-vouchers/${voucher.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const items = (data?.feeItems || []) as FeeItem[];
+        if (items.length) {
+          setEditVoucherItems(items.map((i) => ({ feeType: i.feeType, description: i.description, amount: i.amount })));
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setLoadingVoucherItems(false));
   };
 
   const addEditVoucherItem = () => {
@@ -1919,190 +1932,98 @@ export default function StudentProfilePage({
               </Box>
             </Grid>
           </Grid>
-        </Paper>
 
-        {/* Summary Cards */}
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
+          {/* Quick actions and account summary */}
+          <Box
+            sx={{
+              mt: 2.25,
+              pt: 2,
+              borderTop: "1px solid rgba(255,255,255,0.18)",
+              display: "flex",
+              alignItems: "center",
+              gap: 1.25,
+              flexWrap: "wrap",
+              "& .hero-btn": {
+                borderRadius: "12px",
+                px: 2,
+                py: 0.85,
+                fontWeight: 700,
+                textTransform: "none",
+                color: "white",
+                bgcolor: "rgba(255,255,255,0.12)",
+                border: "1px solid rgba(255,255,255,0.28)",
+                backdropFilter: "blur(6px)",
+                transition: "all .2s ease",
+                "&:hover": { bgcolor: "rgba(255,255,255,0.22)", transform: "translateY(-1px)" },
+              },
+            }}
+          >
+            <Button
+              className="hero-btn"
+              startIcon={<PaymentIcon />}
+              onClick={() => {
+                setPaymentVoucher(null);
+                setShowPaymentDialog(true);
+              }}
+              disabled={totalBalance <= 0}
               sx={{
-                borderRadius: 2,
-                boxShadow: "0 1px 8px rgba(0,0,0,0.07)",
-                borderLeft: "4px solid #1a237e",
+                bgcolor: "#22c55e !important",
+                borderColor: "transparent !important",
+                boxShadow: "0 8px 20px rgba(34,197,94,0.35)",
+                "&:hover": { bgcolor: "#16a34a !important" },
+                "&.Mui-disabled": { opacity: 0.55, color: "white" },
               }}
             >
-              <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 600,
-                    letterSpacing: "0.5px",
-                    textTransform: "uppercase",
-                    display: "block",
-                    mb: 0.75,
-                  }}
-                >
-                  Total Invoiced
-                </Typography>
-                <Typography variant="h5" fontWeight="bold" color="#1a237e">
-                  {formatCurrency(totalInvoiced)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 2,
-                boxShadow: "0 1px 8px rgba(0,0,0,0.07)",
-                borderLeft: "4px solid #2e7d32",
-              }}
-            >
-              <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 600,
-                    letterSpacing: "0.5px",
-                    textTransform: "uppercase",
-                    display: "block",
-                    mb: 0.75,
-                  }}
-                >
-                  Total Paid
-                </Typography>
-                <Typography variant="h5" fontWeight="bold" color="success.dark">
-                  {formatCurrency(totalPaid)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 2,
-                boxShadow: "0 1px 8px rgba(0,0,0,0.07)",
-                borderLeft: `4px solid ${totalBalance > 0 ? "#c62828" : "#2e7d32"}`,
-              }}
-            >
-              <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+              Receive Payment
+            </Button>
+            <Button className="hero-btn" startIcon={<Add />} onClick={() => setVoucherDialogOpen(true)}>
+              Generate Voucher
+            </Button>
+            <Button className="hero-btn" startIcon={<AccountBalanceWallet />} onClick={openOpeningBalanceDialog}>
+              {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED") ? "Opening Balance" : "Set Opening Balance"}
+            </Button>
+
+            <Box sx={{ display: "flex", gap: 1, ml: { lg: "auto" }, flexWrap: "wrap" }}>
+              {[
+                { label: "Invoiced", value: totalInvoiced, dot: "#93c5fd" },
+                { label: "Paid", value: totalPaid, dot: "#86efac" },
+                { label: "Balance", value: totalBalance, dot: totalBalance > 0 ? "#fca5a5" : "#86efac", strong: true },
+              ].map((m) => (
                 <Box
+                  key={m.label}
                   sx={{
+                    px: 1.75,
+                    py: 0.75,
+                    borderRadius: "12px",
+                    bgcolor: m.strong ? "white" : "rgba(255,255,255,0.1)",
+                    color: m.strong ? (totalBalance > 0 ? "#b91c1c" : "#15803d") : "white",
+                    border: "1px solid rgba(255,255,255,0.2)",
                     display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "flex-start",
-                    mb: 0.75,
+                    alignItems: "center",
+                    gap: 1,
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "text.secondary",
-                      fontWeight: 600,
-                      letterSpacing: "0.5px",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Balance Due
-                  </Typography>
-                  {totalBalance > 0 && (
-                    <Tooltip title="Print Remaining Balance">
-                      <IconButton
-                        size="small"
-                        onClick={handlePrintRemainingBalance}
-                        sx={{ color: "primary.main", p: 0.25 }}
-                      >
+                  <Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                      <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: m.dot }} />
+                      <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.8px", opacity: m.strong ? 0.75 : 0.8 }}>
+                        {m.label.toUpperCase()}
+                      </Typography>
+                    </Box>
+                    <Typography sx={{ fontWeight: 800, fontSize: "1.05rem", lineHeight: 1.25 }}>{formatCurrency(m.value)}</Typography>
+                  </Box>
+                  {m.strong && totalBalance > 0 && (
+                    <Tooltip title="Print fee statement">
+                      <IconButton size="small" onClick={handlePrintRemainingBalance} sx={{ color: "#b91c1c", bgcolor: "#fee2e2", "&:hover": { bgcolor: "#fecaca" } }}>
                         <Print sx={{ fontSize: 16 }} />
                       </IconButton>
                     </Tooltip>
                   )}
                 </Box>
-                <Typography
-                  variant="h5"
-                  fontWeight="bold"
-                  color={totalBalance > 0 ? "error.dark" : "success.dark"}
-                >
-                  {formatCurrency(totalBalance)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 2,
-                boxShadow: "0 1px 8px rgba(0,0,0,0.07)",
-                borderLeft: "4px solid #5c6bc0",
-              }}
-            >
-              <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 600,
-                    letterSpacing: "0.5px",
-                    textTransform: "uppercase",
-                    display: "block",
-                    mb: 0.75,
-                  }}
-                >
-                  Enrollment Status
-                </Typography>
-                <Chip
-                  label={student.status}
-                  color={getStatusColor(student.status) as any}
-                  sx={{
-                    fontWeight: 700,
-                    fontSize: "0.75rem",
-                    letterSpacing: "0.3px",
-                    height: 28,
-                  }}
-                />
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
-
-        {/* Action Buttons */}
-        <Box sx={{ display: "flex", gap: 1.5, mb: 3, flexWrap: "wrap" }}>
-          <Button
-            variant="contained"
-            color="success"
-            startIcon={<PaymentIcon />}
-            onClick={() => {
-              setPaymentVoucher(null);
-              setShowPaymentDialog(true);
-            }}
-            disabled={totalBalance <= 0}
-            size="medium"
-            sx={{ px: 2.5, background: "linear-gradient(120deg, #1b5e20, #2e7d32)", boxShadow: "0 8px 20px rgba(46,125,50,0.28)" }}
-          >
-            Receive Payment
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={() => setVoucherDialogOpen(true)}
-            sx={{ px: 2.5, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.28)" }}
-            size="medium"
-          >
-            Generate Voucher
-          </Button>
-          <Button
-            variant="outlined"
-            color="warning"
-            startIcon={<AccountBalanceWallet />}
-            onClick={openOpeningBalanceDialog}
-            size="medium"
-          >
-            {student.feeVouchers?.some((v) => v.isOpeningBalance && v.status !== "CANCELLED")
-              ? "Edit Opening Balance"
-              : "Set Opening Balance"}
-          </Button>
-        </Box>
+              ))}
+            </Box>
+          </Box>
+        </Paper>
 
         {/* Tabs */}
         <Paper
@@ -2180,50 +2101,52 @@ export default function StudentProfilePage({
 
         {/* Ledger Tab */}
         <TabPanel value={tabValue} index={0}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 2 }}>
-              <Typography variant="h6" sx={{ color: "#1a237e", flex: 1 }}>
-                Account Ledger
-              </Typography>
-              <Chip label={`Charged ${formatCurrency(totalInvoiced)}`} variant="outlined" />
-              <Chip label={`Paid ${formatCurrency(totalPaid)}`} color="success" variant="outlined" />
-              <Chip
-                label={`Balance ${formatCurrency(totalBalance)}`}
-                color={totalBalance > 0 ? "error" : "success"}
-              />
+          <Paper elevation={0} sx={{ borderRadius: "18px !important", overflow: "hidden", border: "1px solid rgba(13,42,92,0.08)", boxShadow: "0 8px 30px rgba(13,42,92,0.06)" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 2, borderBottom: "1px solid rgba(13,42,92,0.07)", background: "linear-gradient(180deg, #f7f9fd, #fff)" }}>
+              <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
+                <AccountBalanceWallet />
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 160 }}>
+                <Typography sx={{ fontWeight: 800, color: "#0d2a5c", fontSize: "1.05rem", lineHeight: 1.2 }}>Account ledger</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {ledgerData.length} transaction{ledgerData.length === 1 ? "" : "s"}, oldest first with running balance
+                </Typography>
+              </Box>
               <Button
                 size="small"
-                variant="contained"
-                color="success"
-                startIcon={<PaymentIcon />}
-                disabled={totalBalance <= 0}
-                onClick={() => {
-                  setPaymentVoucher(null);
-                  setShowPaymentDialog(true);
-                }}
+                variant="outlined"
+                startIcon={<Print />}
+                onClick={handlePrintRemainingBalance}
+                sx={{ borderRadius: "10px", fontWeight: 700, bgcolor: "white" }}
               >
-                Receive
-              </Button>
-              <Button size="small" variant="outlined" startIcon={<Print />} onClick={handlePrintRemainingBalance}>
                 Print statement
               </Button>
             </Box>
+
+            {/* Summary strip */}
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, borderBottom: "1px solid rgba(13,42,92,0.07)" }}>
+              {[
+                { label: "Total charged", value: totalInvoiced, color: "#0d2a5c", bar: "#1a4a9c" },
+                { label: "Total received", value: totalPaid, color: "#15803d", bar: "#22c55e" },
+                { label: "Balance due", value: totalBalance, color: totalBalance > 0 ? "#b91c1c" : "#15803d", bar: totalBalance > 0 ? "#ef4444" : "#22c55e" },
+              ].map((m, i) => (
+                <Box key={m.label} sx={{ px: { xs: 2, md: 3 }, py: 1.75, borderLeft: { sm: i ? "1px solid rgba(13,42,92,0.07)" : 0 }, position: "relative" }}>
+                  <Box sx={{ position: "absolute", left: 0, top: 14, bottom: 14, width: 3, borderRadius: 2, bgcolor: m.bar, display: { xs: "block", sm: i ? "none" : "block" } }} />
+                  <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.9px", color: "text.secondary" }}>{m.label.toUpperCase()}</Typography>
+                  <Typography sx={{ fontSize: "1.35rem", fontWeight: 800, color: m.color }}>{formatCurrency(m.value)}</Typography>
+                </Box>
+              ))}
+            </Box>
+
             <TableContainer>
-              <Table size="small">
+              <Table size="small" sx={{ "& td, & th": { borderColor: "rgba(13,42,92,0.06)" }, "& td": { py: 1.4 } }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ fontWeight: "bold" }}>Date</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }}>Reference</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }}>
-                      Description
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }} align="right">
-                      Debit
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }} align="right">
-                      Credit
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }} align="right">
+                    <TableCell sx={{ pl: { md: 3 } }}>Date</TableCell>
+                    <TableCell>Details</TableCell>
+                    <TableCell align="right">Charged</TableCell>
+                    <TableCell align="right">Received</TableCell>
+                    <TableCell align="right" sx={{ pr: { md: 3 } }}>
                       Balance
                     </TableCell>
                   </TableRow>
@@ -2231,51 +2154,112 @@ export default function StudentProfilePage({
                 <TableBody>
                   {ledgerData.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center">
-                        No transactions yet
+                      <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                        <AccountBalanceWallet sx={{ fontSize: 44, color: "text.disabled" }} />
+                        <Typography color="text.secondary" fontWeight={600}>
+                          No transactions yet
+                        </Typography>
                       </TableCell>
                     </TableRow>
                   ) : (
-                    ledgerData.map((entry, index) => (
-                      <TableRow key={index} hover>
-                        <TableCell>
-                          {entry.date.getTime() === 0 ? "-" : entry.date.toLocaleDateString()}
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={entry.reference}
-                            size="small"
-                            color={
-                              entry.type === "VOUCHER" ? "primary" : "success"
-                            }
-                            variant="outlined"
-                            clickable
-                            onClick={() => router.push(entry.link)}
-                          />
-                        </TableCell>
-                        <TableCell>{entry.description}</TableCell>
-                        <TableCell align="right">
-                          {entry.debit > 0 ? formatCurrency(entry.debit) : "-"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ color: "success.main" }}>
-                          {entry.credit > 0
-                            ? formatCurrency(entry.credit)
-                            : "-"}
-                        </TableCell>
-                        <TableCell
-                          align="right"
-                          sx={{
-                            fontWeight: "bold",
-                            color:
-                              entry.balance > 0 ? "error.main" : "success.main",
-                          }}
-                        >
-                          {formatCurrency(entry.balance)}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    ledgerData.map((entry, index) => {
+                      const isPay = entry.type === "PAYMENT";
+                      return (
+                        <TableRow key={index} hover sx={{ "&:hover .ref-link": { textDecoration: "underline" } }}>
+                          <TableCell sx={{ pl: { md: 3 }, whiteSpace: "nowrap" }}>
+                            {entry.date.getTime() === 0 ? (
+                              <Typography variant="body2" color="text.secondary">
+                                Opening
+                              </Typography>
+                            ) : (
+                              <>
+                                <Typography variant="body2" fontWeight={700}>
+                                  {entry.date.toLocaleDateString("en-PK", { day: "2-digit", month: "short" })}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {entry.date.getFullYear()}
+                                </Typography>
+                              </>
+                            )}
+                          </TableCell>
+                          <TableCell sx={{ minWidth: 220 }}>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+                              <Box
+                                sx={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: "10px",
+                                  flexShrink: 0,
+                                  display: "grid",
+                                  placeItems: "center",
+                                  bgcolor: isPay ? "#dcfce7" : "#e0eaff",
+                                  color: isPay ? "#15803d" : "#1a4a9c",
+                                }}
+                              >
+                                {isPay ? <PaymentIcon sx={{ fontSize: 18 }} /> : <Receipt sx={{ fontSize: 18 }} />}
+                              </Box>
+                              <Box sx={{ minWidth: 0 }}>
+                                <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.3 }}>
+                                  {entry.description}
+                                </Typography>
+                                <Typography
+                                  className="ref-link"
+                                  variant="caption"
+                                  onClick={() => router.push(entry.link)}
+                                  sx={{ cursor: "pointer", fontWeight: 700, color: isPay ? "#15803d" : "#1a4a9c", fontFamily: "monospace" }}
+                                >
+                                  {entry.reference}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: "#0d2a5c", whiteSpace: "nowrap" }}>
+                            {entry.debit > 0 ? formatCurrency(entry.debit) : <Box component="span" sx={{ color: "text.disabled" }}>-</Box>}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: "#15803d", whiteSpace: "nowrap" }}>
+                            {entry.credit > 0 ? `- ${formatCurrency(entry.credit)}` : <Box component="span" sx={{ color: "text.disabled" }}>-</Box>}
+                          </TableCell>
+                          <TableCell align="right" sx={{ pr: { md: 3 } }}>
+                            <Box
+                              component="span"
+                              sx={{
+                                display: "inline-block",
+                                px: 1.25,
+                                py: 0.4,
+                                borderRadius: "8px",
+                                fontWeight: 800,
+                                fontSize: 13,
+                                whiteSpace: "nowrap",
+                                bgcolor: entry.balance > 0 ? "#fef2f2" : "#f0fdf4",
+                                color: entry.balance > 0 ? "#b91c1c" : "#15803d",
+                              }}
+                            >
+                              {formatCurrency(entry.balance)}
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
+                {ledgerData.length > 0 && (
+                  <TableBody>
+                    <TableRow sx={{ "& td": { bgcolor: "#f3f6fb", borderBottom: 0, py: 1.5 } }}>
+                      <TableCell colSpan={2} sx={{ pl: { md: 3 }, fontWeight: 800, color: "#0d2a5c" }}>
+                        Closing balance
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 800, color: "#0d2a5c", whiteSpace: "nowrap" }}>
+                        {formatCurrency(totalInvoiced)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 800, color: "#15803d", whiteSpace: "nowrap" }}>
+                        - {formatCurrency(totalPaid)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ pr: { md: 3 }, fontWeight: 900, fontSize: 15, whiteSpace: "nowrap", color: totalBalance > 0 ? "#b91c1c" : "#15803d" }}>
+                        {formatCurrency(totalBalance)}
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                )}
               </Table>
             </TableContainer>
           </Paper>
@@ -2283,212 +2267,369 @@ export default function StudentProfilePage({
 
         {/* Fee Vouchers Tab */}
         <TabPanel value={tabValue} index={1}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                mb: 2,
-              }}
-            >
-              <Typography variant="h6" sx={{ color: "#1a237e" }}>
-                Fee Vouchers
-              </Typography>
-              <Button
-                variant="contained"
-                startIcon={<Add />}
-                onClick={() => setVoucherDialogOpen(true)}
-                sx={{ bgcolor: "#1a237e" }}
-              >
-                Generate New Voucher
-              </Button>
-            </Box>
+          {(() => {
+            const VSTATUS: Record<string, { bg: string; fg: string; label: string }> = {
+              PAID: { bg: "#dcfce7", fg: "#15803d", label: "Paid" },
+              PARTIAL: { bg: "#fef3c7", fg: "#b45309", label: "Partial" },
+              UNPAID: { bg: "#e0eaff", fg: "#1a4a9c", label: "Unpaid" },
+              OVERDUE: { bg: "#fee2e2", fg: "#b91c1c", label: "Overdue" },
+              CANCELLED: { bg: "#f1f5f9", fg: "#64748b", label: "Cancelled" },
+              WAIVED: { bg: "#ede9fe", fg: "#6d28d9", label: "Waived" },
+            };
+            const all = student.feeVouchers || [];
+            const isOpen = (s: string) => s === "UNPAID" || s === "PARTIAL" || s === "OVERDUE";
+            const counts = {
+              ALL: all.length,
+              OPEN: all.filter((v) => isOpen(v.status)).length,
+              PAID: all.filter((v) => v.status === "PAID").length,
+              OTHER: all.filter((v) => v.status === "CANCELLED" || v.status === "WAIVED").length,
+            };
+            const list = all.filter((v) =>
+              voucherFilter === "ALL"
+                ? true
+                : voucherFilter === "OPEN"
+                ? isOpen(v.status)
+                : voucherFilter === "PAID"
+                ? v.status === "PAID"
+                : v.status === "CANCELLED" || v.status === "WAIVED"
+            );
+            return (
+              <Paper elevation={0} sx={{ borderRadius: "18px !important", overflow: "hidden", border: "1px solid rgba(13,42,92,0.08)", boxShadow: "0 8px 30px rgba(13,42,92,0.06)" }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 2, borderBottom: "1px solid rgba(13,42,92,0.07)", background: "linear-gradient(180deg, #f7f9fd, #fff)" }}>
+                  <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
+                    <Receipt />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 160 }}>
+                    <Typography sx={{ fontWeight: 800, color: "#0d2a5c", fontSize: "1.05rem", lineHeight: 1.2 }}>Fee vouchers</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {counts.OPEN ? `${counts.OPEN} still open, ${formatCurrency(totalBalance)} outstanding` : "Everything is cleared"}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<Add />}
+                    onClick={() => setVoucherDialogOpen(true)}
+                    sx={{ borderRadius: "10px", fontWeight: 700, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 6px 16px rgba(26,74,156,0.28)" }}
+                  >
+                    New voucher
+                  </Button>
+                </Box>
 
-            {student.feeVouchers && student.feeVouchers.length > 0 ? (
-              <TableContainer>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: "bold" }}>
-                        Voucher #
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }}>Period</TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }}>
-                        Due Date
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }} align="right">
-                        Total
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }} align="right">
-                        Paid
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }} align="right">
-                        Balance
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }}>Status</TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }} align="center">
-                        Actions
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {student.feeVouchers.map((voucher) => (
-                      <TableRow key={voucher.id} hover>
-                        <TableCell>
-                          <Typography fontWeight={500}>
-                            {voucher.voucherNo}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          {getVoucherPeriod(voucher)}
-                        </TableCell>
-                        <TableCell>{formatDate(voucher.dueDate)}</TableCell>
-                        <TableCell align="right">
-                          {formatCurrency(voucher.totalAmount)}
-                        </TableCell>
-                        <TableCell align="right" sx={{ color: "success.main" }}>
-                          {formatCurrency(voucher.paidAmount)}
-                        </TableCell>
-                        <TableCell
-                          align="right"
-                          sx={{
-                            color:
-                              voucher.balanceDue > 0
-                                ? "error.main"
-                                : "success.main",
-                            fontWeight: 500,
-                          }}
-                        >
-                          {formatCurrency(voucher.balanceDue)}
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={voucher.status}
-                            size="small"
-                            color={getVoucherStatusColor(voucher.status) as any}
-                          />
-                        </TableCell>
-                        <TableCell align="center">
-                          <Box
-                            sx={{
-                              display: "flex",
-                              gap: 1,
-                              justifyContent: "center",
-                            }}
-                          >
-                            {voucher.status !== "PAID" &&
-                              voucher.status !== "CANCELLED" && (
-                                <Tooltip title="Receive Payment">
+                {/* Filter pills */}
+                <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 1.5, borderBottom: "1px solid rgba(13,42,92,0.07)" }}>
+                  {([
+                    ["ALL", "All"],
+                    ["OPEN", "Open"],
+                    ["PAID", "Paid"],
+                    ["OTHER", "Cancelled / waived"],
+                  ] as const).map(([k, label]) => {
+                    const on = voucherFilter === k;
+                    return (
+                      <Box
+                        key={k}
+                        onClick={() => setVoucherFilter(k)}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 0.75,
+                          px: 1.5,
+                          py: 0.6,
+                          borderRadius: "999px",
+                          cursor: "pointer",
+                          fontSize: 13,
+                          fontWeight: 700,
+                          transition: "all .18s ease",
+                          color: on ? "white" : "#334155",
+                          bgcolor: on ? "#1a4a9c" : "#f3f6fb",
+                          "&:hover": { bgcolor: on ? "#1a4a9c" : "#e7edf7" },
+                        }}
+                      >
+                        {label}
+                        <Box component="span" sx={{ px: 0.75, borderRadius: "999px", fontSize: 11, bgcolor: on ? "rgba(255,255,255,0.25)" : "white" }}>
+                          {counts[k]}
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                </Box>
+
+                {list.length > 0 ? (
+                  <TableContainer>
+                    <Table size="small" sx={{ "& td, & th": { borderColor: "rgba(13,42,92,0.06)" }, "& td": { py: 1.4 } }}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell sx={{ pl: { md: 3 } }}>Voucher</TableCell>
+                          <TableCell>Due date</TableCell>
+                          <TableCell align="right">Amount</TableCell>
+                          <TableCell sx={{ minWidth: 150 }}>Paid</TableCell>
+                          <TableCell>Status</TableCell>
+                          <TableCell align="right" sx={{ pr: { md: 3 } }}>
+                            Actions
+                          </TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {list.map((voucher) => {
+                          const st = VSTATUS[voucher.status] ?? { bg: "#f1f5f9", fg: "#334155", label: voucher.status };
+                          const pct = voucher.totalAmount > 0 ? Math.min(100, (voucher.paidAmount / voucher.totalAmount) * 100) : 0;
+                          const overdue = isOpen(voucher.status) && new Date(voucher.dueDate) < new Date() && !voucher.isOpeningBalance;
+                          const muted = voucher.status === "CANCELLED" || voucher.status === "WAIVED";
+                          return (
+                            <TableRow key={voucher.id} hover sx={{ opacity: muted ? 0.65 : 1 }}>
+                              <TableCell sx={{ pl: { md: 3 }, minWidth: 200 }}>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+                                  <Box sx={{ width: 34, height: 34, borderRadius: "10px", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: st.bg, color: st.fg }}>
+                                    <Receipt sx={{ fontSize: 18 }} />
+                                  </Box>
+                                  <Box sx={{ minWidth: 0 }}>
+                                    <Typography variant="body2" fontWeight={700} sx={{ lineHeight: 1.3, textDecoration: muted ? "line-through" : "none" }}>
+                                      {getVoucherPeriod(voucher)}
+                                    </Typography>
+                                    <Typography
+                                      variant="caption"
+                                      onClick={() => router.push(`/fees/vouchers/${voucher.id}`)}
+                                      sx={{ cursor: "pointer", fontWeight: 700, color: "#1a4a9c", fontFamily: "monospace", "&:hover": { textDecoration: "underline" } }}
+                                    >
+                                      {voucher.voucherNo}
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              </TableCell>
+                              <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                {voucher.isOpeningBalance ? (
+                                  <Typography variant="body2" color="text.secondary">
+                                    Opening
+                                  </Typography>
+                                ) : (
+                                  <>
+                                    <Typography variant="body2" fontWeight={600} sx={{ color: overdue ? "#b91c1c" : "inherit" }}>
+                                      {formatDate(voucher.dueDate)}
+                                    </Typography>
+                                    {overdue && (
+                                      <Typography variant="caption" sx={{ color: "#b91c1c", fontWeight: 700 }}>
+                                        Past due
+                                      </Typography>
+                                    )}
+                                  </>
+                                )}
+                              </TableCell>
+                              <TableCell align="right" sx={{ fontWeight: 700, color: "#0d2a5c", whiteSpace: "nowrap" }}>
+                                {formatCurrency(voucher.totalAmount)}
+                              </TableCell>
+                              <TableCell>
+                                <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mb: 0.5 }}>
+                                  <Typography variant="caption" fontWeight={700} sx={{ color: "#15803d" }}>
+                                    {formatCurrency(voucher.paidAmount)}
+                                  </Typography>
+                                  {voucher.balanceDue > 0 && !muted && (
+                                    <Typography variant="caption" fontWeight={700} sx={{ color: "#b91c1c" }}>
+                                      {formatCurrency(voucher.balanceDue)} left
+                                    </Typography>
+                                  )}
+                                </Box>
+                                <Box sx={{ height: 6, borderRadius: 3, bgcolor: "#eef2f8", overflow: "hidden" }}>
+                                  <Box sx={{ width: `${pct}%`, height: "100%", borderRadius: 3, bgcolor: pct >= 100 ? "#22c55e" : "#f59e0b", transition: "width .6s ease" }} />
+                                </Box>
+                              </TableCell>
+                              <TableCell>
+                                <Box component="span" sx={{ display: "inline-block", px: 1.25, py: 0.4, borderRadius: "8px", fontSize: 12, fontWeight: 800, bgcolor: st.bg, color: st.fg, whiteSpace: "nowrap" }}>
+                                  {st.label}
+                                </Box>
+                              </TableCell>
+                              <TableCell align="right" sx={{ pr: { md: 3 }, whiteSpace: "nowrap" }}>
+                                {voucher.status !== "PAID" && voucher.status !== "CANCELLED" && voucher.status !== "WAIVED" && (
+                                  <Tooltip title="Receive payment">
+                                    <IconButton
+                                      size="small"
+                                      onClick={() => handleReceivePayment(voucher)}
+                                      sx={{ mr: 0.5, bgcolor: "#dcfce7", color: "#15803d", "&:hover": { bgcolor: "#bbf7d0" } }}
+                                    >
+                                      <PaymentIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                )}
+                                {canEditVoucher(voucher.status) && (
+                                  <Tooltip title="Edit voucher">
+                                    <IconButton
+                                      size="small"
+                                      onClick={() => handleOpenEditVoucher(voucher)}
+                                      sx={{ mr: 0.5, bgcolor: "#e0eaff", color: "#1a4a9c", "&:hover": { bgcolor: "#cddcff" } }}
+                                    >
+                                      <Edit fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                )}
+                                <Tooltip title="Open voucher">
                                   <IconButton
                                     size="small"
-                                    color="success"
-                                    onClick={() =>
-                                      handleReceivePayment(voucher)
-                                    }
+                                    onClick={() => router.push(`/fees/vouchers/${voucher.id}`)}
+                                    sx={{ bgcolor: "#f3f6fb", color: "#334155", "&:hover": { bgcolor: "#e7edf7" } }}
                                   >
-                                    <PaymentIcon fontSize="small" />
+                                    <OpenInNew fontSize="small" />
                                   </IconButton>
                                 </Tooltip>
-                              )}
-                            {canEditVoucher(voucher.status) && (
-                              <Tooltip title="Edit Voucher">
-                                <IconButton
-                                  size="small"
-                                  onClick={() => handleOpenEditVoucher(voucher)}
-                                  color="primary"
-                                >
-                                  <Edit fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            )}
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            ) : (
-              <Box sx={{ textAlign: "center", py: 5 }}>
-                <Receipt sx={{ fontSize: 60, color: "text.disabled", mb: 2 }} />
-                <Typography color="text.secondary">
-                  No fee vouchers found
-                </Typography>
-                <Button
-                  variant="outlined"
-                  startIcon={<Add />}
-                  onClick={() => setVoucherDialogOpen(true)}
-                  sx={{ mt: 2 }}
-                >
-                  Generate First Voucher
-                </Button>
-              </Box>
-            )}
-          </Paper>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                ) : (
+                  <Box sx={{ textAlign: "center", py: 6 }}>
+                    <Receipt sx={{ fontSize: 48, color: "#94a3b8" }} />
+                    <Typography fontWeight={700} color="#334155">
+                      {all.length ? "No vouchers in this view" : "No fee vouchers yet"}
+                    </Typography>
+                    {!all.length && (
+                      <Button
+                        variant="contained"
+                        size="small"
+                        startIcon={<Add />}
+                        onClick={() => setVoucherDialogOpen(true)}
+                        sx={{ mt: 1.5, borderRadius: "10px", background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)" }}
+                      >
+                        Generate first voucher
+                      </Button>
+                    )}
+                  </Box>
+                )}
+              </Paper>
+            );
+          })()}
         </TabPanel>
 
         {/* Payments Tab */}
         <TabPanel value={tabValue} index={2}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" gutterBottom sx={{ color: "#1a237e" }}>
-              Payment History
-            </Typography>
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: "bold" }}>Receipt #</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }}>Date</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }}>Voucher</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }}>Method</TableCell>
-                    <TableCell sx={{ fontWeight: "bold" }} align="right">
-                      Amount
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {student.feeVouchers?.flatMap((v) =>
-                    (v.payments || []).map((payment) => (
-                      <TableRow key={payment.id} hover>
-                        <TableCell>
-                          <Typography fontWeight={500}>
-                            {payment.receiptNo}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>{formatDate(payment.paymentDate)}</TableCell>
-                        <TableCell>
-                          <Chip
-                            label={v.voucherNo}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
-                          />
-                        </TableCell>
-                        <TableCell>{payment.paymentMethod}</TableCell>
-                        <TableCell
-                          align="right"
-                          sx={{ color: "success.main", fontWeight: 500 }}
-                        >
-                          {formatCurrency(payment.amount)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                  {(!student.feeVouchers ||
-                    student.feeVouchers.every(
-                      (v) => !v.payments || v.payments.length === 0
-                    )) && (
-                    <TableRow>
-                      <TableCell colSpan={5} align="center">
-                        No payments yet
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Paper>
+          {(() => {
+            const payments = (student.feeVouchers || [])
+              .flatMap((v) => (v.payments || []).map((p) => ({ p, v })))
+              .sort((a, b) => new Date(b.p.paymentDate).getTime() - new Date(a.p.paymentDate).getTime());
+            const received = round2(payments.reduce((s, x) => s + x.p.amount, 0));
+            const last = payments[0];
+            const method = (m: string) => m.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+            return (
+              <Paper elevation={0} sx={{ borderRadius: "18px !important", overflow: "hidden", border: "1px solid rgba(13,42,92,0.08)", boxShadow: "0 8px 30px rgba(13,42,92,0.06)" }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 2, borderBottom: "1px solid rgba(13,42,92,0.07)", background: "linear-gradient(180deg, #f4fbf6, #fff)" }}>
+                  <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #15803d, #22c55e)", boxShadow: "0 6px 14px rgba(34,197,94,0.3)" }}>
+                    <PaymentIcon />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 160 }}>
+                    <Typography sx={{ fontWeight: 800, color: "#0d2a5c", fontSize: "1.05rem", lineHeight: 1.2 }}>Payment history</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {payments.length ? `Newest first. Last payment on ${formatDate(last.p.paymentDate)}` : "No payments received yet"}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<PaymentIcon />}
+                    disabled={totalBalance <= 0}
+                    onClick={() => {
+                      setPaymentVoucher(null);
+                      setShowPaymentDialog(true);
+                    }}
+                    sx={{ borderRadius: "10px", fontWeight: 700, bgcolor: "#16a34a", boxShadow: "0 6px 16px rgba(34,197,94,0.3)", "&:hover": { bgcolor: "#15803d" } }}
+                  >
+                    Receive payment
+                  </Button>
+                </Box>
+
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, borderBottom: "1px solid rgba(13,42,92,0.07)" }}>
+                  {[
+                    { label: "Total received", value: formatCurrency(received), color: "#15803d" },
+                    { label: "Payments", value: String(payments.length), color: "#0d2a5c" },
+                    { label: "Last payment", value: last ? formatCurrency(last.p.amount) : "-", color: "#0d2a5c" },
+                  ].map((m, i) => (
+                    <Box key={m.label} sx={{ px: { xs: 2, md: 3 }, py: 1.75, borderLeft: { sm: i ? "1px solid rgba(13,42,92,0.07)" : 0 } }}>
+                      <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.9px", color: "text.secondary" }}>{m.label.toUpperCase()}</Typography>
+                      <Typography sx={{ fontSize: "1.35rem", fontWeight: 800, color: m.color }}>{m.value}</Typography>
+                    </Box>
+                  ))}
+                </Box>
+
+                {payments.length ? (
+                  <TableContainer>
+                    <Table size="small" sx={{ "& td, & th": { borderColor: "rgba(13,42,92,0.06)" }, "& td": { py: 1.4 } }}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell sx={{ pl: { md: 3 } }}>Receipt</TableCell>
+                          <TableCell>Date</TableCell>
+                          <TableCell>For</TableCell>
+                          <TableCell>Method</TableCell>
+                          <TableCell align="right" sx={{ pr: { md: 3 } }}>
+                            Amount
+                          </TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {payments.map(({ p, v }) => {
+                          const receiptKey = p.receiptGroup || p.receiptNo;
+                          return (
+                            <TableRow key={p.id} hover>
+                              <TableCell sx={{ pl: { md: 3 } }}>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+                                  <Box sx={{ width: 34, height: 34, borderRadius: "10px", flexShrink: 0, display: "grid", placeItems: "center", bgcolor: "#dcfce7", color: "#15803d" }}>
+                                    <PaymentIcon sx={{ fontSize: 18 }} />
+                                  </Box>
+                                  <Typography
+                                    variant="body2"
+                                    onClick={() => router.push(`/fees/receipts/${encodeURIComponent(receiptKey)}`)}
+                                    sx={{ cursor: "pointer", fontWeight: 700, color: "#15803d", fontFamily: "monospace", "&:hover": { textDecoration: "underline" } }}
+                                  >
+                                    {p.receiptNo}
+                                  </Typography>
+                                </Box>
+                              </TableCell>
+                              <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                <Typography variant="body2" fontWeight={700}>
+                                  {new Date(p.paymentDate).toLocaleDateString("en-PK", { day: "2-digit", month: "short" })}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {new Date(p.paymentDate).getFullYear()}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>
+                                <Typography variant="body2" fontWeight={600}>
+                                  {getVoucherPeriod(v)}
+                                </Typography>
+                                <Typography
+                                  variant="caption"
+                                  onClick={() => router.push(`/fees/vouchers/${v.id}`)}
+                                  sx={{ cursor: "pointer", color: "#1a4a9c", fontWeight: 700, fontFamily: "monospace", "&:hover": { textDecoration: "underline" } }}
+                                >
+                                  {v.voucherNo}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>
+                                <Box component="span" sx={{ display: "inline-block", px: 1.1, py: 0.35, borderRadius: "8px", fontSize: 12, fontWeight: 700, bgcolor: "#f3f6fb", color: "#334155", whiteSpace: "nowrap" }}>
+                                  {method(p.paymentMethod)}
+                                </Box>
+                              </TableCell>
+                              <TableCell align="right" sx={{ pr: { md: 3 }, fontWeight: 800, color: "#15803d", whiteSpace: "nowrap" }}>
+                                {formatCurrency(p.amount)}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                ) : (
+                  <Box sx={{ textAlign: "center", py: 6 }}>
+                    <PaymentIcon sx={{ fontSize: 48, color: "#94a3b8" }} />
+                    <Typography fontWeight={700} color="#334155">
+                      No payments yet
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Payments appear here as soon as they are received.
+                    </Typography>
+                  </Box>
+                )}
+              </Paper>
+            );
+          })()}
         </TabPanel>
 
         {/* Personal Info Tab */}
@@ -2575,12 +2716,7 @@ export default function StudentProfilePage({
 
         {/* Attendance Tab */}
         <TabPanel value={tabValue} index={4}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2, color: "#1a237e" }}>
-              Attendance Calendar
-            </Typography>
-            <AttendanceCalendar attendance={student.attendance || []} />
-          </Paper>
+          <StudentAttendanceView attendance={student.attendance || []} />
         </TabPanel>
 
         {/* Results Tab */}
@@ -2594,224 +2730,160 @@ export default function StudentProfilePage({
 
         {/* Family Tab */}
         <TabPanel value={tabValue} index={6}>
-          <Grid container spacing={3}>
-            {/* Parent / Guardian Info */}
-            <Grid size={{ xs: 12, md: 5 }}>
-              <Paper sx={{ p: 3, borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{ display: "flex", alignItems: "center", gap: 1, color: "#1a237e" }}
-                >
-                  <Person color="primary" /> Parent / Guardian
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-
-                {student.parent ? (
-                  <Grid container spacing={2}>
-                    <Grid size={12}>
-                      <Typography variant="caption" color="text.secondary">
-                        Full Name
-                      </Typography>
-                      <Typography variant="body1" fontWeight={500}>
-                        {student.parent.name}
-                      </Typography>
-                    </Grid>
-                    {student.parent.cnic && (
-                      <Grid size={12}>
-                        <Typography variant="caption" color="text.secondary">
-                          CNIC
-                        </Typography>
-                        <Typography variant="body1">{student.parent.cnic}</Typography>
-                      </Grid>
-                    )}
-                    <Grid size={6}>
-                      <Typography variant="caption" color="text.secondary">
-                        Phone
-                      </Typography>
-                      <Typography variant="body1">{student.parent.phone}</Typography>
-                    </Grid>
-                    {student.parent.whatsapp && (
-                      <Grid size={6}>
-                        <Typography variant="caption" color="text.secondary">
-                          WhatsApp
-                        </Typography>
-                        <Typography variant="body1">{student.parent.whatsapp}</Typography>
-                      </Grid>
-                    )}
-                    {student.parent.email && (
-                      <Grid size={12}>
-                        <Typography variant="caption" color="text.secondary">
-                          Email
-                        </Typography>
-                        <Typography variant="body1">{student.parent.email}</Typography>
-                      </Grid>
-                    )}
-                    {student.parent.occupation && (
-                      <Grid size={6}>
-                        <Typography variant="caption" color="text.secondary">
-                          Occupation
-                        </Typography>
-                        <Typography variant="body1">{student.parent.occupation}</Typography>
-                      </Grid>
-                    )}
-                    {student.parent.address && (
-                      <Grid size={12}>
-                        <Typography variant="caption" color="text.secondary">
-                          Address
-                        </Typography>
-                        <Typography variant="body1">
-                          {student.parent.address}
-                          {student.parent.city ? `, ${student.parent.city}` : ""}
-                        </Typography>
-                      </Grid>
-                    )}
-                  </Grid>
-                ) : (
-                  // Legacy fallback — no Parent record yet, show guardian fields from Student
-                  <Grid container spacing={2}>
-                    <Grid size={12}>
-                      <Typography variant="caption" color="text.secondary">
-                        Guardian Name
-                      </Typography>
-                      <Typography variant="body1" fontWeight={500}>
-                        {student.guardianName || "N/A"}
-                      </Typography>
-                    </Grid>
-                    <Grid size={6}>
-                      <Typography variant="caption" color="text.secondary">
-                        Relationship
-                      </Typography>
-                      <Typography variant="body1">{student.guardianRelation || "N/A"}</Typography>
-                    </Grid>
-                    {student.guardianCnic && (
-                      <Grid size={6}>
-                        <Typography variant="caption" color="text.secondary">
-                          CNIC
-                        </Typography>
-                        <Typography variant="body1">{student.guardianCnic}</Typography>
-                      </Grid>
-                    )}
-                    <Grid size={6}>
-                      <Typography variant="caption" color="text.secondary">
-                        Phone
-                      </Typography>
-                      <Typography variant="body1">{student.guardianPhone || "N/A"}</Typography>
-                    </Grid>
-                    {student.guardianEmail && (
-                      <Grid size={6}>
-                        <Typography variant="caption" color="text.secondary">
-                          Email
-                        </Typography>
-                        <Typography variant="body1">{student.guardianEmail}</Typography>
-                      </Grid>
-                    )}
-                    <Grid size={12}>
-                      <Box
-                        sx={{
-                          mt: 1,
-                          p: 1.5,
-                          bgcolor: "warning.50",
-                          border: "1px solid",
-                          borderColor: "warning.200",
-                          borderRadius: 1,
-                        }}
-                      >
-                        <Typography variant="caption" color="warning.dark">
-                          Family link not established. Sibling detection requires guardian CNIC
-                          to be matched via the parents table.
-                        </Typography>
-                      </Box>
-                    </Grid>
-                  </Grid>
-                )}
-              </Paper>
-            </Grid>
-
-            {/* Siblings */}
-            <Grid size={{ xs: 12, md: 7 }}>
-              <Paper sx={{ p: 3, borderRadius: 3 }}>
-                <Typography
-                  variant="h6"
-                  gutterBottom
-                  sx={{ display: "flex", alignItems: "center", gap: 1, color: "#1a237e" }}
-                >
-                  <FamilyRestroom color="primary" /> Siblings
-                  {student.parent && student.parent.students.length > 0 && (
-                    <Chip
-                      label={student.parent.students.length}
-                      size="small"
-                      color="primary"
-                      sx={{ ml: 1 }}
-                    />
-                  )}
-                </Typography>
-                <Divider sx={{ mb: 2 }} />
-
-                {student.parent && student.parent.students.length > 0 ? (
-                  <Stack spacing={2}>
-                    {student.parent.students.map((sibling) => (
-                      <Box
-                        key={sibling.id}
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 2,
-                          p: 2,
-                          border: "1px solid",
-                          borderColor: "divider",
-                          borderRadius: 2,
-                          "&:hover": { bgcolor: "action.hover" },
-                        }}
-                      >
-                        <Avatar
-                          src={sibling.photo ?? undefined}
-                          sx={{ width: 48, height: 48, bgcolor: "primary.light" }}
-                        >
-                          {sibling.firstName[0]}
-                          {sibling.lastName[0]}
-                        </Avatar>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography variant="body1" fontWeight={500} noWrap>
-                            {sibling.firstName} {sibling.lastName}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {sibling.registrationNo}
-                            {sibling.class
-                              ? ` · ${sibling.class.name}${sibling.section ? " – " + sibling.section.name : ""}`
-                              : ""}
-                          </Typography>
-                        </Box>
-                        <Chip
-                          label={sibling.status}
+          {(() => {
+            const fam = student.parent;
+            const siblings = fam?.students ?? [];
+            const rel = (student.guardianRelation || "").toLowerCase();
+            return (
+              <Grid container spacing={2.5}>
+                <Grid size={{ xs: 12, md: 5 }}>
+                  <InfoSection
+                    title={fam ? fam.name : student.guardianName || "Parent / guardian"}
+                    subtitle={fam ? "Linked family record" : `Guardian${rel ? ` (${rel})` : ""}, not linked to a family yet`}
+                    icon={<Person />}
+                    accent={fam ? "linear-gradient(120deg, #7c3aed, #a78bfa)" : "linear-gradient(120deg, #64748b, #94a3b8)"}
+                    action={
+                      <Tooltip title={fam ? "Edit family details" : "Link to a family"}>
+                        <IconButton
                           size="small"
-                          color={sibling.status === "ACTIVE" ? "success" : "default"}
-                          sx={{ mr: 1 }}
-                        />
-                        <Tooltip title="View Profile">
-                          <IconButton
-                            size="small"
-                            onClick={() => router.push(`/students/${sibling.id}`)}
-                          >
-                            <OpenInNew fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                          onClick={() => router.push(`/students/${id}/edit#guardian`)}
+                          sx={{ bgcolor: "rgba(124,58,237,0.08)", color: "#6d28d9", "&:hover": { bgcolor: "rgba(124,58,237,0.16)" } }}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    }
+                  >
+                    {fam ? (
+                      <>
+                        <InfoField label="CNIC" icon={<Badge />} value={fam.cnic} full />
+                        <InfoField label="Phone" icon={<Phone />} value={fam.phone} />
+                        <InfoField label="WhatsApp" icon={<PiWhatsAppIcon />} value={fam.whatsapp} />
+                        <InfoField label="Email" icon={<EmailIcon />} value={fam.email} full />
+                        <InfoField label="Occupation" icon={<Person />} value={fam.occupation} full />
+                        <InfoField label="Address" icon={<PiAddressIcon />} value={fam.address ? `${fam.address}${fam.city ? `, ${fam.city}` : ""}` : ""} full />
+                      </>
+                    ) : (
+                      <>
+                        <InfoField label="Relationship" icon={<PiRelationIcon />} value={student.guardianRelation} />
+                        <InfoField label="CNIC" icon={<Badge />} value={student.guardianCnic} />
+                        <InfoField label="Phone" icon={<Phone />} value={student.guardianPhone} />
+                        <InfoField label="Email" icon={<EmailIcon />} value={student.guardianEmail} />
+                      </>
+                    )}
+                  </InfoSection>
+                </Grid>
+
+                <Grid size={{ xs: 12, md: 7 }}>
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      height: "100%",
+                      borderRadius: "18px !important",
+                      border: "1px solid rgba(13,42,92,0.08)",
+                      boxShadow: "0 8px 30px rgba(13,42,92,0.06)",
+                      overflow: "hidden",
+                      position: "relative",
+                      "&::before": { content: '""', position: "absolute", left: 0, top: 0, right: 0, height: 4, background: "linear-gradient(120deg, #0f766e, #14b8a6)" },
+                    }}
+                  >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 2.5, pt: 2.5, pb: 1.5 }}>
+                      <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0f766e, #14b8a6)", boxShadow: "0 6px 14px rgba(13,42,92,0.18)" }}>
+                        <FamilyRestroom />
                       </Box>
-                    ))}
-                  </Stack>
-                ) : (
-                  <Box sx={{ textAlign: "center", py: 5 }}>
-                    <FamilyRestroom sx={{ fontSize: 56, color: "text.disabled", mb: 1 }} />
-                    <Typography color="text.secondary">
-                      {student.parent
-                        ? "No siblings enrolled at this school"
-                        : "Sibling data unavailable — family record not linked"}
-                    </Typography>
-                  </Box>
-                )}
-              </Paper>
-            </Grid>
-          </Grid>
+                      <Box sx={{ flex: 1 }}>
+                        <Typography sx={{ fontWeight: 800, color: "#0d2a5c", fontSize: "1.02rem", lineHeight: 1.2 }}>Siblings in this school</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {siblings.length ? `${siblings.length} brother${siblings.length === 1 ? "" : "s"} or sister${siblings.length === 1 ? "" : "s"} share this family` : "Students linked to the same family"}
+                        </Typography>
+                      </Box>
+                      {siblings.length > 0 && (
+                        <Box sx={{ px: 1.25, py: 0.25, borderRadius: "999px", bgcolor: "#ccfbf1", color: "#0f766e", fontWeight: 800, fontSize: 13 }}>{siblings.length}</Box>
+                      )}
+                    </Box>
+
+                    <Box sx={{ px: 2.5, pb: 2.5 }}>
+                      {siblings.length > 0 ? (
+                        <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
+                          {siblings.map((sibling) => (
+                            <Box
+                              key={sibling.id}
+                              onClick={() => router.push(`/students/${sibling.id}`)}
+                              sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 1.5,
+                                p: 1.5,
+                                borderRadius: "14px",
+                                bgcolor: "#f6f8fc",
+                                border: "1px solid transparent",
+                                cursor: "pointer",
+                                transition: "all .18s ease",
+                                "&:hover": { bgcolor: "white", borderColor: "rgba(15,118,110,0.3)", transform: "translateY(-2px)", boxShadow: "0 8px 20px rgba(13,42,92,0.08)" },
+                                "&:hover .go": { opacity: 1, transform: "translateX(0)" },
+                              }}
+                            >
+                              <Avatar src={sibling.photo ?? undefined} sx={{ width: 46, height: 46, fontWeight: 800, bgcolor: "#0f766e", border: "2px solid white", boxShadow: "0 4px 10px rgba(13,42,92,0.12)" }}>
+                                {sibling.firstName[0]}
+                                {sibling.lastName?.[0]}
+                              </Avatar>
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <Typography fontWeight={700} noWrap>
+                                  {sibling.firstName} {sibling.lastName}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary" noWrap component="div">
+                                  {sibling.class ? `${sibling.class.name}${sibling.section ? ` ${sibling.section.name}` : ""}` : "No class"}
+                                  {" · "}
+                                  {sibling.registrationNo}
+                                </Typography>
+                                <Box
+                                  component="span"
+                                  sx={{
+                                    display: "inline-block",
+                                    mt: 0.4,
+                                    px: 0.9,
+                                    borderRadius: "6px",
+                                    fontSize: 10.5,
+                                    fontWeight: 800,
+                                    bgcolor: sibling.status === "ACTIVE" ? "#dcfce7" : "#f1f5f9",
+                                    color: sibling.status === "ACTIVE" ? "#15803d" : "#64748b",
+                                  }}
+                                >
+                                  {sibling.status}
+                                </Box>
+                              </Box>
+                              <OpenInNew className="go" sx={{ fontSize: 18, color: "#0f766e", opacity: 0, transform: "translateX(-4px)", transition: "all .18s ease" }} />
+                            </Box>
+                          ))}
+                        </Box>
+                      ) : (
+                        <Box sx={{ textAlign: "center", py: 4, px: 2, borderRadius: "14px", border: "1.5px dashed rgba(13,42,92,0.15)", bgcolor: "#fafbfe" }}>
+                          <FamilyRestroom sx={{ fontSize: 48, color: "#94a3b8" }} />
+                          <Typography fontWeight={700} color="#334155">
+                            {fam ? "No siblings enrolled at this school" : "Not linked to a family yet"}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ mb: fam ? 0 : 1.5 }}>
+                            {fam ? "Brothers and sisters appear here once they are linked to this family." : "Link this student to an existing family to see brothers and sisters here."}
+                          </Typography>
+                          {!fam && (
+                            <Button
+                              variant="contained"
+                              size="small"
+                              startIcon={<FamilyRestroom />}
+                              onClick={() => router.push(`/students/${id}/edit#guardian`)}
+                              sx={{ borderRadius: "10px", background: "linear-gradient(120deg, #0f766e, #14b8a6)" }}
+                            >
+                              Link family
+                            </Button>
+                          )}
+                        </Box>
+                      )}
+                    </Box>
+                  </Paper>
+                </Grid>
+              </Grid>
+            );
+          })()}
         </TabPanel>
 
         {/* Receive Payment Dialog */}
@@ -2968,86 +3040,109 @@ export default function StudentProfilePage({
         {/* Edit Voucher Dialog */}
         <Dialog
           open={editVoucherDialogOpen}
-          onClose={() => setEditVoucherDialogOpen(false)}
+          onClose={() => !savingVoucher && setEditVoucherDialogOpen(false)}
           maxWidth="sm"
           fullWidth
+          slotProps={{ paper: { sx: { borderRadius: "20px", overflow: "hidden" } } }}
         >
-          <DialogTitle>
-            Edit Fee Voucher
-            {selectedVoucher && (
-              <Typography variant="body2" color="text.secondary">
-                {selectedVoucher.voucherNo} -{" "}
-                {getVoucherPeriod(selectedVoucher)}
-              </Typography>
-            )}
-          </DialogTitle>
-          <DialogContent dividers>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
-              Fee Items
-            </Typography>
+          {/* Header */}
+          <Box
+            sx={{
+              px: 3,
+              py: 2.25,
+              color: "white",
+              background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2a5fbf 100%)",
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+            }}
+          >
+            <Box sx={{ width: 42, height: 42, borderRadius: "12px", display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)" }}>
+              <Receipt />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: "1.15rem", lineHeight: 1.2 }}>Edit fee voucher</Typography>
+              {selectedVoucher && (
+                <Typography sx={{ fontSize: 13, opacity: 0.8 }} noWrap>
+                  {getVoucherPeriod(selectedVoucher)} · <span style={{ fontFamily: "monospace" }}>{selectedVoucher.voucherNo}</span>
+                </Typography>
+              )}
+            </Box>
+            <IconButton onClick={() => setEditVoucherDialogOpen(false)} disabled={savingVoucher} sx={{ color: "white", bgcolor: "rgba(255,255,255,0.1)", "&:hover": { bgcolor: "rgba(255,255,255,0.2)" } }}>
+              <Close fontSize="small" />
+            </IconButton>
+          </Box>
 
-            {editVoucherItems.map((item, index) => (
-              <Box
-                key={index}
-                sx={{
-                  display: "flex",
-                  gap: 2,
-                  mb: 2,
-                  alignItems: "center",
-                }}
-              >
-                <TextField
-                  size="small"
-                  label="Description"
-                  value={item.description}
-                  onChange={(e) =>
-                    updateEditVoucherItem(index, "description", e.target.value)
-                  }
-                  sx={{ flex: 2 }}
-                />
-                <TextField
-                  size="small"
-                  label="Amount"
-                  type="number"
-                  value={item.amount}
-                  onChange={(e) =>
-                    updateEditVoucherItem(
-                      index,
-                      "amount",
-                      parseFloat(e.target.value) || 0
-                    )
-                  }
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">Rs.</InputAdornment>
-                    ),
-                  }}
-                  sx={{ flex: 1 }}
-                />
-                {editVoucherItems.length > 1 && (
-                  <IconButton
-                    onClick={() => removeEditVoucherItem(index)}
-                    color="error"
-                    size="small"
-                  >
-                    <Delete />
-                  </IconButton>
-                )}
+          <DialogContent
+            sx={{
+              p: 3,
+              "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "#fbfcfe", "&.Mui-focused": { bgcolor: "white" } },
+            }}
+          >
+            {/* Fee items */}
+            <Box sx={{ display: "flex", alignItems: "center", mb: 1.25, mt: 1 }}>
+              <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "1px", color: "text.secondary", flex: 1 }}>FEE ITEMS</Typography>
+              <Button size="small" startIcon={<Add />} onClick={addEditVoucherItem} disabled={loadingVoucherItems} sx={{ borderRadius: "10px", fontWeight: 700 }}>
+                Add item
+              </Button>
+            </Box>
+
+            {loadingVoucherItems ? (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 2, borderRadius: "12px", bgcolor: "#f6f8fc" }}>
+                <CircularProgress size={18} />
+                <Typography variant="body2" color="text.secondary">
+                  Loading voucher items...
+                </Typography>
               </Box>
-            ))}
+            ) : (
+              <Stack spacing={1}>
+                {editVoucherItems.map((item, index) => (
+                  <Box
+                    key={index}
+                    sx={{
+                      display: "flex",
+                      gap: 1,
+                      alignItems: "center",
+                      p: 1,
+                      borderRadius: "14px",
+                      bgcolor: "#f6f8fc",
+                      border: "1px solid rgba(13,42,92,0.06)",
+                    }}
+                  >
+                    <Box sx={{ width: 26, height: 26, borderRadius: "8px", display: "grid", placeItems: "center", bgcolor: "white", color: "#1a4a9c", fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                      {index + 1}
+                    </Box>
+                    <TextField
+                      size="small"
+                      placeholder="Description"
+                      value={item.description}
+                      onChange={(e) => updateEditVoucherItem(index, "description", e.target.value)}
+                      sx={{ flex: 2, minWidth: 0 }}
+                    />
+                    <TextField
+                      size="small"
+                      type="number"
+                      value={item.amount}
+                      onChange={(e) => updateEditVoucherItem(index, "amount", parseFloat(e.target.value) || 0)}
+                      slotProps={{ input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }}
+                      sx={{ flex: 1, minWidth: 110, "& input": { fontWeight: 700, textAlign: "right" } }}
+                    />
+                    <IconButton
+                      onClick={() => removeEditVoucherItem(index)}
+                      size="small"
+                      disabled={editVoucherItems.length === 1}
+                      sx={{ color: "#dc2626", "&:hover": { bgcolor: "#fee2e2" } }}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ))}
+              </Stack>
+            )}
 
-            <Button
-              startIcon={<Add />}
-              onClick={addEditVoucherItem}
-              size="small"
-              sx={{ mb: 3 }}
-            >
-              Add Fee Item
-            </Button>
-
-            <Divider sx={{ my: 2 }} />
-
-            <Grid container spacing={2}>
+            {/* Adjustments */}
+            <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "1px", color: "text.secondary", mt: 3, mb: 1.25 }}>ADJUSTMENTS</Typography>
+            <Grid container spacing={1.5}>
               <Grid size={6}>
                 <TextField
                   fullWidth
@@ -3056,95 +3151,83 @@ export default function StudentProfilePage({
                   type="number"
                   value={editVoucherDiscount}
                   onChange={(e) => setEditVoucherDiscount(e.target.value)}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">Rs.</InputAdornment>
-                    ),
-                  }}
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }}
                 />
               </Grid>
               <Grid size={6}>
                 <TextField
                   fullWidth
                   size="small"
-                  label="Late Fee"
+                  label="Late fee"
                   type="number"
                   value={editVoucherLateFee}
                   onChange={(e) => setEditVoucherLateFee(e.target.value)}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">Rs.</InputAdornment>
-                    ),
-                  }}
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }}
                 />
               </Grid>
             </Grid>
 
-            {selectedVoucher && selectedVoucher.previousBalance > 0 && (
-              <Box
-                sx={{
-                  mt: 2,
-                  p: 1.5,
-                  bgcolor: "warning.light",
-                  borderRadius: 1,
-                }}
-              >
-                <Typography variant="body2">
-                  Previous Balance:{" "}
-                  {formatCurrency(selectedVoucher.previousBalance)}
-                </Typography>
-              </Box>
-            )}
-
-            <Divider sx={{ my: 2 }} />
-
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Typography variant="h6">New Total</Typography>
-              <Typography variant="h5" fontWeight="bold" color="primary">
-                {formatCurrency(getEditVoucherTotal())}
-              </Typography>
-            </Box>
-
-            {selectedVoucher && selectedVoucher.paidAmount > 0 && (
-              <Box
-                sx={{
-                  mt: 2,
-                  p: 1.5,
-                  bgcolor: "success.light",
-                  borderRadius: 1,
-                }}
-              >
-                <Typography variant="body2">
-                  Already Paid: {formatCurrency(selectedVoucher.paidAmount)}
-                </Typography>
-                <Typography variant="body2" fontWeight="bold">
-                  New Balance Due:{" "}
-                  {formatCurrency(
-                    getEditVoucherTotal() - selectedVoucher.paidAmount
-                  )}
-                </Typography>
-              </Box>
-            )}
+            {/* Summary */}
+            {selectedVoucher &&
+              (() => {
+                const subtotal = editVoucherItems.reduce((s, i) => s + (i.amount || 0), 0);
+                const discount = parseFloat(editVoucherDiscount) || 0;
+                const late = parseFloat(editVoucherLateFee) || 0;
+                const total = getEditVoucherTotal();
+                const due = total - selectedVoucher.paidAmount;
+                const line = (label: string, value: string, color?: string) => (
+                  <Box sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}>
+                    <Typography variant="body2" color="text.secondary" fontWeight={600}>
+                      {label}
+                    </Typography>
+                    <Typography variant="body2" fontWeight={700} sx={{ color }}>
+                      {value}
+                    </Typography>
+                  </Box>
+                );
+                return (
+                  <Box sx={{ mt: 3, borderRadius: "16px", border: "1px solid rgba(13,42,92,0.1)", overflow: "hidden" }}>
+                    <Box sx={{ px: 2, py: 1.25 }}>
+                      {line("Fee items", formatCurrency(subtotal))}
+                      {selectedVoucher.previousBalance > 0 && line("Previous balance", `+ ${formatCurrency(selectedVoucher.previousBalance)}`, "#b45309")}
+                      {late > 0 && line("Late fee", `+ ${formatCurrency(late)}`, "#b45309")}
+                      {discount > 0 && line("Discount", `- ${formatCurrency(discount)}`, "#15803d")}
+                    </Box>
+                    <Box sx={{ px: 2, py: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#0d2a5c", color: "white" }}>
+                      <Box>
+                        <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "1px", opacity: 0.75 }}>NEW TOTAL</Typography>
+                        {selectedVoucher.totalAmount !== total && (
+                          <Typography sx={{ fontSize: 12, opacity: 0.7 }}>was {formatCurrency(selectedVoucher.totalAmount)}</Typography>
+                        )}
+                      </Box>
+                      <Typography sx={{ fontSize: "1.5rem", fontWeight: 800 }}>{formatCurrency(total)}</Typography>
+                    </Box>
+                    {selectedVoucher.paidAmount > 0 && (
+                      <Box sx={{ px: 2, py: 1.25, display: "flex", justifyContent: "space-between", alignItems: "center", bgcolor: due > 0 ? "#fef2f2" : "#f0fdf4" }}>
+                        <Typography variant="body2" fontWeight={600} color="text.secondary">
+                          Already paid {formatCurrency(selectedVoucher.paidAmount)}
+                        </Typography>
+                        <Typography variant="body2" fontWeight={800} sx={{ color: due > 0 ? "#b91c1c" : "#15803d" }}>
+                          {due > 0 ? `${formatCurrency(due)} left to pay` : "Fully paid"}
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })()}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setEditVoucherDialogOpen(false)}>
+          <DialogActions sx={{ px: 3, py: 2, borderTop: "1px solid rgba(13,42,92,0.07)" }}>
+            <Button onClick={() => setEditVoucherDialogOpen(false)} disabled={savingVoucher} sx={{ borderRadius: "10px" }}>
               Cancel
             </Button>
             <Button
               variant="contained"
               onClick={handleSaveVoucher}
-              disabled={savingVoucher}
-              startIcon={
-                savingVoucher ? <CircularProgress size={16} /> : <Save />
-              }
+              disabled={savingVoucher || loadingVoucherItems}
+              startIcon={savingVoucher ? <CircularProgress size={16} color="inherit" /> : <Save />}
+              sx={{ borderRadius: "10px", px: 2.5, fontWeight: 800, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.3)" }}
             >
-              {savingVoucher ? "Saving..." : "Save Changes"}
+              {savingVoucher ? "Saving..." : "Save changes"}
             </Button>
           </DialogActions>
         </Dialog>
