@@ -56,6 +56,11 @@ export function pushLicences(list: CloudLicence[]) {
   return owner<{ code: string; ok: boolean; error?: string }[]>("/licences", "PUT", { schools: list });
 }
 
+/** Starter classes (Playgroup to Class 12) and subjects, for a school with no classes yet. */
+export function seedCloudStarter(code: string) {
+  return owner<{ classes: number; subjects: number }>(`/schools/${encodeURIComponent(code)}/starter-data`, "POST", {});
+}
+
 /** A new password for the school's first admin. */
 export function resetCloudAdminPassword(code: string, username?: string) {
   return owner<{ username: string; password: string }>(`/schools/${encodeURIComponent(code)}/admin-password`, "POST", username ? { username } : {});

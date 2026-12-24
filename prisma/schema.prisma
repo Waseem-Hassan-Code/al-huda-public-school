@@ -375,6 +375,7 @@ model Section {
   students       Student[]
   timetables     Timetable[]
   attendance     Attendance[]
+  substitutes    SubstituteTeacher[]
   exams          Exam[]
   classSubjects  ClassSubject[]
 
@@ -664,6 +665,8 @@ model Teacher {
   // Relations
   subjects            TeacherSubject[]
   classSections       Section[]       @relation("ClassTeacher")
+  substituteDays      SubstituteTeacher[] @relation("SubstituteTeacher")
+  coveredDays         SubstituteTeacher[] @relation("AbsentTeacher")
   timetables          Timetable[]
   complaints          Complaint[]     @relation("ComplaintAgainstTeacher")
   madeComplaints      Complaint[]     @relation("ComplaintByTeacher")
@@ -688,6 +691,27 @@ model TeacherSubject {
 
   @@unique([teacherId, subjectId, classId])
   @@map("teacher_subjects")
+}
+
+// A teacher who covers a section for one day when its class teacher is absent.
+// On that date they can mark the section's attendance like its class teacher.
+model SubstituteTeacher {
+  id              String   @id @default(uuid())
+  sectionId       String
+  section         Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  date            DateTime @db.Date
+  teacherId       String
+  teacher         Teacher  @relation("SubstituteTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  absentTeacherId String?
+  absentTeacher   Teacher? @relation("AbsentTeacher", fields: [absentTeacherId], references: [id], onDelete: SetNull)
+  reason          String?
+  createdById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([sectionId, date])
+  @@index([teacherId, date])
+  @@map("substitute_teachers")
 }
 
 model TeacherSalary {

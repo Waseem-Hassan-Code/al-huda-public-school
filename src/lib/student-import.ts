@@ -55,7 +55,7 @@ export const IMPORT_COLUMNS: ImportColumn[] = [
   { key: "gender", header: "Gender", width: 10, example: "Male", note: "Male or Female" },
   { key: "dateOfBirth", header: "Date of Birth", width: 14, text: true, aliases: ["dob", "birth date"], example: "2014-03-21", note: "YYYY-MM-DD or DD/MM/YYYY" },
   { key: "cnic", header: "B-Form / CNIC", width: 18, text: true, aliases: ["bform", "b form", "student cnic", "cnic"], example: "", note: "" },
-  { key: "className", header: "Class", width: 14, aliases: ["grade"], example: "Class 5", note: "Must match a class name in the app (pick from the list)" },
+  { key: "className", header: "Class", width: 14, aliases: ["grade"], example: "Class 5", note: "Class name from the list, or just the grade: 12, 12th, Twelve, Class 12 all work" },
   { key: "sectionName", header: "Section", width: 10, example: "A", note: "Section of that class" },
   { key: "rollNo", header: "Roll No", width: 9, text: true, aliases: ["roll number"], example: "", note: "Leave empty to number automatically" },
   { key: "admissionDate", header: "Admission Date", width: 15, text: true, aliases: ["date of admission"], example: "", note: "Defaults to today" },
@@ -167,6 +167,7 @@ const RELATIONS = ["FATHER", "MOTHER", "BROTHER", "SISTER", "UNCLE", "AUNT", "GR
 export interface ClassInfo {
   id: string;
   name: string;
+  displayOrder?: number | null;
   sections: { id: string; name: string }[];
 }
 
@@ -182,11 +183,49 @@ export interface CheckedRow {
   name: string;
 }
 
-const classKey = (s: string) => norm(s).replace(/^(class|grade)/, "");
+// "Class 12", "Grade 12", "12", "12th", "Twelve", "Twelfth" (and common misspellings
+// like "Twelveth", "Elevent") all mean grade 12. Playgroup, Nursery and Prep/KG too.
+const GRADE_WORDS: [RegExp, string][] = [
+  [/^(pg|playgroup|playgrp|play)$/, "pg"],
+  [/^(nursery|nur|nurs)$/, "nursery"],
+  [/^(prep|kg|kindergarten|kindergarden|ukg|lkg|prepratory|preparatory)$/, "prep"],
+  [/^(one|first|1st)$/, "1"],
+  [/^(two|second|2nd)$/, "2"],
+  [/^(three|third|3rd)$/, "3"],
+  [/^(four|fourth|forth|4th)$/, "4"],
+  [/^(five|fifth|fiveth|5th)$/, "5"],
+  [/^(six|sixth|6th)$/, "6"],
+  [/^(seven|seventh|7th)$/, "7"],
+  [/^(eight|eighth|eigth|eightth|8th)$/, "8"],
+  [/^(nine|ninth|nineth|9th)$/, "9"],
+  [/^(ten|tenth|10th)$/, "10"],
+  [/^(eleven|eleventh|elevent|elevnth|11th)$/, "11"],
+  [/^(twelve|twelfth|twelveth|twelvth|12th)$/, "12"],
+];
+const classKey = (s: string) => {
+  let k = norm(s).replace(/^(class|grade)/, "");
+  k = k.replace(/^0+(\d)/, "$1").replace(/^(\d+)(st|nd|rd|th)$/, "$1");
+  for (const [re, v] of GRADE_WORDS) if (re.test(k)) return v;
+  return k;
+};
+
+/** Finds the class for a sheet value: by name first, then by grade number or word. */
+export function findClass(classes: ClassInfo[], value: string): ClassInfo | undefined {
+  const v = value.trim();
+  if (!v) return undefined;
+  const exact = classes.find((c) => norm(c.name) === norm(v));
+  if (exact) return exact;
+  const key = classKey(v);
+  const byName = classes.find((c) => classKey(c.name) === key);
+  if (byName) return byName;
+  // A plain number also matches the class's grade (its order in the class list)
+  if (/^\d+$/.test(key)) return classes.find((c) => c.displayOrder != null && String(c.displayOrder) === key);
+  return undefined;
+}
 
 export async function loadClasses(): Promise<ClassInfo[]> {
   const classes = await prisma.class.findMany({
-    select: { id: true, name: true, sections: { select: { id: true, name: true } } },
+    select: { id: true, name: true, displayOrder: true, sections: { select: { id: true, name: true } } },
     orderBy: { name: "asc" },
   });
   return classes;
@@ -267,7 +306,7 @@ export async function checkRows(rows: { line: number; data: ImportRow }[], class
     let classId: string | null = null;
     let sectionId: string | null = null;
     if (d.className.trim()) {
-      const cls = classes.find((c) => classKey(c.name) === classKey(d.className));
+      const cls = findClass(classes, d.className);
       if (!cls) warn(`Class "${d.className}" not found: student added without a class`);
       else {
         classId = cls.id;

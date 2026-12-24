@@ -71,6 +71,10 @@ export async function POST(request: NextRequest) {
         warning = await owner.approve(id, { monthlyFee: fee, paidUntil: b.paidUntil, graceDays: num(b.graceDays) }, a.by);
         break;
       }
+      case "starter": {
+        const r = await owner.addStarterData(id);
+        return NextResponse.json({ ok: true, ...r });
+      }
       case "reset-password": {
         const r = await owner.resetAdminPassword(id);
         return NextResponse.json({ ok: true, adminUsername: r.username, adminPassword: r.password });

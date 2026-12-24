@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isSubstitute } from "@/lib/substitutes";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import { notifyAttendanceMarked } from "@/lib/notifications";
@@ -177,10 +178,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (section.classTeacherId !== teacher.id) {
+      // A substitute teacher set for this day can mark it too
+      if (section.classTeacherId !== teacher.id && !(await isSubstitute(teacher.id, sectionId, String(date)))) {
         return NextResponse.json(
           {
-            error: `Only the class teacher can mark attendance for ${section.class.name} - ${section.name}. Please contact the class teacher or an administrator.`,
+            error: `Only the class teacher (or the substitute teacher set for this day) can mark attendance for ${section.class.name} - ${section.name}. Please contact the class teacher or an administrator.`,
           },
           { status: 403 }
         );

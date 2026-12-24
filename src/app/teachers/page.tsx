@@ -60,10 +60,12 @@ import {
   MoreVert,
   Event,
   ChevronRight,
+  SwapHoriz,
 } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
 import MainLayout from "@/components/layout/MainLayout";
 import ImageUpload from "@/components/common/ImageUpload";
+import SubstituteTeachersDialog from "@/components/teachers/SubstituteTeachersDialog";
 import {
   formatDate,
   maskCNIC,
@@ -184,6 +186,9 @@ export default function TeachersPage() {
     ClassSubjectAssignment[]
   >([]);
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
+  const [substitutesOpen, setSubstitutesOpen] = useState(false);
+  // Which teacher already teaches each subject of each class ("classId|subjectId")
+  const [taken, setTaken] = useState<Map<string, { teacherId: string; teacherName: string }>>(new Map());
   const [selectedSection, setSelectedSection] = useState<Section | null>(null);
   const [availableSections, setAvailableSections] = useState<Section[]>([]);
   const [availableSubjectsForClass, setAvailableSubjectsForClass] = useState<
@@ -297,7 +302,25 @@ export default function TeachersPage() {
     fetchSubjectsAndClasses();
   }, []);
 
+  const loadTaken = async () => {
+    try {
+      const r = await fetch("/api/teachers/assignments");
+      if (!r.ok) return;
+      const rows: { classId: string; subjectId: string; teacherId: string; teacherName: string }[] = (await r.json()).data ?? [];
+      setTaken(new Map(rows.map((x) => [`${x.classId}|${x.subjectId}`, { teacherId: x.teacherId, teacherName: x.teacherName }])));
+    } catch {
+      /* the server still checks */
+    }
+  };
+  /** Another teacher already teaching this subject in the selected class */
+  const takenBy = (subjectId: string) => {
+    if (!selectedClass) return null;
+    const t = taken.get(`${selectedClass.id}|${subjectId}`);
+    return t && t.teacherId !== selectedTeacher?.id ? t : null;
+  };
+
   const handleOpenDialog = (teacher?: Teacher) => {
+    loadTaken();
     if (teacher) {
       setSelectedTeacher(teacher);
       setFormData({
@@ -384,6 +407,12 @@ export default function TeachersPage() {
 
     if (exists) {
       toast.error("This subject is already assigned for this class/section");
+      return;
+    }
+
+    const other = takenBy(subject.id);
+    if (other) {
+      toast.error(`${subject.name} in ${selectedClass.name} is already taught by ${other.teacherName}`);
       return;
     }
 
@@ -572,6 +601,14 @@ export default function TeachersPage() {
               sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
             >
               Salaries
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<SwapHoriz />}
+              onClick={() => setSubstitutesOpen(true)}
+              sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
+            >
+              Substitute teachers
             </Button>
             <Button
               variant="contained"
@@ -1189,6 +1226,7 @@ export default function TeachersPage() {
                     option ? `${option.name} (${option.code || ""})` : ""
                   }
                   disabled={!selectedClass}
+                  getOptionDisabled={(option) => !!option && !!takenBy(option.id)}
                   onChange={(_, newValue) => {
                     if (newValue) {
                       handleAddAssignment(newValue);
@@ -1210,6 +1248,11 @@ export default function TeachersPage() {
                     option ? (
                       <li {...props} key={option.id}>
                         {option.name} ({option.code || ""})
+                        {takenBy(option.id) && (
+                          <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                            taught by {takenBy(option.id)!.teacherName}
+                          </Typography>
+                        )}
                       </li>
                     ) : null
                   }
@@ -1298,6 +1341,7 @@ export default function TeachersPage() {
           </DialogActions>
         </Dialog>
       </Box>
+      <SubstituteTeachersDialog open={substitutesOpen} onClose={() => setSubstitutesOpen(false)} />
     </MainLayout>
   );
 }

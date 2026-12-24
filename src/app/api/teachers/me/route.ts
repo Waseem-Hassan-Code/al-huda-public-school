@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { dayOf, pkToday } from "@/lib/substitutes";
 
 // GET - Get current logged-in teacher's information
 export async function GET() {
@@ -22,6 +23,12 @@ export async function GET() {
               select: { id: true, name: true },
             },
           },
+        },
+        // Days this teacher covers another class (can mark its attendance on that day)
+        substituteDays: {
+          where: { date: { gte: dayOf(pkToday()) } },
+          select: { sectionId: true, date: true },
+          orderBy: { date: "asc" },
         },
         subjects: {
           include: {

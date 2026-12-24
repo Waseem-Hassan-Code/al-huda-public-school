@@ -7,6 +7,7 @@ import { getNextSequenceValue } from "@/lib/sequences";
 import { logTransaction } from "@/lib/transaction-log";
 import bcrypt from "bcryptjs";
 import { upsertTeacherInFirebase } from "@/lib/firebase";
+import { AssignmentConflict, assertAssignmentsFree, cleanAssignments } from "@/lib/teacher-assignments";
 
 // GET - List teachers with pagination and filtering
 export async function GET(request: NextRequest) {
@@ -210,18 +211,12 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Assign subjects if provided (with class assignments)
-      if (classSubjectAssignments && classSubjectAssignments.length > 0) {
-        // For now, just extract unique subject IDs until Prisma client is regenerated
-        const subjectIds: string[] = classSubjectAssignments.map(
-          (a: { subjectId: string }) => a.subjectId
-        );
-        const uniqueSubjectIds = Array.from(new Set(subjectIds));
+      // Assign class subjects (one teacher per subject of a class)
+      const pairs = cleanAssignments(classSubjectAssignments);
+      if (pairs.length > 0) {
+        await assertAssignmentsFree(tx, teacher.id, pairs);
         await tx.teacherSubject.createMany({
-          data: uniqueSubjectIds.map((subjectId) => ({
-            teacherId: teacher.id,
-            subjectId,
-          })),
+          data: pairs.map((a) => ({ teacherId: teacher.id, subjectId: a.subjectId, classId: a.classId })),
         });
       } else if (subjects && subjects.length > 0) {
         // Legacy support: just subject IDs without class
@@ -263,6 +258,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
+    if (error instanceof AssignmentConflict) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("Teachers POST Error:", error);
     return NextResponse.json(
       { error: "Failed to create teacher" },
@@ -366,18 +364,12 @@ export async function PUT(request: NextRequest) {
         where: { teacherId: id },
       });
 
-      // Recreate subject assignments
-      if (classSubjectAssignments && classSubjectAssignments.length > 0) {
-        // For now, just extract unique subject IDs until Prisma client is regenerated
-        const subjectIds: string[] = classSubjectAssignments.map(
-          (a: { subjectId: string }) => a.subjectId
-        );
-        const uniqueSubjectIds = Array.from(new Set(subjectIds));
+      // Recreate class subject assignments (one teacher per subject of a class)
+      const pairs = cleanAssignments(classSubjectAssignments);
+      if (pairs.length > 0) {
+        await assertAssignmentsFree(tx, id, pairs);
         await tx.teacherSubject.createMany({
-          data: uniqueSubjectIds.map((subjectId) => ({
-            teacherId: id,
-            subjectId,
-          })),
+          data: pairs.map((a) => ({ teacherId: id, subjectId: a.subjectId, classId: a.classId })),
         });
       } else if (subjects && subjects.length > 0) {
         // Legacy support: just subject IDs without class
@@ -419,6 +411,9 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof AssignmentConflict) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("Teachers PUT Error:", error);
     return NextResponse.json(
       { error: "Failed to update teacher" },

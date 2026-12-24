@@ -512,6 +512,21 @@ function Dialogs({
             {s.schoolCode && !s.adminPassword && (
               <Button
                 variant="outlined"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const d = await act({ action: "starter", id: s.id });
+                  setBusy(false);
+                  if (d) toast.success(Number(d.classes) ? `Added ${d.classes} classes with their subjects` : "This school already has classes, nothing was added");
+                }}
+                sx={{ justifySelf: "start", borderRadius: "10px" }}
+              >
+                Add starter classes and subjects
+              </Button>
+            )}
+            {s.schoolCode && !s.adminPassword && (
+              <Button
+                variant="outlined"
                 color="warning"
                 disabled={busy}
                 onClick={async () => {

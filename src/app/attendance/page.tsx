@@ -67,6 +67,8 @@ interface TeacherInfo {
   id: string;
   firstName: string;
   lastName: string;
+  /** Sections this teacher covers as a substitute, by date (YYYY-MM-DD) */
+  substituteDays?: { sectionId: string; date: string }[];
 }
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "LEAVE" | "HALF_DAY";
@@ -294,11 +296,14 @@ export default function AttendancePage() {
 
   const selectedClassData = classes.find((c) => c.id === selectedClass);
 
-  // Filter sections: Teachers can only mark attendance for sections they are class teacher of
+  // Teachers mark attendance for the sections they are class teacher of, and for a
+  // section they cover as a substitute on the selected day
   const allSections = selectedClassData?.sections || [];
+  const coversOn = (sectionId: string) =>
+    !!teacherInfo?.substituteDays?.some((d) => d.sectionId === sectionId && d.date.slice(0, 10) === selectedDate);
   const sections =
     session?.user?.role === "TEACHER" && teacherInfo
-      ? allSections.filter((s) => s.classTeacherId === teacherInfo.id)
+      ? allSections.filter((s) => s.classTeacherId === teacherInfo.id || coversOn(s.id))
       : allSections;
 
   // Check if the selected section allows the user to mark attendance
@@ -306,7 +311,7 @@ export default function AttendancePage() {
     if (session?.user?.role === "ADMIN") return true;
     if (!teacherInfo || !selectedSection) return false;
     const section = allSections.find((s) => s.id === selectedSection);
-    return section?.classTeacherId === teacherInfo.id;
+    return section?.classTeacherId === teacherInfo.id || coversOn(selectedSection);
   };
 
   const summary = {

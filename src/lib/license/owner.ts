@@ -4,7 +4,7 @@
 // Campusly server, which creates the school's database and enforces the lock.
 import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_GRACE_DAYS, addMonths, today } from "./config";
-import { cloudConfigured, createCloudSchool, deleteCloudSchool, resetCloudAdminPassword, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
+import { cloudConfigured, createCloudSchool, deleteCloudSchool, resetCloudAdminPassword, seedCloudStarter, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
 import { FirestoreError, adminAdd, adminDelete, adminGet, adminList, adminPatch } from "./firestore";
 import { phaseOf, type License } from "./phase";
 
@@ -69,6 +69,13 @@ async function find(id: string): Promise<School> {
   const l = (await adminGet(`licenses/${id}`)) as unknown as School | null;
   if (!l) throw new FirestoreError("School not found", 404);
   return l;
+}
+
+/** Starter classes and subjects for a school that has none yet. */
+export async function addStarterData(id: string) {
+  const l = await find(id);
+  if (!l.schoolCode) throw new FirestoreError("This school has no online database yet", 409);
+  return seedCloudStarter(l.schoolCode);
 }
 
 /** A new password for the school's admin account (when the first one was lost). */

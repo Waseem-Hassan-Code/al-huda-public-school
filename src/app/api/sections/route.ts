@@ -63,6 +63,18 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** A teacher is class teacher of one section only. Returns the clash message, if any. */
+async function classTeacherClash(teacherId: string | null | undefined, sectionId: string | null) {
+  if (!teacherId) return null;
+  const other = await prisma.section.findFirst({
+    where: { classTeacherId: teacherId, isActive: true, ...(sectionId ? { id: { not: sectionId } } : {}) },
+    select: { name: true, class: { select: { name: true } }, classTeacher: { select: { firstName: true, lastName: true } } },
+  });
+  if (!other) return null;
+  const who = other.classTeacher ? `${other.classTeacher.firstName} ${other.classTeacher.lastName}` : "This teacher";
+  return `${who} is already the class teacher of ${other.class.name} - ${other.name}. A teacher can be class teacher of one class only; remove them there first.`;
+}
+
 // POST - Create a new section
 export async function POST(request: NextRequest) {
   try {
@@ -104,6 +116,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const clash = await classTeacherClash(classTeacherId, null);
+    if (clash) return NextResponse.json({ error: clash }, { status: 409 });
 
     const section = await prisma.section.create({
       data: {
@@ -178,6 +193,11 @@ export async function PUT(request: NextRequest) {
           { status: 400 }
         );
       }
+    }
+
+    if (classTeacherId && classTeacherId !== existingSection.classTeacherId) {
+      const clash = await classTeacherClash(classTeacherId, id);
+      if (clash) return NextResponse.json({ error: clash }, { status: 409 });
     }
 
     const section = await prisma.section.update({
