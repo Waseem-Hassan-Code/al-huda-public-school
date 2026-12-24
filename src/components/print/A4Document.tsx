@@ -18,7 +18,7 @@ export function Letterhead({ compact = false }: { compact?: boolean }) {
       <Box sx={{ display: "flex", alignItems: "center", gap: compact ? "4mm" : "6mm" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/print-logo.png"
+          src="/api/school-logo"
           alt="School logo"
           style={{ width: compact ? "20mm" : "27mm", height: "auto", flexShrink: 0 }}
         />

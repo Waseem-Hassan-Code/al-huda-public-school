@@ -109,7 +109,7 @@ export default function LoginPage() {
         <Box sx={{ textAlign: "center", mb: 4, position: "relative" }}>
           <Box
             component="img"
-            src="/SchoolLogo.png"
+            src="/api/school-logo?round=1"
             alt="Al-Huda Public School and College Meithakheil"
             sx={{
               width: 120,

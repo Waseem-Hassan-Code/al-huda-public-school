@@ -15,6 +15,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   MenuItem,
   Paper,
   TextField,
@@ -23,7 +24,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useRouter } from "next/navigation";
-import { Add as AddIcon, AdminPanelSettings as SuperIcon, ContentCopy as CopyIcon, Logout as LogoutIcon, Search as SearchIcon } from "@mui/icons-material";
+import { Autorenew as NewCodeIcon, DeleteForever as DeleteIcon, Add as AddIcon, AdminPanelSettings as SuperIcon, ContentCopy as CopyIcon, Logout as LogoutIcon, Search as SearchIcon } from "@mui/icons-material";
 import { toast } from "sonner";
 
 type Phase = "pending" | "rejected" | "active" | "due" | "grace" | "readonly" | "unregistered";
@@ -81,6 +82,7 @@ const rs = (n?: number) => `Rs ${Math.round(n ?? 0).toLocaleString("en-PK")}`;
 const fmt = (d?: string | null) => (d ? new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" }) : "-");
 
 type DialogState =
+  | { kind: "delete"; s: School }
   | { kind: "create"; s: School }
   | { kind: "key"; s: School }
   | { kind: "approve"; s: School }
@@ -268,6 +270,7 @@ export default function SuperAdminConsole({ email }: { email: string }) {
                         <>
                           <Button size="small" variant="contained" onClick={() => setDlg({ kind: "approve", s })}>Approve</Button>
                           {s.status === "PENDING" && <Button size="small" color="error" onClick={() => setDlg({ kind: "reject", s })}>Reject</Button>}
+                          <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => setDlg({ kind: "delete", s })}>Delete</Button>
                         </>
                       ) : (
                         <>
@@ -275,6 +278,7 @@ export default function SuperAdminConsole({ email }: { email: string }) {
                           <Button size="small" onClick={() => setDlg({ kind: "history", s })}>Payments</Button>
                           <Button size="small" onClick={() => setDlg({ kind: "edit", s })}>Edit</Button>
                           <Button size="small" onClick={() => setDlg({ kind: "key", s })}>Access key</Button>
+                          <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => setDlg({ kind: "delete", s })}>Delete</Button>
                           {s.status === "SUSPENDED" ? (
                             <Button size="small" color="success" onClick={() => act({ action: "unsuspend", id: s.id }, "Unlocked")}>Unlock</Button>
                           ) : (
@@ -316,10 +320,23 @@ export default function SuperAdminConsole({ email }: { email: string }) {
   );
 }
 
+/** 6 random letters and digits (at least one of each), no look-alikes such as O/0 or I/1 */
+function randomTail() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const digits = "23456789";
+  const all = letters + digits;
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const t = Array.from(bytes, (b) => all[b % all.length]).join("");
+    if (/[A-Z]/.test(t) && /\d/.test(t)) return t;
+  }
+}
+
 function suggestCode(name: string) {
   const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter((w) => w && !["THE", "AND", "OF"].includes(w));
   const initials = words.map((w) => w[0]).join("");
-  return (initials.length >= 2 ? initials : (words[0] ?? "")).slice(0, 10);
+  const code = (initials.length >= 2 ? initials : (words[0] ?? "")).replace(/^[^A-Z]+/, "").slice(0, 6);
+  return code.length >= 2 ? code : `S${code}`.padEnd(2, "C");
 }
 
 function addMonths(date: string, months: number) {
@@ -351,10 +368,11 @@ function Dialogs({
     if (!dlg) return;
     const s = dlg.s;
     setHistory(null);
-    if (dlg.kind === "create") setF({ schoolCode: "", schoolName: "", city: "", contactName: "", phone: "", email: "", students: "", monthlyFee: "", paidUntil: addMonths(today, 1), graceDays: "7" });
+    if (dlg.kind === "create") setF({ schoolCode: "", codeTail: randomTail(), schoolName: "", city: "", contactName: "", phone: "", email: "", students: "", monthlyFee: "", paidUntil: addMonths(today, 1), graceDays: "7" });
     else if (dlg.kind === "approve") setF({ monthlyFee: String(s.monthlyFee ?? ""), paidUntil: addMonths(today, 1), graceDays: "7" });
     else if (dlg.kind === "payment") setF({ months: "1", amount: String(s.monthlyFee ?? ""), method: "Bank transfer", reference: "", paidOn: today });
     else if (dlg.kind === "edit") setF({ monthlyFee: String(s.monthlyFee ?? ""), graceDays: String(s.graceDays ?? 7), paidUntil: s.paidUntil ?? "", notes: s.notes ?? "", phone: s.phone ?? "" });
+    else if (dlg.kind === "delete") setF({ confirm: "" });
     else if (dlg.kind !== "key") setF({ reason: "" });
     if (dlg.kind === "history") {
       void act({ action: "payments", id: s.id }).then((d) => setHistory(((d?.payments as Payment[]) ?? []) as Payment[]));
@@ -368,9 +386,8 @@ function Dialogs({
     const next = { ...f, [k]: e.target.value };
     // Months change: suggest the amount from the monthly fee
     if (dlg.kind === "payment" && k === "months" && s.monthlyFee) next.amount = String(s.monthlyFee * (Number(e.target.value) || 0));
-    // School code suggested from the name (Iqra Model School -> IMS), until typed by hand
-    if (dlg.kind === "create" && k === "schoolName" && (!f.schoolCode || f.schoolCode === suggestCode(f.schoolName ?? ""))) next.schoolCode = suggestCode(e.target.value);
-    if (k === "schoolCode") next.schoolCode = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+    // School code: initials from the name (Iqra Model School -> IMS) and a random part
+    if (dlg.kind === "create" && k === "schoolName") next.schoolCode = `${suggestCode(e.target.value)}_${f.codeTail}`;
     setF(next);
   };
   const submit = async (body: object, ok: string) => {
@@ -403,6 +420,7 @@ function Dialogs({
 
   const title: Record<string, string> = {
     create: "Add a school",
+    delete: `Delete ${s.schoolName}`,
     key: `Access key for ${s.schoolName}`,
     approve: `Approve ${s.schoolName}`,
     reject: `Reject ${s.schoolName}`,
@@ -416,11 +434,47 @@ function Dialogs({
     <Dialog open onClose={close} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 800 }}>{title[dlg.kind]}</DialogTitle>
       <DialogContent sx={{ display: "grid", gap: 1.75, pt: "8px !important" }}>
+        {dlg.kind === "delete" && (
+          <>
+            <Alert severity="error" sx={{ borderRadius: "12px" }}>
+              This deletes the school for good and cannot be undone:
+              {s.schoolCode ? " its online database with all students, fees, results and staff, its mobile app accounts' access, posts and messages, its linked computers," : ""} its
+              subscription and every payment recorded here. Computers that already have the school keep their local copy but can no longer sync.
+            </Alert>
+            <TextField
+              label={s.schoolCode ? `Type the school code ${s.schoolCode} to confirm` : `Type the school name "${s.schoolName}" to confirm`}
+              value={f.confirm ?? ""}
+              onChange={set("confirm")}
+              autoComplete="off"
+              autoFocus
+            />
+          </>
+        )}
         {dlg.kind === "create" && (
           <>
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 140px", gap: 1.5 }}>
               <TextField label="School name" required value={f.schoolName ?? ""} onChange={set("schoolName")} />
-              <TextField label="School code" required value={f.schoolCode ?? ""} onChange={set("schoolCode")} helperText="Short, e.g. IQRA" />
+              <TextField
+                label="School code"
+                value={f.schoolCode ?? ""}
+                InputProps={{
+                  readOnly: true,
+                  sx: { fontFamily: "monospace", fontWeight: 700 },
+                  endAdornment: (
+                    <IconButton
+                      size="small"
+                      title="New random part"
+                      onClick={() => {
+                        const tail = randomTail();
+                        setF({ ...f, codeTail: tail, schoolCode: f.schoolName ? `${suggestCode(f.schoolName)}_${tail}` : "" });
+                      }}
+                    >
+                      <NewCodeIcon fontSize="small" />
+                    </IconButton>
+                  ),
+                }}
+                helperText="Made from the name"
+              />
             </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
               <TextField label="City" required value={f.city ?? ""} onChange={set("city")} />
@@ -454,6 +508,23 @@ function Dialogs({
                 {s.adminUsername && (<><Typography variant="body2" color="text.secondary">Admin username</Typography><Typography variant="body2" sx={{ fontWeight: 700, fontFamily: "monospace" }}>{s.adminUsername}</Typography></>)}
                 {s.adminPassword && (<><Typography variant="body2" color="text.secondary">Admin password</Typography><Typography variant="body2" sx={{ fontWeight: 700, fontFamily: "monospace", userSelect: "all" }}>{s.adminPassword}</Typography></>)}
               </Box>
+            )}
+            {s.schoolCode && !s.adminPassword && (
+              <Button
+                variant="outlined"
+                color="warning"
+                disabled={busy}
+                onClick={async () => {
+                  if (!window.confirm(`Make a new password for ${s.schoolName}'s admin account? The old password stops working.`)) return;
+                  setBusy(true);
+                  const d = await act({ action: "reset-password", id: s.id }, "New password made");
+                  setBusy(false);
+                  if (d?.adminPassword) setDlg({ kind: "key", s: { ...s, adminUsername: String(d.adminUsername), adminPassword: String(d.adminPassword) } });
+                }}
+                sx={{ justifySelf: "start", borderRadius: "10px" }}
+              >
+                Reset admin password
+              </Button>
             )}
             {s.adminPassword && (
               <Alert severity="warning" sx={{ borderRadius: "12px" }}>
@@ -537,6 +608,16 @@ function Dialogs({
         <Button onClick={close}>{dlg.kind === "history" || dlg.kind === "key" ? "Close" : "Cancel"}</Button>
         {dlg.kind === "create" && (
           <Button variant="contained" disabled={busy} onClick={create}>Add school</Button>
+        )}
+        {dlg.kind === "delete" && (
+          <Button
+            variant="contained"
+            color="error"
+            disabled={busy || (f.confirm ?? "").trim().toUpperCase() !== (s.schoolCode ?? s.schoolName).trim().toUpperCase()}
+            onClick={() => submit({ action: "delete", confirm: f.confirm }, "School deleted")}
+          >
+            Delete for good
+          </Button>
         )}
         {dlg.kind === "approve" && (
           <Button variant="contained" disabled={busy} onClick={() => submit({ action: "approve", ...f }, "School approved")}>Approve</Button>

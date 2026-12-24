@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import SchoolLogoCard from "@/components/settings/SchoolLogoCard";
+
 import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -789,7 +792,7 @@ export default function SettingsPage() {
           icon={<SchoolIcon />}
           sx={{ mb: 3 }}
           action={
-            <Button color="inherit" size="small" href="/students/import">
+            <Button component={Link} color="inherit" size="small" href="/students/import">
               Open import
             </Button>
           }
@@ -799,6 +802,9 @@ export default function SettingsPage() {
         </Alert>
 
         <Grid container spacing={3}>
+          <Grid size={{ xs: 12 }}>
+            <SchoolLogoCard />
+          </Grid>
           {/* School Information */}
           <Grid size={{ xs: 12, lg: 6 }}>
             <Card>
@@ -1614,7 +1620,7 @@ export default function SettingsPage() {
                 subheader="Manage academic years and set the active session"
                 action={
                   <Box sx={{ display: "flex", gap: 1 }}>
-                    <Button variant="outlined" size="small" href="/sessions">
+                    <Button component={Link} variant="outlined" size="small" href="/sessions">
                       Open Sessions page
                     </Button>
                     <Button

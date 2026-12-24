@@ -173,7 +173,7 @@ export function AwardCertificate({
       {/* Crest watermark */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/print-logo.png"
+        src="/api/school-logo"
         alt=""
         style={{ position: "absolute", left: "50%", top: "52%", width: "118mm", transform: "translate(-50%,-50%)", opacity: 0.055 }}
       />
@@ -182,7 +182,7 @@ export function AwardCertificate({
         {/* School */}
         <Box sx={{ display: "flex", alignItems: "center", gap: "5mm" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/print-logo.png" alt="" style={{ width: "21mm", height: "21mm", objectFit: "contain" }} />
+          <img src="/api/school-logo" alt="" style={{ width: "21mm", height: "21mm", objectFit: "contain" }} />
           <Box>
             <Box sx={{ fontFamily: cinzel.style.fontFamily, fontWeight: 800, fontSize: "21px", color: t.primary, letterSpacing: "1.5px" }}>
               {SCHOOL.name.toUpperCase()}
@@ -297,7 +297,7 @@ export function FormalCertificate({
       <Box sx={{ position: "absolute", inset: "7mm", border: `1.8mm solid ${t.primary}` }} />
       <Box sx={{ position: "absolute", inset: "10mm", border: `0.4mm solid ${t.accent}` }} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/print-logo.png" alt="" style={{ position: "absolute", left: "50%", top: "55%", width: "120mm", transform: "translate(-50%,-50%)", opacity: 0.05 }} />
+      <img src="/api/school-logo" alt="" style={{ position: "absolute", left: "50%", top: "55%", width: "120mm", transform: "translate(-50%,-50%)", opacity: 0.05 }} />
 
       <Box sx={{ position: "relative", height: "100%", p: "8mm 12mm", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
         <Letterhead />

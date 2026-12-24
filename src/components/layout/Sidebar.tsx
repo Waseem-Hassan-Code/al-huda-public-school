@@ -456,7 +456,7 @@ export default function Sidebar() {
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/print-logo.png" alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+          <img src="/api/school-logo" alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
         </Box>
         {!sidebarCollapsed && (
           <Box sx={{ minWidth: 0, animation: `${slideIn} .35s ease both` }}>

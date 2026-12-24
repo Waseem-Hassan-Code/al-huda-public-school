@@ -18,7 +18,7 @@ export function PrintHeader({ title, subtitle }: { title: string; subtitle?: str
     <Box sx={{ mb: "6px" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: "6px", pb: "5px", borderBottom: "2px solid #000" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/print-logo-bw.png" alt="" style={{ width: "15mm", height: "15mm", objectFit: "contain", flexShrink: 0 }} />
+        <img src="/api/school-logo?bw=1" alt="" style={{ width: "15mm", height: "15mm", objectFit: "contain", flexShrink: 0 }} />
         <Box sx={{ flex: 1, textAlign: "center" }}>
           <Box sx={{ fontWeight: 900, fontSize: "15px", textTransform: "uppercase", lineHeight: 1.2, letterSpacing: "0.2px" }}>
             {SCHOOL_NAME}

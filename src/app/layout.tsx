@@ -21,10 +21,10 @@ export const metadata: Metadata = {
   description: "Complete school management system for Al-Huda Public School and College Meithakheil",
   icons: {
     icon: [
-      { url: "/SchoolLogo.png", type: "image/png" },
+      { url: "/api/school-logo?round=1", type: "image/png" },
     ],
-    shortcut: "/SchoolLogo.png",
-    apple: "/SchoolLogo.png",
+    shortcut: "/api/school-logo?round=1",
+    apple: "/api/school-logo?round=1",
   },
 };
 

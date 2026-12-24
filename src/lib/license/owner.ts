@@ -4,8 +4,8 @@
 // Campusly server, which creates the school's database and enforces the lock.
 import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_GRACE_DAYS, addMonths, today } from "./config";
-import { cloudConfigured, createCloudSchool, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
-import { FirestoreError, adminAdd, adminGet, adminList, adminPatch } from "./firestore";
+import { cloudConfigured, createCloudSchool, deleteCloudSchool, resetCloudAdminPassword, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
+import { FirestoreError, adminAdd, adminDelete, adminGet, adminList, adminPatch } from "./firestore";
 import { phaseOf, type License } from "./phase";
 
 type School = License & { schoolCode?: string; adminUsername?: string };
@@ -71,6 +71,33 @@ async function find(id: string): Promise<School> {
   return l;
 }
 
+/** A new password for the school's admin account (when the first one was lost). */
+export async function resetAdminPassword(id: string) {
+  const l = await find(id);
+  if (!l.schoolCode) throw new FirestoreError("This school has no online database yet", 409);
+  return resetCloudAdminPassword(l.schoolCode, l.adminUsername);
+}
+
+/** Initials, then _ and a random part, e.g. IMS_7K3Q9A */
+const SCHOOL_CODE = /^[A-Z][A-Z0-9]{1,9}_[A-Z0-9]{4,6}$/;
+
+/**
+ * Hard delete: the school's database and everything about it on the Campusly
+ * server, then its licence and payments here. Cannot be undone.
+ * `confirm` must be the school code (or the school name for a request without one).
+ */
+export async function deleteSchool(id: string, confirm: string) {
+  const l = await find(id);
+  const expected = (l.schoolCode ?? l.schoolName ?? "").trim().toUpperCase();
+  if (!expected || confirm.trim().toUpperCase() !== expected) {
+    throw new FirestoreError(`Type ${l.schoolCode ? "the school code" : "the school name"} exactly to confirm`, 400);
+  }
+  if (l.schoolCode) await deleteCloudSchool(l.schoolCode);
+  for (const p of await adminList(`licenses/${id}/payments`)) await adminDelete(`licenses/${id}/payments/${p.id}`);
+  await adminDelete(`licenses/${id}`);
+  return { deleted: l.schoolName };
+}
+
 function newPassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   return Array.from({ length: 10 }, () => chars[randomInt(chars.length)]).join("");
@@ -97,6 +124,7 @@ export async function createSchool(
 ) {
   const id = randomBytes(24).toString("base64url");
   const code = o.schoolCode.toUpperCase();
+  if (!SCHOOL_CODE.test(code)) throw new FirestoreError("School code: the school's initials, _ and 4 to 6 letters or digits, e.g. IMS_7K3Q9A", 400);
   const adminUsername = "admin";
   const adminPassword = newPassword();
   // 1. The school's database on the Campusly server (refuses a code that is taken)

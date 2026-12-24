@@ -44,8 +44,8 @@ export async function POST(request: NextRequest) {
         if (!str("schoolName") || !str("city") || !str("contactName") || !str("phone")) {
           return NextResponse.json({ error: "Enter the school name, city, contact person and phone" }, { status: 400 });
         }
-        if (!/^[A-Za-z][A-Za-z0-9]{1,9}$/.test(str("schoolCode"))) {
-          return NextResponse.json({ error: "School code: 2 to 10 letters or digits, starting with a letter (for example IQRA)" }, { status: 400 });
+        if (!/^[A-Za-z][A-Za-z0-9]{1,9}_[A-Za-z0-9]{4,6}$/.test(str("schoolCode"))) {
+          return NextResponse.json({ error: "School code: the school's initials, _ and 4 to 6 letters or digits (e.g. IMS_7K3Q9A)" }, { status: 400 });
         }
         if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
         const created = await owner.createSchool(
@@ -70,6 +70,14 @@ export async function POST(request: NextRequest) {
         if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
         warning = await owner.approve(id, { monthlyFee: fee, paidUntil: b.paidUntil, graceDays: num(b.graceDays) }, a.by);
         break;
+      }
+      case "reset-password": {
+        const r = await owner.resetAdminPassword(id);
+        return NextResponse.json({ ok: true, adminUsername: r.username, adminPassword: r.password });
+      }
+      case "delete": {
+        const r = await owner.deleteSchool(id, String(b.confirm ?? ""));
+        return NextResponse.json({ ok: true, ...r });
       }
       case "reject":
         await owner.reject(id, String(b.reason ?? ""));

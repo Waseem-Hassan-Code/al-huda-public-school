@@ -56,4 +56,14 @@ export function pushLicences(list: CloudLicence[]) {
   return owner<{ code: string; ok: boolean; error?: string }[]>("/licences", "PUT", { schools: list });
 }
 
+/** A new password for the school's first admin. */
+export function resetCloudAdminPassword(code: string, username?: string) {
+  return owner<{ username: string; password: string }>(`/schools/${encodeURIComponent(code)}/admin-password`, "POST", username ? { username } : {});
+}
+
+/** Hard delete of the school and its database on the Campusly server. */
+export function deleteCloudSchool(code: string) {
+  return owner<{ code: string; databaseDropped: boolean }>(`/schools/${encodeURIComponent(code)}`, "DELETE", { confirm: code });
+}
+
 export const cloudConfigured = () => !!process.env.CAMPUSLY_API_URL && !!process.env.CAMPUSLY_OWNER_KEY;

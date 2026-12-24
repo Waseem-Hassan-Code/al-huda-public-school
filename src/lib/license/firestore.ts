@@ -226,6 +226,15 @@ export async function adminPatch(path: string, data: Plain, create = false): Pro
   });
 }
 
+export async function adminDelete(path: string): Promise<void> {
+  const { token, root } = await admin();
+  try {
+    await request(`${root}/${path}`, { method: "DELETE", token });
+  } catch (e) {
+    if (!(e instanceof FirestoreError && e.status === 404)) throw e;
+  }
+}
+
 export async function adminAdd(collectionPath: string, data: Plain): Promise<string> {
   const { token, root } = await admin();
   const d = (await request(`${root}/${collectionPath}`, { method: "POST", token, body: JSON.stringify({ fields: toFields(data) }) })) as Doc;

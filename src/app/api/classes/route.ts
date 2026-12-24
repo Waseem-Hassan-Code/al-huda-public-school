@@ -63,6 +63,8 @@ export async function GET(request: NextRequest) {
     const transformedClasses = classes.map((cls) => ({
       ...cls,
       subjects: cls.subjects.map((cs) => cs.subject),
+      // The Classes page calls the class's order "grade"
+      grade: cls.displayOrder,
     }));
 
     return NextResponse.json({
@@ -91,14 +93,17 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, displayOrder, sections, subjects } = body;
+    const { name, sections, subjects, description } = body;
+    // The Classes page sends the order as "grade"
+    const displayOrder = body.displayOrder ?? body.grade;
 
     // Create class with sections and subjects
     const result = await prisma.$transaction(async (tx: any) => {
       const classRecord = await tx.class.create({
         data: {
           name,
-          displayOrder: displayOrder || 0,
+          displayOrder: Number(displayOrder) || 0,
+          ...(description ? { description } : {}),
           isActive: true,
         },
       });
@@ -112,6 +117,11 @@ export async function POST(request: NextRequest) {
             capacity: s.capacity || 40,
             isActive: true,
           })),
+        });
+      } else {
+        // Every class starts with section A, so students can be added straight away
+        await tx.section.create({
+          data: { name: "A", classId: classRecord.id, capacity: 40, isActive: true },
         });
       }
 
@@ -179,7 +189,10 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, name, displayOrder, isActive } = body;
+    // The Classes page sends the id in the address (?id=) and the order as "grade"
+    const id = body.id || new URL(request.url).searchParams.get("id");
+    const { name, isActive, description } = body;
+    const displayOrder = body.displayOrder ?? body.grade;
 
     if (!id) {
       return NextResponse.json(
@@ -192,8 +205,9 @@ export async function PUT(request: NextRequest) {
       where: { id },
       data: {
         ...(name && { name }),
-        ...(displayOrder !== undefined && { displayOrder }),
+        ...(displayOrder !== undefined && displayOrder !== null && { displayOrder: Number(displayOrder) || 0 }),
         ...(isActive !== undefined && { isActive }),
+        ...(description !== undefined && { description: description || null }),
       },
       include: {
         sections: true,
