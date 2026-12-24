@@ -45,3 +45,6 @@ next-env.d.ts
 
 # database migrations: each PC keeps its own history (created automatically on start)
 /prisma/migrations/
+
+# Firebase service account for the super admin (secret)
+firebase-admin.json

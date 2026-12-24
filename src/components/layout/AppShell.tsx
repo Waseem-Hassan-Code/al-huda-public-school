@@ -11,6 +11,7 @@ import { Box } from "@mui/material";
 import { useAppSelector } from "@/store";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import LicenseGate from "./LicenseGate";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
@@ -61,7 +62,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               : undefined
           }
         >
-          {children}
+          <LicenseGate active={show}>{children}</LicenseGate>
         </Box>
       </Box>
     </ShellContext.Provider>
