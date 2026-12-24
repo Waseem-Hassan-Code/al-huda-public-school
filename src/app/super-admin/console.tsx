@@ -48,6 +48,10 @@ interface School {
   lastPaymentAmount?: number;
   totalPaid?: number;
   lastSeenAt?: string;
+  schoolCode?: string;
+  adminUsername?: string;
+  /** Only right after Add school: the first admin's password, shown once */
+  adminPassword?: string;
   phase: Phase;
 }
 interface Payment {
@@ -125,7 +129,8 @@ export default function SuperAdminConsole({ email }: { email: string }) {
       toast.error(d.error || "Could not save");
       return null;
     }
-    if (ok) toast.success(ok);
+    if (d.warning) toast.warning(String(d.warning), { duration: 10000 });
+    else if (ok) toast.success(ok);
     load();
     return d;
   };
@@ -311,6 +316,12 @@ export default function SuperAdminConsole({ email }: { email: string }) {
   );
 }
 
+function suggestCode(name: string) {
+  const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter((w) => w && !["THE", "AND", "OF"].includes(w));
+  const initials = words.map((w) => w[0]).join("");
+  return (initials.length >= 2 ? initials : (words[0] ?? "")).slice(0, 10);
+}
+
 function addMonths(date: string, months: number) {
   const [y, m, d] = date.split("-").map(Number);
   const t = new Date(Date.UTC(y, m - 1 + months, 1));
@@ -340,7 +351,7 @@ function Dialogs({
     if (!dlg) return;
     const s = dlg.s;
     setHistory(null);
-    if (dlg.kind === "create") setF({ schoolName: "", city: "", contactName: "", phone: "", email: "", students: "", monthlyFee: "", paidUntil: addMonths(today, 1), graceDays: "7" });
+    if (dlg.kind === "create") setF({ schoolCode: "", schoolName: "", city: "", contactName: "", phone: "", email: "", students: "", monthlyFee: "", paidUntil: addMonths(today, 1), graceDays: "7" });
     else if (dlg.kind === "approve") setF({ monthlyFee: String(s.monthlyFee ?? ""), paidUntil: addMonths(today, 1), graceDays: "7" });
     else if (dlg.kind === "payment") setF({ months: "1", amount: String(s.monthlyFee ?? ""), method: "Bank transfer", reference: "", paidOn: today });
     else if (dlg.kind === "edit") setF({ monthlyFee: String(s.monthlyFee ?? ""), graceDays: String(s.graceDays ?? 7), paidUntil: s.paidUntil ?? "", notes: s.notes ?? "", phone: s.phone ?? "" });
@@ -357,6 +368,9 @@ function Dialogs({
     const next = { ...f, [k]: e.target.value };
     // Months change: suggest the amount from the monthly fee
     if (dlg.kind === "payment" && k === "months" && s.monthlyFee) next.amount = String(s.monthlyFee * (Number(e.target.value) || 0));
+    // School code suggested from the name (Iqra Model School -> IMS), until typed by hand
+    if (dlg.kind === "create" && k === "schoolName" && (!f.schoolCode || f.schoolCode === suggestCode(f.schoolName ?? ""))) next.schoolCode = suggestCode(e.target.value);
+    if (k === "schoolCode") next.schoolCode = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
     setF(next);
   };
   const submit = async (body: object, ok: string) => {
@@ -379,7 +393,12 @@ function Dialogs({
     setBusy(true);
     const d = await act({ action: "create", ...f }, "School added");
     setBusy(false);
-    if (d?.id) setDlg({ kind: "key", s: { id: String(d.id), status: "ACTIVE", schoolName: f.schoolName, phase: "active" } });
+    if (d?.id) {
+      setDlg({
+        kind: "key",
+        s: { id: String(d.id), status: "ACTIVE", schoolName: f.schoolName, schoolCode: String(d.schoolCode ?? ""), adminUsername: String(d.adminUsername ?? ""), adminPassword: String(d.adminPassword ?? ""), phase: "active" },
+      });
+    }
   };
 
   const title: Record<string, string> = {
@@ -399,7 +418,10 @@ function Dialogs({
       <DialogContent sx={{ display: "grid", gap: 1.75, pt: "8px !important" }}>
         {dlg.kind === "create" && (
           <>
-            <TextField label="School name" required value={f.schoolName ?? ""} onChange={set("schoolName")} />
+            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 140px", gap: 1.5 }}>
+              <TextField label="School name" required value={f.schoolName ?? ""} onChange={set("schoolName")} />
+              <TextField label="School code" required value={f.schoolCode ?? ""} onChange={set("schoolCode")} helperText="Short, e.g. IQRA" />
+            </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
               <TextField label="City" required value={f.city ?? ""} onChange={set("city")} />
               <TextField label="Students (about)" type="number" value={f.students ?? ""} onChange={set("students")} />
@@ -413,19 +435,31 @@ function Dialogs({
               <TextField label="Grace days" type="number" value={f.graceDays ?? ""} onChange={set("graceDays")} />
             </Box>
             <Alert severity="info" sx={{ borderRadius: "12px" }}>
-              You get an access key. The school enters it once in its web app (under &quot;I have an access key&quot;) and can start straight away.
+              This creates the school&apos;s online database with a first admin login, and gives you an access key. The school installs Campusly Desktop, enters the key once, and signs in with that admin login.
             </Alert>
           </>
         )}
         {dlg.kind === "key" && (
           <>
             <Typography color="text.secondary">
-              The school enters this key once in its web app, on the &quot;Ask for access&quot; screen under &quot;I have an access key&quot;. Keep it private: anyone with it can use this school&apos;s subscription.
+              Send these to the school. On the first start of Campusly Desktop they paste the access key; every computer of the school uses the same key. Then they sign in with the admin login.
             </Typography>
             <Box sx={{ display: "flex", gap: 1, alignItems: "center", p: 1.5, borderRadius: "12px", bgcolor: "#f1f5fb", border: "1px dashed rgba(13,42,92,0.25)" }}>
               <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, flex: 1, wordBreak: "break-all", userSelect: "all" }}>{s.id}</Typography>
               <Button size="small" startIcon={<CopyIcon />} onClick={copyKey}>Copy</Button>
             </Box>
+            {(s.schoolCode || s.adminUsername) && (
+              <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 2, rowGap: 0.75, p: 1.5, borderRadius: "12px", bgcolor: "#f8fafc" }}>
+                {s.schoolCode && (<><Typography variant="body2" color="text.secondary">School code</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>{s.schoolCode}</Typography></>)}
+                {s.adminUsername && (<><Typography variant="body2" color="text.secondary">Admin username</Typography><Typography variant="body2" sx={{ fontWeight: 700, fontFamily: "monospace" }}>{s.adminUsername}</Typography></>)}
+                {s.adminPassword && (<><Typography variant="body2" color="text.secondary">Admin password</Typography><Typography variant="body2" sx={{ fontWeight: 700, fontFamily: "monospace", userSelect: "all" }}>{s.adminPassword}</Typography></>)}
+              </Box>
+            )}
+            {s.adminPassword && (
+              <Alert severity="warning" sx={{ borderRadius: "12px" }}>
+                Note the password now: it is not shown again. The school should change it after signing in (Profile).
+              </Alert>
+            )}
           </>
         )}
         {dlg.kind === "approve" && (

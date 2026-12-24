@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const id = String(b.id ?? "");
   try {
+    let warning: string | null = null;
     switch (b.action) {
       case "create": {
         const fee = num(b.monthlyFee);
@@ -43,9 +44,13 @@ export async function POST(request: NextRequest) {
         if (!str("schoolName") || !str("city") || !str("contactName") || !str("phone")) {
           return NextResponse.json({ error: "Enter the school name, city, contact person and phone" }, { status: 400 });
         }
+        if (!/^[A-Za-z][A-Za-z0-9]{1,9}$/.test(str("schoolCode"))) {
+          return NextResponse.json({ error: "School code: 2 to 10 letters or digits, starting with a letter (for example IQRA)" }, { status: 400 });
+        }
         if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
         const created = await owner.createSchool(
           {
+            schoolCode: str("schoolCode"),
             schoolName: str("schoolName"),
             city: str("city"),
             contactName: str("contactName"),
@@ -58,26 +63,26 @@ export async function POST(request: NextRequest) {
           },
           a.by
         );
-        return NextResponse.json({ ok: true, id: created.id });
+        return NextResponse.json({ ok: true, ...created });
       }
       case "approve": {
         const fee = num(b.monthlyFee);
         if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
-        await owner.approve(id, { monthlyFee: fee, paidUntil: b.paidUntil, graceDays: num(b.graceDays) }, a.by);
+        warning = await owner.approve(id, { monthlyFee: fee, paidUntil: b.paidUntil, graceDays: num(b.graceDays) }, a.by);
         break;
       }
       case "reject":
         await owner.reject(id, String(b.reason ?? ""));
         break;
       case "suspend":
-        await owner.suspend(id, String(b.reason ?? ""));
+        warning = await owner.suspend(id, String(b.reason ?? ""));
         break;
       case "unsuspend":
-        await owner.unsuspend(id);
+        warning = await owner.unsuspend(id);
         break;
       case "update": {
         if (b.paidUntil !== undefined && !isDate(b.paidUntil)) return NextResponse.json({ error: "Paid-until must be a date" }, { status: 400 });
-        await owner.update(id, {
+        warning = await owner.update(id, {
           monthlyFee: num(b.monthlyFee),
           graceDays: num(b.graceDays),
           paidUntil: b.paidUntil as string | undefined,
@@ -109,7 +114,7 @@ export async function POST(request: NextRequest) {
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, warning });
   } catch (e) {
     return fail(e);
   }

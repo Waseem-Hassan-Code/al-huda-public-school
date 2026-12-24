@@ -4,10 +4,12 @@
 // signing in and the licence page work. Does nothing unless CAMPUSLY_LICENSE=client.
 import { NextResponse, type NextRequest } from "next/server";
 
-const OPEN = ["/api/auth", "/api/license", "/api/profile"];
+// /api/desktop: the desktop app's own Sync page and setup
+const OPEN = ["/api/auth", "/api/license", "/api/profile", "/api/desktop"];
 
 export function proxy(request: NextRequest) {
-  if (process.env.CAMPUSLY_LICENSE?.trim().toLowerCase() !== "client") return NextResponse.next();
+  // The desktop app (DESKTOP_APP) always follows its school's subscription
+  if (process.env.CAMPUSLY_LICENSE?.trim().toLowerCase() !== "client" && !process.env.DESKTOP_APP) return NextResponse.next();
   const phase = (globalThis as { __licensePhase?: string }).__licensePhase;
   if (!phase) return NextResponse.next(); // not checked yet (first seconds after start)
   const path = request.nextUrl.pathname;

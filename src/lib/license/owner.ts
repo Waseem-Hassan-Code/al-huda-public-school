@@ -1,9 +1,14 @@
-// Super admin (Al-Huda's own web app, CAMPUSLY_LICENSE=owner): approves schools,
-// records their payments and locks schools that have not paid.
-import { randomBytes } from "node:crypto";
+// Super admin portal (Al-Huda's own web app, CAMPUSLY_LICENSE=owner): adds
+// schools, records their payments and locks schools that have not paid.
+// Firestore keeps the school list and payments; every change is also sent to the
+// Campusly server, which creates the school's database and enforces the lock.
+import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_GRACE_DAYS, addMonths, today } from "./config";
+import { cloudConfigured, createCloudSchool, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
 import { FirestoreError, adminAdd, adminGet, adminList, adminPatch } from "./firestore";
 import { phaseOf, type License } from "./phase";
+
+type School = License & { schoolCode?: string; adminUsername?: string };
 
 export interface Payment {
   id: string;
@@ -18,33 +23,98 @@ export interface Payment {
   recordedAt: string;
 }
 
+async function contactText(): Promise<string | null> {
+  return (((await adminGet("license_config/public").catch(() => null)) ?? {}).contact as string) || null;
+}
+
+function cloudLicence(l: School, contact: string | null, withKey = false): CloudLicence {
+  return {
+    code: l.schoolCode!,
+    managed: true,
+    paidUntil: l.paidUntil ?? null,
+    graceDays: l.graceDays ?? DEFAULT_GRACE_DAYS,
+    suspended: l.status === "SUSPENDED",
+    contact,
+    ...(withKey ? { accessKey: l.id } : {}),
+  };
+}
+
+/** Sends one school's subscription to the Campusly server (schools with a cloud database only). */
+async function pushOne(id: string): Promise<string | null> {
+  const l = (await adminGet(`licenses/${id}`)) as unknown as School | null;
+  if (!l?.schoolCode || !cloudConfigured()) return null;
+  try {
+    await pushLicence(cloudLicence({ ...l, id }, await contactText(), true));
+    return null;
+  } catch (e) {
+    return `Saved, but the Campusly server was not updated: ${(e as Error).message}. It is sent again when you open this page.`;
+  }
+}
+
 export async function listSchools() {
-  const rows = (await adminList("licenses")) as unknown as License[];
+  const rows = (await adminList("licenses")) as unknown as School[];
+  // Keep the server in step (in case an update was missed while it was off)
+  const cloud = rows.filter((l) => l.schoolCode && l.status !== "PENDING" && l.status !== "REJECTED");
+  if (cloud.length && cloudConfigured()) {
+    void contactText()
+      .then((c) => pushLicences(cloud.map((l) => cloudLicence(l, c, true))))
+      .catch(() => undefined);
+  }
   return rows
     .map((l) => ({ ...l, ...phaseOf(l) }))
     .sort((a, b) => (a.status === "PENDING" ? 0 : 1) - (b.status === "PENDING" ? 0 : 1) || (a.schoolName ?? "").localeCompare(b.schoolName ?? ""));
 }
 
-async function find(id: string): Promise<License> {
-  const l = (await adminGet(`licenses/${id}`)) as unknown as License | null;
+async function find(id: string): Promise<School> {
+  const l = (await adminGet(`licenses/${id}`)) as unknown as School | null;
   if (!l) throw new FirestoreError("School not found", 404);
   return l;
 }
 
+function newPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 10 }, () => chars[randomInt(chars.length)]).join("");
+}
+
 /**
- * A school added by the super admin. Its id is the access key the school types
- * into its web app once (32 characters, private to the school).
+ * A new school: its cloud database with a first admin, and its licence. The access
+ * key (the licence's id) is what the school types into the desktop app once.
  */
 export async function createSchool(
-  o: { schoolName: string; city: string; contactName: string; phone: string; email?: string; students?: number; monthlyFee: number; paidUntil: string; graceDays?: number },
+  o: {
+    schoolCode: string;
+    schoolName: string;
+    city: string;
+    contactName: string;
+    phone: string;
+    email?: string;
+    students?: number;
+    monthlyFee: number;
+    paidUntil: string;
+    graceDays?: number;
+  },
   by: string
 ) {
   const id = randomBytes(24).toString("base64url");
+  const code = o.schoolCode.toUpperCase();
+  const adminUsername = "admin";
+  const adminPassword = newPassword();
+  // 1. The school's database on the Campusly server (refuses a code that is taken)
+  await createCloudSchool({
+    code,
+    name: o.schoolName,
+    city: o.city,
+    phone: o.phone,
+    admin: { name: o.contactName || "Admin", username: adminUsername, email: o.email || `admin@${code.toLowerCase()}.campusly.local`, password: adminPassword },
+  });
+  // 2. The licence
   const now = new Date().toISOString();
   await adminPatch(
     `licenses/${id}`,
     {
       status: "ACTIVE",
+      schoolCode: code,
+      adminUsername,
       schoolName: o.schoolName.slice(0, 120),
       city: o.city.slice(0, 60),
       contactName: o.contactName.slice(0, 80),
@@ -61,7 +131,9 @@ export async function createSchool(
     },
     true
   );
-  return { id };
+  // 3. The server learns the subscription and the access key
+  const warning = await pushOne(id);
+  return { id, schoolCode: code, adminUsername, adminPassword, warning };
 }
 
 export async function approve(id: string, o: { monthlyFee: number; paidUntil: string; graceDays?: number }, by: string) {
@@ -76,11 +148,13 @@ export async function approve(id: string, o: { monthlyFee: number; paidUntil: st
     approvedBy: by,
     rejectReason: null,
   });
+  return pushOne(id);
 }
 
 export async function reject(id: string, reason: string) {
   await find(id);
   await adminPatch(`licenses/${id}`, { status: "REJECTED", rejectReason: reason.slice(0, 300) });
+  return null;
 }
 
 /** Locks the school now (read-only), whatever it has paid. */
@@ -88,12 +162,14 @@ export async function suspend(id: string, reason: string) {
   const l = await find(id);
   if (l.status !== "ACTIVE") throw new FirestoreError("Only an active school can be locked", 409);
   await adminPatch(`licenses/${id}`, { status: "SUSPENDED", notes: reason ? reason.slice(0, 300) : (l.notes ?? null) });
+  return pushOne(id);
 }
 
 export async function unsuspend(id: string) {
   const l = await find(id);
   if (l.status !== "SUSPENDED") throw new FirestoreError("This school is not locked", 409);
   await adminPatch(`licenses/${id}`, { status: "ACTIVE" });
+  return pushOne(id);
 }
 
 export async function update(id: string, o: { monthlyFee?: number; graceDays?: number; paidUntil?: string; notes?: string; schoolName?: string; phone?: string }) {
@@ -101,6 +177,7 @@ export async function update(id: string, o: { monthlyFee?: number; graceDays?: n
   const data: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) if (v !== undefined) data[k] = v;
   if (Object.keys(data).length) await adminPatch(`licenses/${id}`, data);
+  return pushOne(id);
 }
 
 /** Records a payment and moves the paid-until date forward by the months paid. */
@@ -129,7 +206,7 @@ export async function recordPayment(id: string, p: { amount: number; months: num
     lastPaymentAmount: p.amount,
     totalPaid: (l.totalPaid ?? 0) + p.amount,
   });
-  return { paidUntil: after };
+  return { paidUntil: after, warning: await pushOne(id) };
 }
 
 export async function payments(id: string): Promise<Payment[]> {
@@ -137,9 +214,9 @@ export async function payments(id: string): Promise<Payment[]> {
   return rows.sort((a, b) => (b.recordedAt ?? "").localeCompare(a.recordedAt ?? ""));
 }
 
-/** Text shown to schools on the locked and waiting screens (your phone number, how to pay). */
+/** Text shown to schools on the overdue and locked screens (your phone number, how to pay). */
 export async function getContact(): Promise<string> {
-  return (((await adminGet("license_config/public")) ?? {}).contact as string) ?? "";
+  return (await contactText()) ?? "";
 }
 export async function setContact(contact: string) {
   await adminPatch("license_config/public", { contact: contact.slice(0, 400) }, true);
