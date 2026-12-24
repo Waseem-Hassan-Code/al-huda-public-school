@@ -61,6 +61,7 @@ import { useTranslation } from "react-i18next";
 import { useAppSelector, useAppDispatch } from "@/store";
 import { toggleExpandedMenu } from "@/store/uiSlice";
 import { hasPermission, Permission } from "@/lib/permissions";
+import { useAppAccessRequests } from "./useAppAccessRequests";
 import UserAvatar from "@/components/common/UserAvatar";
 
 const drawerWidth = 280;
@@ -89,6 +90,8 @@ interface MenuItem {
   children?: MenuItem[];
   /** Group heading shown above this item */
   section?: string;
+  /** Number shown next to the item (e.g. requests waiting) */
+  badge?: number;
 }
 
 interface UIState {
@@ -115,6 +118,7 @@ export default function Sidebar() {
   const { t } = useTranslation("common");
   const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector((state) => state.ui as UIState);
   const { user } = useAppSelector((state) => state.auth as AuthState);
+  const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
   const [animate] = React.useState(() => !introPlayed);
   React.useEffect(() => {
     introPlayed = true;
@@ -199,7 +203,7 @@ export default function Sidebar() {
     { text: "Cloud Sync", icon: <CloudSyncIcon />, path: "/cloud-sync", permission: Permission.MANAGE_SETTINGS },
     { section: "Administration", text: t("common.reports"), icon: <AssessmentIcon />, path: "/reports", permission: Permission.VIEW_REPORTS },
     { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
-    { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT },
+    { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT, badge: accessRequests.length },
     { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
     {
       text: t("common.settings"),
@@ -395,6 +399,30 @@ export default function Sidebar() {
                     noWrap: true,
                   }}
                 />
+              )}
+              {!!item.badge && (
+                <Box
+                  component="span"
+                  sx={{
+                    ml: sidebarCollapsed ? 0 : 1,
+                    position: sidebarCollapsed ? "absolute" : "static",
+                    top: 6,
+                    right: 8,
+                    minWidth: 20,
+                    height: 20,
+                    px: 0.75,
+                    borderRadius: "10px",
+                    bgcolor: "#ef4444",
+                    color: "#fff",
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    display: "grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  {item.badge > 99 ? "99+" : item.badge}
+                </Box>
               )}
             </ListItemButton>
           </Tooltip>

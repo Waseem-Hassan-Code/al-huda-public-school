@@ -17,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const item = await campuslyJson<{ role: string; schoolCode: string }>(`/memberships/${id}`);
-  if (!item || item.schoolCode !== CAMPUSLY_SCHOOL_CODE) {
+  if (!item || item.schoolCode !== String(CAMPUSLY_SCHOOL_CODE)) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
   }
   const needed = item.role === "TEACHER" ? Permission.UPDATE_TEACHER : Permission.UPDATE_STUDENT;

@@ -53,6 +53,8 @@ import {
 } from "@/store/uiSlice";
 import GlobalSearch from "@/components/common/GlobalSearch";
 import SessionSwitcher from "./SessionSwitcher";
+import { useAppAccessRequests } from "./useAppAccessRequests";
+import { hasPermission as canDo, Permission as Perm } from "@/lib/permissions";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
@@ -190,6 +192,11 @@ export default function Topbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const notificationOpen = Boolean(notificationAnchor);
+
+  // Mobile app access requests waiting for approval (App Access page)
+  const canApprove = !!user?.role && canDo(user.role, Perm.UPDATE_STUDENT, (user as { permissions?: string[] }).permissions);
+  const accessRequests = useAppAccessRequests(canApprove, () => router.push("/app-access"));
+  const bellCount = unreadCount + (accessRequests.length ? 1 : 0);
 
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
@@ -427,12 +434,12 @@ export default function Topbar() {
           <Tooltip title="Notifications">
             <IconButton onClick={handleNotificationOpen} sx={iconBtnSx}>
               <Badge
-                badgeContent={unreadCount}
+                badgeContent={bellCount}
                 color="error"
                 sx={{ "& .MuiBadge-badge": { fontWeight: 700, boxShadow: "0 0 0 2px #0e2a5e" } }}
               >
                 <NotificationsIcon
-                  sx={{ transformOrigin: "50% 10%", animation: unreadCount > 0 ? `${ring} 4s ease-in-out infinite` : "none" }}
+                  sx={{ transformOrigin: "50% 10%", animation: bellCount > 0 ? `${ring} 4s ease-in-out infinite` : "none" }}
                 />
               </Badge>
             </IconButton>
@@ -582,11 +589,30 @@ export default function Topbar() {
 
         {/* Notification List */}
         <Box sx={{ maxHeight: 400, overflow: "auto" }}>
+          {accessRequests.length > 0 && (
+            <ListItem
+              onClick={() => {
+                handleNotificationClose();
+                router.push("/app-access");
+              }}
+              sx={{ cursor: "pointer", bgcolor: "#fff7e6", borderBottom: "1px solid", borderColor: "divider", "&:hover": { bgcolor: "#ffefcc" }, py: 1.5 }}
+            >
+              <ListItemText
+                primary={`${accessRequests.length} app access request${accessRequests.length === 1 ? "" : "s"} waiting`}
+                secondary={`${accessRequests
+                  .slice(0, 3)
+                  .map((r) => r.user.name)
+                  .join(", ")}${accessRequests.length > 3 ? " and more" : ""}. Click to review.`}
+                primaryTypographyProps={{ fontWeight: 700, fontSize: 14 }}
+                secondaryTypographyProps={{ fontSize: 12.5 }}
+              />
+            </ListItem>
+          )}
           {loadingNotifications && notifications.length === 0 ? (
             <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
               <CircularProgress size={24} />
             </Box>
-          ) : notifications.length === 0 ? (
+          ) : notifications.length === 0 && accessRequests.length === 0 ? (
             <Box sx={{ textAlign: "center", py: 6, px: 2 }}>
               <NotificationsIcon
                 sx={{ fontSize: 48, color: "text.disabled", mb: 1 }}

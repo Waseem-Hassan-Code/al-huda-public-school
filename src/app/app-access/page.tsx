@@ -36,6 +36,7 @@ import {
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import { refreshAppAccessRequests } from "@/components/layout/useAppAccessRequests";
 import AppServiceError from "@/components/AppServiceError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
@@ -160,6 +161,7 @@ export default function AppAccessPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
+      refreshAppAccessRequests(); // the bell and the menu count
       return data;
     } catch (e) {
       toast.error((e as Error).message);
