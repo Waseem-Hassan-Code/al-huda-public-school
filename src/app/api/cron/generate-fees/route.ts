@@ -52,14 +52,9 @@ export async function POST(request: NextRequest) {
 
     console.log(`[CRON] Found ${students.length} active students`);
 
-    // Get fee structures for recurring fees
-    const feeStructures = await prisma.feeStructure.findMany({
-      where: {
-        academicYearId: academicYear.id,
-        isActive: true,
-        isRecurring: true,
-      },
-    });
+    // Automatic vouchers carry ONLY the student's own monthly fee. Other fees
+    // (transport, lab, exam, ...) are never added automatically: the office adds
+    // them by hand to the students who should pay them.
 
     let created = 0;
     let skipped = 0;
@@ -89,22 +84,17 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        // Get applicable fee structures for student's class
-        const applicableFees = feeStructures.filter(
-          (fs) => !fs.classId || fs.classId === student.classId
-        );
-
         // Students on the per-session plan pay tuition through their session
         // fee voucher; they are left out of monthly generation entirely (see the query above)
         const monthlyTuition = student.feePlan === "SESSION" ? 0 : student.monthlyFee || 0;
 
-        if (applicableFees.length === 0 && monthlyTuition === 0) {
+        if (monthlyTuition <= 0) {
           skipped++;
           continue;
         }
 
         // Calculate total amount
-        let totalAmount = monthlyTuition;
+        const totalAmount = monthlyTuition;
         const feeItems: {
           feeType: FeeType;
           description: string;
@@ -119,16 +109,6 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        for (const fee of applicableFees) {
-          if (fee.feeType !== FeeType.MONTHLY_FEE) {
-            totalAmount += fee.amount;
-            feeItems.push({
-              feeType: fee.feeType,
-              description: fee.name,
-              amount: fee.amount,
-            });
-          }
-        }
 
         // Compute previousBalance as sum of ALL existing unpaid/partial/overdue
         // vouchers — stored for display only, NOT added to this voucher's balanceDue.

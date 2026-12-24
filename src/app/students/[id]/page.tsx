@@ -1141,7 +1141,7 @@ export default function StudentProfilePage({
             mb: 2,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary", minWidth: 0, flex: "1 1 240px" }}>
             <IconButton
               size="small"
               onClick={() => router.push("/students")}
@@ -1157,7 +1157,7 @@ export default function StudentProfilePage({
               Students
             </Typography>
             <ChevronRightIcon fontSize="small" />
-            <Typography variant="body2" fontWeight={700} color="text.primary" noWrap>
+            <Typography variant="body2" fontWeight={700} color="text.primary" noWrap sx={{ minWidth: 0 }} title={`${student.firstName} ${student.lastName}`}>
               {student.firstName} {student.lastName}
             </Typography>
           </Box>
@@ -1412,7 +1412,7 @@ export default function StudentProfilePage({
             "& .MuiAvatar-root": { boxShadow: "0 10px 30px rgba(0,0,0,0.25)" },
           }}
         >
-          <Grid container spacing={2.5} alignItems="center">
+          <Grid container spacing={2.5} alignItems="center" sx={{ minWidth: 0 }}>
             <Grid size={{ xs: 12, md: "auto" }}>
               <Box sx={{ textAlign: "center" }}>
                 {editingPhoto ? (
@@ -1504,11 +1504,27 @@ export default function StudentProfilePage({
                 )}
               </Box>
             </Grid>
-            <Grid size={{ xs: 12, md: "grow" }}>
+            <Grid size={{ xs: 12, md: "grow" }} sx={{ minWidth: 0 }}>
               <Box
-                sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}
+                sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, flexWrap: "wrap", minWidth: 0 }}
               >
-                <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: "-0.5px" }}>
+                <Typography
+                  variant="h4"
+                  fontWeight={800}
+                  title={`${student.firstName} ${student.lastName}`}
+                  sx={{
+                    letterSpacing: "-0.5px",
+                    lineHeight: 1.15,
+                    minWidth: 0,
+                    overflowWrap: "anywhere",
+                    // Long names get a little smaller and wrap onto a second line at most
+                    fontSize: `${student.firstName.length + (student.lastName?.length ?? 0) > 28 ? "clamp(1.35rem, 2.2vw, 1.75rem)" : "clamp(1.6rem, 2.6vw, 2.125rem)"}`,
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
+                >
                   {student.firstName} {student.lastName}
                 </Typography>
                 {isDefaulter() && (
@@ -1560,8 +1576,8 @@ export default function StudentProfilePage({
               <Typography variant="body2" sx={{ opacity: 0.8, mt: 0.5 }}>
                 Academic Year: {student.academicYear?.name || "N/A"}
               </Typography>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.75 }}>
-                <EmailIcon sx={{ fontSize: 16, opacity: 0.8 }} />
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.75, minWidth: 0 }}>
+                <EmailIcon sx={{ fontSize: 16, opacity: 0.8, flexShrink: 0 }} />
                 {editingEmail ? (
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                     <TextField
@@ -1600,8 +1616,8 @@ export default function StudentProfilePage({
                     </IconButton>
                   </Box>
                 ) : (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                    <Typography variant="body2" sx={{ opacity: 0.85 }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+                    <Typography variant="body2" noWrap title={student.email || undefined} sx={{ opacity: 0.85, minWidth: 0 }}>
                       {student.email || "No email assigned"}
                     </Typography>
                     <Tooltip title="Edit Email">

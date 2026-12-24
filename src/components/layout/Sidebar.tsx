@@ -47,6 +47,12 @@ import {
   TrendingUp as PromoteIcon,
   UploadFile as ImportIcon,
   Gavel as RulesIcon,
+  PhoneIphone as AppAccessIcon,
+  Campaign as AppNoticesIcon,
+  DynamicFeed as AppFeedIcon,
+  Hub as AppNetworkIcon,
+  MenuBook as AppLearningIcon,
+  Payments as AppPaymentsIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -175,8 +181,14 @@ export default function Sidebar() {
     { text: "Finance", icon: <AccountBalanceWalletIcon />, path: "/finance", permission: Permission.VIEW_FINANCE },
     { section: "Communication", text: t("common.complaints"), icon: <ReportIcon />, path: "/complaints", permission: Permission.VIEW_COMPLAINTS },
     { text: "Messaging", icon: <MessageIcon />, path: "/messaging", permission: Permission.SEND_MESSAGES },
+    { text: "App Notices", icon: <AppNoticesIcon />, path: "/app-notices", permission: Permission.SEND_MESSAGES },
+    { text: "App Feed", icon: <AppFeedIcon />, path: "/app-feed", permission: Permission.SEND_MESSAGES },
+    { text: "Other Schools", icon: <AppNetworkIcon />, path: "/app-network", permission: Permission.SEND_MESSAGES },
+    { text: "App Learning", icon: <AppLearningIcon />, path: "/app-learning", permission: Permission.SEND_MESSAGES },
+    { text: "App Payments", icon: <AppPaymentsIcon />, path: "/app-payments", permission: Permission.VIEW_FEES },
     { section: "Administration", text: t("common.reports"), icon: <AssessmentIcon />, path: "/reports", permission: Permission.VIEW_REPORTS },
     { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
+    { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT },
     { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
     {
       text: t("common.settings"),

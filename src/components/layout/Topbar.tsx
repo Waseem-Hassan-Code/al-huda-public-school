@@ -110,6 +110,12 @@ const SEGMENT_LABELS: Record<string, string> = {
   import: "Bulk Import",
   promote: "Promotions",
   rules: "Result Rules",
+  "app-access": "App Access",
+  "app-notices": "App Notices",
+  "app-feed": "App Feed",
+  "app-network": "Other Schools",
+  "app-learning": "App Learning",
+  "app-payments": "App Payments",
 };
 
 function pageCrumbs(pathname: string | null): string[] {
