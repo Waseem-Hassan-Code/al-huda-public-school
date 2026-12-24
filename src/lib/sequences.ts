@@ -1,11 +1,13 @@
 import { prisma } from "./prisma";
+import { takeCloudNumber } from "./cloud-sync/numbers";
 
 // Get next sequence value
 export async function getNextSequenceValue(
   sequenceId: string,
   prefix?: string
 ): Promise<string> {
-  const sequence = await prisma.sequence.upsert({
+  // Linked to the cloud: numbers come from a block the cloud reserved for this web app
+  const sequence = (await takeCloudNumber(sequenceId)) ?? await prisma.sequence.upsert({
     where: { id: sequenceId },
     update: { value: { increment: 1 } },
     create: { id: sequenceId, value: 1, prefix: prefix || "" },

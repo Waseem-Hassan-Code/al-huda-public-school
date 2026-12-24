@@ -53,6 +53,7 @@ import {
   Hub as AppNetworkIcon,
   MenuBook as AppLearningIcon,
   Payments as AppPaymentsIcon,
+  CloudUpload as CloudSyncIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -186,6 +187,7 @@ export default function Sidebar() {
     { text: "Other Schools", icon: <AppNetworkIcon />, path: "/app-network", permission: Permission.SEND_MESSAGES },
     { text: "App Learning", icon: <AppLearningIcon />, path: "/app-learning", permission: Permission.SEND_MESSAGES },
     { text: "App Payments", icon: <AppPaymentsIcon />, path: "/app-payments", permission: Permission.VIEW_FEES },
+    { text: "Cloud Sync", icon: <CloudSyncIcon />, path: "/cloud-sync", permission: Permission.MANAGE_SETTINGS },
     { section: "Administration", text: t("common.reports"), icon: <AssessmentIcon />, path: "/reports", permission: Permission.VIEW_REPORTS },
     { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
     { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT },

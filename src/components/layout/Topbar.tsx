@@ -116,6 +116,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "app-network": "Other Schools",
   "app-learning": "App Learning",
   "app-payments": "App Payments",
+  "cloud-sync": "Cloud Sync",
 };
 
 function pageCrumbs(pathname: string | null): string[] {
