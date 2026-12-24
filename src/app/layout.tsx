@@ -9,6 +9,7 @@ import {
 } from "@/components/providers";
 import { ReduxProvider } from "@/store/ReduxProvider";
 import { Toaster } from "sonner";
+import AppShell from "@/components/layout/AppShell";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -42,7 +43,9 @@ export default function RootLayout({
           <ReduxProvider>
             <ThemeProvider>
               <I18nProvider>
-                <AcademicSessionProvider>{children}</AcademicSessionProvider>
+                <AcademicSessionProvider>
+                  <AppShell>{children}</AppShell>
+                </AcademicSessionProvider>
                 <Toaster
                   position="top-right"
                   expand={true}

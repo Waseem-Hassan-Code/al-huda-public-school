@@ -10,6 +10,7 @@ import { setUser } from "@/store/authSlice";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import SessionBanner from "./SessionBanner";
+import { useAppShell } from "./AppShell";
 
 const drawerWidth = 280;
 
@@ -36,6 +37,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { sidebarOpen, sidebarCollapsed } = useAppSelector(
     (state) => state.ui as UIState
   );
+
+  // The sidebar and top bar come from the shared shell, so they stay put between pages
+  const inShell = useAppShell(status === "authenticated");
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -108,6 +112,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
     return null;
   }
 
+  const page = (
+    <>
+      <SessionBanner />
+      <Box sx={{ animation: `${pageIn} .4s cubic-bezier(.2,.8,.2,1) both` }}>{children}</Box>
+    </>
+  );
+  if (inShell) return page;
+
   const currentDrawerWidth = sidebarCollapsed
     ? collapsedDrawerWidth
     : drawerWidth;
@@ -130,8 +142,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           minHeight: "100vh",
         }}
       >
-        <SessionBanner />
-        <Box sx={{ animation: `${pageIn} .4s cubic-bezier(.2,.8,.2,1) both` }}>{children}</Box>
+        {page}
       </Box>
     </Box>
   );

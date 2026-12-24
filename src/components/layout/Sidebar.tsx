@@ -119,6 +119,15 @@ export default function Sidebar() {
   React.useEffect(() => {
     introPlayed = true;
   }, []);
+  // Opening the app on a page far down the menu: bring that item into view once
+  const navRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      const el = navRef.current?.querySelector<HTMLElement>('[data-active="true"]');
+      el?.scrollIntoView({ block: "nearest" });
+    }, 350);
+    return () => clearTimeout(t);
+  }, []);
 
   const menuItems: MenuItem[] = [
     { section: "Overview", text: t("common.dashboard"), icon: <DashboardIcon />, path: "/dashboard", permission: Permission.VIEW_DASHBOARD },
@@ -373,7 +382,7 @@ export default function Sidebar() {
         {heading}
         <ListItem disablePadding sx={{ mb: 0.4, px: 1.25, ...(depth === 0 ? intro() : {}) }}>
           <Tooltip title={sidebarCollapsed ? item.text : ""} placement="right" arrow>
-            <ListItemButton onClick={() => item.path && router.push(item.path)} sx={itemSx(active, depth)}>
+            <ListItemButton data-active={active ? "true" : undefined} onClick={() => item.path && router.push(item.path)} sx={itemSx(active, depth)}>
               <ListItemIcon className="nav-icon" sx={iconSx(active, depth)}>
                 {item.icon}
               </ListItemIcon>
@@ -463,6 +472,7 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <Box
+        ref={navRef}
         sx={{
           flex: 1,
           py: 1,
