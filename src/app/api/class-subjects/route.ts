@@ -34,14 +34,25 @@ export async function GET(request: NextRequest) {
       isActive: true,
     };
 
-    const classSubjects = await prisma.classSubject.findMany({
+    // With a section: the whole-class subjects and that section's own
+    if (sectionId) where.OR = [{ sectionId: null }, { sectionId }];
+
+    const rows = await prisma.classSubject.findMany({
       where,
       include: {
         subject: true,
         class: true,
       },
-      orderBy: { subject: { name: "asc" } },
+      orderBy: [{ subject: { name: "asc" } }, { sectionId: "asc" }],
     });
+
+    // One row per subject (a subject taught in several sections is listed once;
+    // the whole-class row comes first when there is one)
+    const seen = new Set<string>();
+    const classSubjects = rows
+      .sort((a, b) => Number(a.sectionId !== null) - Number(b.sectionId !== null))
+      .filter((r) => !seen.has(r.subjectId) && !!seen.add(r.subjectId))
+      .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
 
     return NextResponse.json({ data: classSubjects });
   } catch (error) {

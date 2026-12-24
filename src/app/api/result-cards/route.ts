@@ -54,17 +54,21 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get subjects for the class
-    const classSubjects = await prisma.classSubject.findMany({
+    // Get subjects for the class (with a section: that section's too; each subject once)
+    const sectionFilter = request.nextUrl.searchParams.get("sectionId");
+    const classSubjectRows = await prisma.classSubject.findMany({
       where: {
         classId,
         isActive: true,
+        ...(sectionFilter ? { OR: [{ sectionId: null }, { sectionId: sectionFilter }] } : {}),
       },
       include: {
         subject: true,
       },
       orderBy: { subject: { name: "asc" } },
     });
+    const seenSubjects = new Set<string>();
+    const classSubjects = classSubjectRows.filter((cs) => !seenSubjects.has(cs.subjectId) && !!seenSubjects.add(cs.subjectId));
 
     // Build student where clause
     const studentWhere: any = {

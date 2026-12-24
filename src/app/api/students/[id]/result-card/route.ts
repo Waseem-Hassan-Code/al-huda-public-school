@@ -48,15 +48,19 @@ export async function GET(
     }
 
     // Get all subjects for the student's class
-    const classSubjects = await prisma.classSubject.findMany({
+    // The whole class's subjects and the student's own section's (e.g. 11 A Biology)
+    const classSubjectRows = await prisma.classSubject.findMany({
       where: {
         classId: student.classId,
         isActive: true,
+        OR: [{ sectionId: null }, ...(student.sectionId ? [{ sectionId: student.sectionId }] : [])],
       },
       include: {
         subject: true,
       },
     });
+    const seenSubjects = new Set<string>();
+    const classSubjects = classSubjectRows.filter((cs) => !seenSubjects.has(cs.subjectId) && !!seenSubjects.add(cs.subjectId));
 
     const totalSubjectsInClass = classSubjects.length;
 

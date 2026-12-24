@@ -1,42 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { Avatar, Box, Button, ButtonBase, Chip, Grid, Paper, Skeleton, Stack, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import {
-  Box,
-  Grid,
-  Typography,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Skeleton,
-  Chip,
-  Button,
-} from "@mui/material";
-import {
-  People as PeopleIcon,
-  School as SchoolIcon,
-  Person as PersonIcon,
-  Receipt as ReceiptIcon,
-  Warning as WarningIcon,
-  TrendingUp as TrendingUpIcon,
-  EventAvailable as AttendanceIcon,
-  Report as ComplaintIcon,
-  Payment as PaymentIcon,
-  AccountBalance as AccountBalanceIcon,
-  ShoppingCart as ExpenseIcon,
-  Savings as NetIcon,
+  AccountBalanceWallet,
+  ArrowForward,
+  CalendarMonth,
+  Class as ClassIcon,
+  EventAvailable,
+  Groups,
+  HowToReg,
+  PersonAdd,
+  Receipt,
+  ReportProblem,
+  School,
+  TrendingDown,
+  TrendingUp,
+  Payments,
 } from "@mui/icons-material";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTip, XAxis, YAxis } from "recharts";
 import MainLayout from "@/components/layout/MainLayout";
-import StatCard from "@/components/dashboard/StatCard";
-import PaymentChart from "@/components/dashboard/PaymentChart";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import StatusBadge from "@/components/common/StatusBadge";
+import { formatCurrency } from "@/lib/utils";
+import { BRAND, HERO_BG, colorFor, initials } from "@/components/academics/ui";
 
 interface DashboardStats {
   totalStudents: number;
@@ -50,495 +38,618 @@ interface DashboardStats {
   pendingAmount: number;
   attendancePercentage: number;
   pendingComplaints: number;
-  recentVouchers: any[];
+  newAdmissions?: number;
+  recentVouchers: {
+    id: string;
+    voucherNo: string;
+    studentId: string;
+    totalAmount: number;
+    status: string;
+    student?: { firstName: string; lastName: string; registrationNo: string };
+  }[];
 }
-
 interface RecentPayment {
   id: string;
   amount: number;
   paymentDate: string;
   paymentMethod: string;
   receiptNo: string;
-  student: {
-    id: string;
-    registrationNo: string;
-    firstName: string;
-    lastName: string;
-  };
-  voucher?: {
-    voucherNo: string;
-  };
+  student: { id: string; registrationNo: string; firstName: string; lastName: string };
+}
+interface Finance {
+  income: number;
+  expenses: number;
+  salaries: number;
+  totalSpending: number;
+  net: number;
+}
+interface Attendance {
+  present: number;
+  absent: number;
+  late: number;
+  leave: number;
+  halfDay: number;
+  total: number;
 }
 
-interface ChartData {
-  date: string;
-  amount: number;
-}
+const card = {
+  borderRadius: "16px",
+  border: 1,
+  borderColor: "divider",
+  boxShadow: "0 1px 2px rgba(16,24,40,.04)",
+} as const;
+const greeting = () => {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Karachi" }).format(new Date()));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  // This month's income vs expenses (null when the user can't see Finance)
-  const [finance, setFinance] = useState<{
-    income: number;
-    expenses: number;
-    salaries: number;
-    totalSpending: number;
-    net: number;
-  } | null>(null);
+  const [finance, setFinance] = useState<Finance | null>(null);
   const [recentPayments, setRecentPayments] = useState<RecentPayment[]>([]);
-  const [chartData, setChartData] = useState<ChartData[]>([]);
+  const [chartData, setChartData] = useState<{ date: string; amount: number }[]>([]);
+  const [attendance, setAttendance] = useState<Attendance | null>(null);
+  const [strength, setStrength] = useState<{ name: string; students: number }[]>([]);
 
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/login");
-    }
+    if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
-  // Auto-check and generate fee vouchers if needed (runs once on dashboard load)
+  // Monthly fee vouchers are generated when due (once, on the admin's dashboard)
   useEffect(() => {
-    const checkAndGenerateFeeVouchers = async () => {
+    const run = async () => {
       try {
-        // First check if generation is needed
-        const checkResponse = await fetch("/api/cron/auto-check");
-        if (checkResponse.ok) {
-          const checkData = await checkResponse.json();
-          if (checkData.needsGeneration) {
-            console.log(
-              "[Dashboard] Fee vouchers need generation, triggering..."
-            );
-            // Trigger generation
-            await fetch("/api/cron/auto-check", { method: "POST" });
-            console.log("[Dashboard] Fee voucher generation triggered");
-          }
-        }
-      } catch (error) {
-        // Silently fail - this is a background task
-        console.error("[Dashboard] Auto fee check failed:", error);
+        const r = await fetch("/api/cron/auto-check");
+        if (r.ok && (await r.json()).needsGeneration) await fetch("/api/cron/auto-check", { method: "POST" });
+      } catch (e) {
+        console.error("[Dashboard] Auto fee check failed:", e);
       }
     };
-
-    if (
-      status === "authenticated" &&
-      (session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "ADMIN")
-    ) {
-      checkAndGenerateFeeVouchers();
-    }
+    if (status === "authenticated" && (session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "ADMIN")) run();
   }, [status, session?.user?.role]);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
+    if (status !== "authenticated") return;
+    (async () => {
       try {
-        const response = await fetch("/api/dashboard");
-        if (response.ok) {
-          const data = await response.json();
-          setStats(data.stats);
-          setFinance(data.finance ?? null);
-          setRecentPayments(data.recentPayments);
-          setChartData(data.chartData);
+        const r = await fetch("/api/dashboard");
+        if (r.ok) {
+          const d = await r.json();
+          setStats(d.stats);
+          setFinance(d.finance ?? null);
+          setRecentPayments(d.recentPayments ?? []);
+          setChartData(d.chartData ?? []);
+          setAttendance(d.attendanceBreakdown ?? null);
+          setStrength(d.classStrength ?? []);
         }
-      } catch (error) {
-        console.error("Failed to fetch dashboard data:", error);
+      } catch (e) {
+        console.error("Failed to fetch dashboard data:", e);
       } finally {
         setLoading(false);
       }
-    };
-
-    if (status === "authenticated") {
-      fetchDashboardData();
-    }
+    })();
   }, [status]);
 
-  if (status === "loading" || loading) {
-    return (
-      <MainLayout>
-        <Box sx={{ p: 3 }}>
-          <Skeleton variant="text" width={300} height={40} sx={{ mb: 3 }} />
-          <Grid container spacing={3}>
-            {[...Array(8)].map((_, index) => (
-              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-                <Skeleton
-                  variant="rectangular"
-                  height={140}
-                  sx={{ borderRadius: 2 }}
-                />
-              </Grid>
-            ))}
-          </Grid>
-          <Box sx={{ mt: 3 }}>
-            <Skeleton
-              variant="rectangular"
-              height={400}
-              sx={{ borderRadius: 2 }}
-            />
-          </Box>
-        </Box>
-      </MainLayout>
-    );
-  }
+  const firstName = (session?.user?.name ?? "").split(" ")[0];
+  const today = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Karachi" }).format(new Date());
+  const thisMonth = chartData.at(-1)?.amount ?? 0;
+  const lastMonth = chartData.at(-2)?.amount ?? 0;
+  const trend = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : null;
 
   return (
     <MainLayout>
-      <Box sx={{ p: 3 }}>
-        {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" fontWeight="bold" color="primary.main">
-            Dashboard
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Welcome back, {session?.user?.name}! Here&apos;s your school
-            overview.
-          </Typography>
-        </Box>
-
-        {/* Stats Cards - Panaflex Style */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Today's Payments"
-              value={formatCurrency(stats?.todayRevenue || 0)}
-              icon={<PaymentIcon sx={{ fontSize: 28 }} />}
-              color="#4caf50"
-              clickable
-              onClick={() => router.push("/fees")}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="This Month's Revenue"
-              value={formatCurrency(stats?.monthlyRevenue || 0)}
-              icon={<TrendingUpIcon sx={{ fontSize: 28 }} />}
-              color="#1a237e"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Pending Amount"
-              value={formatCurrency(stats?.pendingAmount || 0)}
-              icon={<AccountBalanceIcon sx={{ fontSize: 28 }} />}
-              color="#f44336"
-              count={stats?.pendingFeeVouchers || 0}
-              countLabel="vouchers"
-              clickable
-              onClick={() => router.push("/fees")}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Total Students"
-              value={stats?.totalStudents || 0}
-              icon={<PeopleIcon sx={{ fontSize: 28 }} />}
-              color="#ff9800"
-              subtitle={`${stats?.activeStudents || 0} active`}
-              clickable
-              onClick={() => router.push("/students")}
-            />
-          </Grid>
-        </Grid>
-
-        {/* Finance: this month's income vs spending */}
-        {finance && (
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <StatCard
-                title="Fees Collected (this month)"
-                value={formatCurrency(finance.income)}
-                icon={<TrendingUpIcon sx={{ fontSize: 28 }} />}
-                color="#2e7d32"
-                clickable
-                onClick={() => router.push("/finance")}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <StatCard
-                title="Expenses (this month)"
-                value={formatCurrency(finance.totalSpending)}
-                subtitle={
-                  finance.salaries > 0
-                    ? `${formatCurrency(finance.expenses)} expenses + ${formatCurrency(finance.salaries)} salaries`
-                    : "Recorded expenses"
-                }
-                icon={<ExpenseIcon sx={{ fontSize: 28 }} />}
-                color="#d32f2f"
-                clickable
-                onClick={() => router.push("/finance")}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <StatCard
-                title={finance.net >= 0 ? "Net Balance (surplus)" : "Net Balance (deficit)"}
-                value={formatCurrency(finance.net)}
-                subtitle="Fees collected minus expenses"
-                icon={<NetIcon sx={{ fontSize: 28 }} />}
-                color={finance.net >= 0 ? "#1565c0" : "#e65100"}
-                clickable
-                onClick={() => router.push("/finance")}
-              />
-            </Grid>
-          </Grid>
-        )}
-
-        {/* Second Row Stats */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Total Teachers"
-              value={stats?.totalTeachers || 0}
-              icon={<PersonIcon sx={{ fontSize: 28 }} />}
-              color="#388e3c"
-              clickable
-              onClick={() => router.push("/teachers")}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Classes"
-              value={stats?.totalClasses || 0}
-              subtitle={`${stats?.totalSections || 0} sections`}
-              icon={<SchoolIcon sx={{ fontSize: 28 }} />}
-              color="#9c27b0"
-              clickable
-              onClick={() => router.push("/classes")}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Today's Attendance"
-              value={`${stats?.attendancePercentage || 0}%`}
-              icon={<AttendanceIcon sx={{ fontSize: 28 }} />}
-              color="#0288d1"
-              clickable
-              onClick={() => router.push("/attendance")}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <StatCard
-              title="Pending Complaints"
-              value={stats?.pendingComplaints || 0}
-              icon={<ComplaintIcon sx={{ fontSize: 28 }} />}
-              color="#c2185b"
-              clickable
-              onClick={() => router.push("/complaints")}
-            />
-          </Grid>
-        </Grid>
-
-        {/* Charts and Tables */}
-        <Grid container spacing={3}>
-          {/* Revenue Chart */}
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <PaymentChart
-              data={chartData}
-              title="Monthly Payments (Last 12 Months)"
-            />
-          </Grid>
-
-          {/* Quick Stats */}
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <Paper
-              sx={{
-                p: 3,
-                height: "100%",
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <Typography
-                variant="h6"
-                fontWeight="600"
-                sx={{ mb: 2, color: "#1a237e" }}
-              >
-                Quick Actions
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
+        {/* Greeting */}
+        <Paper elevation={0} sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3, borderRadius: "20px", color: "white", background: HERO_BG, position: "relative", overflow: "hidden" }}>
+          <Box sx={{ position: "absolute", right: -80, top: -90, width: 300, height: 300, borderRadius: "50%", bgcolor: "rgba(255,255,255,.06)" }} />
+          <Box sx={{ position: "absolute", right: 140, bottom: -120, width: 220, height: 220, borderRadius: "50%", bgcolor: "rgba(255,200,87,.08)" }} />
+          <Box sx={{ position: "relative", display: "flex", gap: 3, alignItems: { md: "center" }, justifyContent: "space-between", flexDirection: { xs: "column", md: "row" } }}>
+            <Box>
+              <Typography sx={{ opacity: 0.8, display: "flex", alignItems: "center", gap: 0.75, fontSize: 14 }}>
+                <CalendarMonth sx={{ fontSize: 18 }} /> {today}
               </Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Typography variant="h4" fontWeight={800} sx={{ mt: 0.5 }}>
+                {greeting()}
+                {firstName ? `, ${firstName}` : ""}
+              </Typography>
+              <Typography sx={{ opacity: 0.85, mt: 0.5 }}>
+                {loading
+                  ? "Getting today's summary..."
+                  : `${formatCurrency(stats?.todayRevenue ?? 0)} collected today${attendance?.total ? `, ${stats?.attendancePercentage ?? 0}% attendance` : ""}${stats?.pendingComplaints ? `, ${stats.pendingComplaints} complaint${stats.pendingComplaints === 1 ? "" : "s"} waiting` : ""}.`}
+              </Typography>
+            </Box>
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+              {[
+                { label: "New admission", icon: <PersonAdd />, path: "/students/admission" },
+                { label: "Collect fee", icon: <Payments />, path: "/fees" },
+                { label: "Attendance", icon: <HowToReg />, path: "/attendance" },
+              ].map((a) => (
                 <Button
-                  variant="contained"
-                  fullWidth
-                  onClick={() => router.push("/students/admission")}
+                  key={a.label}
+                  startIcon={a.icon}
+                  onClick={() => router.push(a.path)}
                   sx={{
-                    bgcolor: "#1a237e",
-                    py: 1.5,
-                    justifyContent: "flex-start",
-                    "&:hover": { bgcolor: "#0d1447" },
+                    color: "white",
+                    bgcolor: "rgba(255,255,255,.12)",
+                    border: "1px solid rgba(255,255,255,.22)",
+                    borderRadius: "12px",
+                    px: 2,
+                    py: 1,
+                    fontWeight: 700,
+                    textTransform: "none",
+                    backdropFilter: "blur(6px)",
+                    "&:hover": { bgcolor: "rgba(255,255,255,.2)" },
                   }}
                 >
-                  New Student Admission
+                  {a.label}
                 </Button>
-                <Button
-                  variant="contained"
-                  fullWidth
-                  onClick={() => router.push("/fees")}
-                  sx={{
-                    bgcolor: "#4caf50",
-                    py: 1.5,
-                    justifyContent: "flex-start",
-                    "&:hover": { bgcolor: "#388e3c" },
-                  }}
-                >
-                  Receive Fee Payment
-                </Button>
-                <Button
-                  variant="outlined"
-                  fullWidth
-                  onClick={() => router.push("/attendance")}
-                  sx={{
-                    py: 1.5,
-                    justifyContent: "flex-start",
-                  }}
-                >
-                  Mark Attendance
-                </Button>
-                <Button
-                  variant="outlined"
-                  fullWidth
-                  onClick={() => router.push("/students")}
-                  sx={{
-                    py: 1.5,
-                    justifyContent: "flex-start",
-                  }}
-                >
-                  View All Students
-                </Button>
-              </Box>
-            </Paper>
-          </Grid>
+              ))}
+            </Box>
+          </Box>
+        </Paper>
 
-          {/* Recent Vouchers */}
+        {/* Key numbers */}
+        <Grid container spacing={2.5} sx={{ mb: 3 }}>
+          <Kpi
+            loading={loading}
+            label="Collected today"
+            value={formatCurrency(stats?.todayRevenue ?? 0)}
+            sub={`${recentPayments.filter((p) => new Date(p.paymentDate).toDateString() === new Date().toDateString()).length} receipts so far`}
+            icon={<AccountBalanceWallet />}
+            color="#2e7d32"
+            onClick={() => router.push("/fees/payments")}
+          />
+          <Kpi
+            loading={loading}
+            label="This month"
+            value={formatCurrency(stats?.monthlyRevenue ?? 0)}
+            sub={trend === null ? "Fee collection" : `${trend >= 0 ? "+" : ""}${trend}% from last month`}
+            subColor={trend === null ? undefined : trend >= 0 ? "#2e7d32" : "#c62828"}
+            subIcon={trend === null ? undefined : trend >= 0 ? <TrendingUp sx={{ fontSize: 16 }} /> : <TrendingDown sx={{ fontSize: 16 }} />}
+            icon={<TrendingUp />}
+            color="#1565c0"
+            onClick={() => router.push("/fees")}
+          />
+          <Kpi
+            loading={loading}
+            label="Dues outstanding"
+            value={formatCurrency(stats?.pendingAmount ?? 0)}
+            sub={`${stats?.pendingFeeVouchers ?? 0} unpaid vouchers`}
+            icon={<Receipt />}
+            color="#ef6c00"
+            onClick={() => router.push("/fees/vouchers")}
+          />
+          <Kpi
+            loading={loading}
+            label="Students"
+            value={(stats?.activeStudents ?? 0).toLocaleString()}
+            sub={stats?.newAdmissions ? `${stats.newAdmissions} new this month` : `${stats?.totalStudents ?? 0} on record`}
+            icon={<Groups />}
+            color="#6a1b9a"
+            onClick={() => router.push("/students")}
+          />
+        </Grid>
+
+        <Grid container spacing={2.5}>
+          {/* Collection chart */}
           <Grid size={{ xs: 12, lg: 8 }}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <Box
-                sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}
-              >
-                <Typography variant="h6" sx={{ color: "#1a237e" }}>
-                  Recent Fee Vouchers
-                </Typography>
-                <Button size="small" onClick={() => router.push("/fees")}>
-                  View All
-                </Button>
+            <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+              <Header title="Fee collection" sub="Last 12 months" action={trend !== null ? <TrendChip trend={trend} /> : undefined} />
+              <Box sx={{ height: 280, mt: 1 }}>
+                {loading ? (
+                  <Skeleton variant="rounded" height={280} sx={{ borderRadius: "12px" }} />
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={chartData} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={BRAND.sky} stopOpacity={0.35} />
+                          <stop offset="100%" stopColor={BRAND.sky} stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,.06)" />
+                      <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(d: string) => d.split(" ")[0]} />
+                      <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(v: number) => (v >= 100_000 ? `${+(v / 100_000).toFixed(1)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+                      <ChartTip
+                        formatter={(v) => [formatCurrency(Number(v)), "Collected"]}
+                        contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 8px 24px rgba(0,0,0,.08)" }}
+                      />
+                      <Area type="monotone" dataKey="amount" stroke={BRAND.blue} strokeWidth={2.5} fill="url(#fill)" activeDot={{ r: 5 }} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                )}
               </Box>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Voucher #</TableCell>
-                      <TableCell>Student</TableCell>
-                      <TableCell align="right">Amount</TableCell>
-                      <TableCell>Status</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(stats?.recentVouchers || [])
-                      .slice(0, 5)
-                      .map((voucher: any) => (
-                        <TableRow
-                          key={voucher.id}
-                          hover
-                          sx={{ cursor: "pointer" }}
-                          onClick={() =>
-                            router.push(`/students/${voucher.studentId}`)
-                          }
-                        >
-                          <TableCell>{voucher.voucherNo}</TableCell>
-                          <TableCell>
-                            {voucher.student?.firstName}{" "}
-                            {voucher.student?.lastName}
-                          </TableCell>
-                          <TableCell align="right">
-                            {formatCurrency(voucher.totalAmount)}
-                          </TableCell>
-                          <TableCell>
-                            <Chip
-                              label={voucher.status}
-                              size="small"
-                              color={
-                                voucher.status === "PAID"
-                                  ? "success"
-                                  : voucher.status === "PARTIAL"
-                                  ? "warning"
-                                  : "error"
-                              }
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    {(!stats?.recentVouchers ||
-                      stats.recentVouchers.length === 0) && (
-                      <TableRow>
-                        <TableCell colSpan={4} align="center">
-                          No vouchers yet
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
             </Paper>
           </Grid>
 
-          {/* Recent Payments Table */}
-          <Grid size={{ xs: 12, lg: 4 }}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <Box
-                sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}
-              >
-                <Typography variant="h6" sx={{ color: "#1a237e" }}>
-                  Recent Payments
-                </Typography>
+          {/* Attendance today */}
+          <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+            <AttendanceCard loading={loading} a={attendance} pct={stats?.attendancePercentage ?? 0} onOpen={() => router.push("/attendance")} />
+          </Grid>
+
+          {/* Finance this month */}
+          {finance && (
+            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+              <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+                <Header title="This month's money" sub="Fees in, spending out" onOpen={() => router.push("/finance")} />
+                <Stack spacing={1.75} sx={{ mt: 2 }}>
+                  <MoneyBar label="Fees collected" value={finance.income} max={Math.max(finance.income, finance.totalSpending, 1)} color="#2e7d32" />
+                  <MoneyBar
+                    label="Spending"
+                    value={finance.totalSpending}
+                    max={Math.max(finance.income, finance.totalSpending, 1)}
+                    color="#c62828"
+                    hint={finance.salaries > 0 ? `${formatCurrency(finance.expenses)} expenses + ${formatCurrency(finance.salaries)} salaries` : undefined}
+                  />
+                </Stack>
+                <Box
+                  sx={{
+                    mt: 2.5,
+                    p: 1.75,
+                    borderRadius: "12px",
+                    bgcolor: alpha(finance.net >= 0 ? "#1565c0" : "#e65100", 0.08),
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Typography variant="body2" fontWeight={700} color="text.secondary">
+                    {finance.net >= 0 ? "Surplus" : "Deficit"}
+                  </Typography>
+                  <Typography variant="h6" fontWeight={800} sx={{ color: finance.net >= 0 ? "#1565c0" : "#e65100" }}>
+                    {formatCurrency(finance.net)}
+                  </Typography>
+                </Box>
+              </Paper>
+            </Grid>
+          )}
+
+          {/* Class strength */}
+          <Grid size={{ xs: 12, md: 6, lg: 8 }}>
+            <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+              <Header title="Students per class" sub={`${stats?.totalClasses ?? 0} classes, ${stats?.totalSections ?? 0} sections`} onOpen={() => router.push("/classes")} />
+              <Box sx={{ height: 240, mt: 1 }}>
+                {loading ? (
+                  <Skeleton variant="rounded" height={240} sx={{ borderRadius: "12px" }} />
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={strength} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,.06)" />
+                      <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11, fill: "#64748b" }} tickFormatter={(n: string) => n.replace(/^Class\s+/i, "")} />
+                      <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} />
+                      <ChartTip cursor={{ fill: alpha(BRAND.blue, 0.06) }} formatter={(v) => [v, "Students"]} contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
+                      <Bar dataKey="students" radius={[6, 6, 0, 0]} maxBarSize={36}>
+                        {strength.map((_, i) => (
+                          <Cell key={i} fill={i % 2 ? BRAND.sky : BRAND.blue} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </Box>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Receipt #</TableCell>
-                      <TableCell>Student</TableCell>
-                      <TableCell align="right">Amount</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {recentPayments.length > 0 ? (
-                      recentPayments.slice(0, 5).map((payment) => (
-                        <TableRow key={payment.id} hover>
-                          <TableCell>{payment.receiptNo}</TableCell>
-                          <TableCell>
-                            {payment.student?.firstName}{" "}
-                            {payment.student?.lastName}
-                          </TableCell>
-                          <TableCell
-                            align="right"
-                            sx={{ color: "success.main", fontWeight: 500 }}
-                          >
-                            {formatCurrency(payment.amount)}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center">
-                          No recent payments
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
             </Paper>
           </Grid>
+
+          {/* At a glance */}
+          {!finance && (
+            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+              <Glance stats={stats} loading={loading} go={(p) => router.push(p)} />
+            </Grid>
+          )}
+
+          {/* Recent payments */}
+          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }}>
+            <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+              <Header title="Latest receipts" sub="Fees received" onOpen={() => router.push("/fees/payments")} />
+              <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+                {loading
+                  ? [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={48} sx={{ borderRadius: "12px" }} />)
+                  : recentPayments.slice(0, 6).map((p) => {
+                      const name = `${p.student?.firstName ?? ""} ${p.student?.lastName ?? ""}`.trim();
+                      return (
+                        <Row
+                          key={p.id}
+                          avatar={initials(name)}
+                          color={colorFor(name)}
+                          title={name || "Student"}
+                          sub={`${p.receiptNo} · ${new Date(p.paymentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+                          right={<Typography fontWeight={800} color="success.main">{formatCurrency(p.amount)}</Typography>}
+                          onClick={() => p.student?.id && router.push(`/students/${p.student.id}`)}
+                        />
+                      );
+                    })}
+                {!loading && recentPayments.length === 0 && <Empty text="No payments yet" />}
+              </Stack>
+            </Paper>
+          </Grid>
+
+          {/* Recent vouchers */}
+          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }}>
+            <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+              <Header title="Latest vouchers" sub="Fee vouchers issued" onOpen={() => router.push("/fees/vouchers")} />
+              <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+                {loading
+                  ? [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rounded" height={48} sx={{ borderRadius: "12px" }} />)
+                  : (stats?.recentVouchers ?? []).slice(0, 6).map((v) => {
+                      const name = `${v.student?.firstName ?? ""} ${v.student?.lastName ?? ""}`.trim();
+                      const col = v.status === "PAID" ? "#2e7d32" : v.status === "PARTIAL" ? "#ef6c00" : "#c62828";
+                      return (
+                        <Row
+                          key={v.id}
+                          avatar={initials(name)}
+                          color={colorFor(name)}
+                          title={name || "Student"}
+                          sub={`${v.voucherNo} · ${formatCurrency(v.totalAmount)}`}
+                          right={<Chip size="small" label={v.status === "PAID" ? "Paid" : v.status === "PARTIAL" ? "Partly paid" : "Unpaid"} sx={{ fontWeight: 700, bgcolor: alpha(col, 0.1), color: col }} />}
+                          onClick={() => router.push(`/students/${v.studentId}`)}
+                        />
+                      );
+                    })}
+                {!loading && !(stats?.recentVouchers ?? []).length && <Empty text="No vouchers yet" />}
+              </Stack>
+            </Paper>
+          </Grid>
+
+          {/* At a glance (with finance shown, it goes here) */}
+          {finance && (
+            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+              <Glance stats={stats} loading={loading} go={(p) => router.push(p)} />
+            </Grid>
+          )}
         </Grid>
       </Box>
     </MainLayout>
+  );
+}
+
+// ---------------------------------------------------------------- pieces
+
+function Kpi(p: {
+  loading: boolean;
+  label: string;
+  value: string;
+  sub: string;
+  subColor?: string;
+  subIcon?: React.ReactNode;
+  icon: React.ReactNode;
+  color: string;
+  onClick: () => void;
+}) {
+  return (
+    <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+      <ButtonBase
+        onClick={p.onClick}
+        sx={{
+          ...card,
+          width: "100%",
+          display: "block",
+          textAlign: "left",
+          p: 2.25,
+          bgcolor: "background.paper",
+          position: "relative",
+          overflow: "hidden",
+          transition: "box-shadow .2s, transform .2s",
+          "&:hover": { boxShadow: `0 12px 30px ${alpha(p.color, 0.15)}`, transform: "translateY(-2px)" },
+        }}
+      >
+        <Box sx={{ position: "absolute", right: -24, top: -24, width: 96, height: 96, borderRadius: "50%", bgcolor: alpha(p.color, 0.07) }} />
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1.5 }}>
+          <Avatar sx={{ width: 40, height: 40, borderRadius: "12px", bgcolor: alpha(p.color, 0.12), color: p.color }}>{p.icon}</Avatar>
+          <Typography variant="body2" color="text.secondary" fontWeight={700}>
+            {p.label}
+          </Typography>
+        </Box>
+        {p.loading ? (
+          <>
+            <Skeleton width="70%" height={36} />
+            <Skeleton width="50%" />
+          </>
+        ) : (
+          <>
+            <Typography variant="h5" fontWeight={800} noWrap sx={{ letterSpacing: -0.3 }}>
+              {p.value}
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 0.25, color: p.subColor ?? "text.secondary", display: "flex", alignItems: "center", gap: 0.5, fontWeight: p.subColor ? 700 : 400 }} noWrap>
+              {p.subIcon}
+              {p.sub}
+            </Typography>
+          </>
+        )}
+      </ButtonBase>
+    </Grid>
+  );
+}
+
+function Header({ title, sub, onOpen, action }: { title: string; sub?: string; onOpen?: () => void; action?: React.ReactNode }) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography fontWeight={800} sx={{ fontSize: 17 }}>
+          {title}
+        </Typography>
+        {sub && (
+          <Typography variant="body2" color="text.secondary">
+            {sub}
+          </Typography>
+        )}
+      </Box>
+      {action}
+      {onOpen && (
+        <Button size="small" endIcon={<ArrowForward sx={{ fontSize: 16 }} />} onClick={onOpen} sx={{ borderRadius: "10px", textTransform: "none", fontWeight: 700 }}>
+          Open
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+function TrendChip({ trend }: { trend: number }) {
+  const up = trend >= 0;
+  const col = up ? "#2e7d32" : "#c62828";
+  return (
+    <Chip
+      size="small"
+      icon={up ? <TrendingUp /> : <TrendingDown />}
+      label={`${up ? "+" : ""}${trend}% this month`}
+      sx={{ fontWeight: 700, bgcolor: alpha(col, 0.1), color: col, "& .MuiChip-icon": { color: col } }}
+    />
+  );
+}
+
+function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Attendance | null; pct: number; onOpen: () => void }) {
+  const parts = useMemo(
+    () =>
+      a
+        ? [
+            { name: "Present", value: a.present, color: "#2e7d32" },
+            { name: "Late", value: a.late, color: "#f9a825" },
+            { name: "Leave", value: a.leave + a.halfDay, color: "#1565c0" },
+            { name: "Absent", value: a.absent, color: "#c62828" },
+          ]
+        : [],
+    [a]
+  );
+  const marked = (a?.total ?? 0) > 0;
+  return (
+    <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+      <Header title="Attendance today" sub={marked ? `${a!.total} students marked` : "Not marked yet"} onOpen={onOpen} />
+      {loading ? (
+        <Skeleton variant="circular" width={180} height={180} sx={{ mx: "auto", mt: 3 }} />
+      ) : marked ? (
+        <>
+          <Box sx={{ position: "relative", height: 200, mt: 1 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={parts} dataKey="value" innerRadius={62} outerRadius={86} paddingAngle={2} stroke="none" startAngle={90} endAngle={-270}>
+                  {parts.map((p) => (
+                    <Cell key={p.name} fill={p.color} />
+                  ))}
+                </Pie>
+                <ChartTip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
+              </PieChart>
+            </ResponsiveContainer>
+            <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}>
+              <Box sx={{ textAlign: "center" }}>
+                <Typography variant="h4" fontWeight={800}>
+                  {pct}%
+                </Typography>
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                  present
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+          <Grid container spacing={1}>
+            {parts.map((p) => (
+              <Grid key={p.name} size={6}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <Box sx={{ width: 10, height: 10, borderRadius: "3px", bgcolor: p.color }} />
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+                    {p.name}
+                  </Typography>
+                  <Typography variant="body2" fontWeight={800}>
+                    {p.value}
+                  </Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </>
+      ) : (
+        <Box sx={{ textAlign: "center", py: 4 }}>
+          <Avatar sx={{ mx: "auto", mb: 1.5, width: 64, height: 64, bgcolor: alpha("#2e7d32", 0.1), color: "#2e7d32", borderRadius: "18px" }}>
+            <EventAvailable fontSize="large" />
+          </Avatar>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            Class teachers have not marked attendance yet today.
+          </Typography>
+          <Button variant="contained" onClick={onOpen} sx={{ borderRadius: "10px", textTransform: "none", fontWeight: 700, boxShadow: "none" }}>
+            Mark attendance
+          </Button>
+        </Box>
+      )}
+    </Paper>
+  );
+}
+
+function MoneyBar({ label, value, max, color, hint }: { label: string; value: number; max: number; color: string; hint?: string }) {
+  return (
+    <Box>
+      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.75 }}>
+        <Typography variant="body2" color="text.secondary" fontWeight={600}>
+          {label}
+        </Typography>
+        <Typography variant="body2" fontWeight={800}>
+          {formatCurrency(value)}
+        </Typography>
+      </Box>
+      <Box sx={{ height: 10, borderRadius: "6px", bgcolor: alpha(color, 0.1), overflow: "hidden" }}>
+        <Box sx={{ height: "100%", width: `${Math.max(2, (value / max) * 100)}%`, bgcolor: color, borderRadius: "6px", transition: "width .6s ease" }} />
+      </Box>
+      {hint && (
+        <Typography variant="caption" color="text.secondary">
+          {hint}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+function Glance({ stats, loading, go }: { stats: DashboardStats | null; loading: boolean; go: (p: string) => void }) {
+  const items = [
+    { label: "Teachers", value: stats?.totalTeachers ?? 0, icon: <School />, color: "#00897b", path: "/teachers" },
+    { label: "Classes", value: stats?.totalClasses ?? 0, sub: `${stats?.totalSections ?? 0} sections`, icon: <ClassIcon />, color: "#1565c0", path: "/classes" },
+    { label: "Complaints waiting", value: stats?.pendingComplaints ?? 0, icon: <ReportProblem />, color: stats?.pendingComplaints ? "#c62828" : "#2e7d32", path: "/complaints" },
+    { label: "Unpaid vouchers", value: stats?.pendingFeeVouchers ?? 0, icon: <Receipt />, color: "#ef6c00", path: "/fees/vouchers" },
+  ];
+  return (
+    <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
+      <Header title="School at a glance" />
+      <Grid container spacing={1.5} sx={{ mt: 0.5 }}>
+        {items.map((i) => (
+          <Grid key={i.label} size={6}>
+            <ButtonBase
+              onClick={() => go(i.path)}
+              sx={{ width: "100%", display: "block", textAlign: "left", p: 1.5, borderRadius: "14px", bgcolor: alpha(i.color, 0.06), "&:hover": { bgcolor: alpha(i.color, 0.11) } }}
+            >
+              <Avatar sx={{ width: 34, height: 34, borderRadius: "10px", bgcolor: alpha(i.color, 0.14), color: i.color, mb: 1 }}>{i.icon}</Avatar>
+              {loading ? <Skeleton width={40} height={30} /> : <Typography variant="h6" fontWeight={800} lineHeight={1.2}>{i.value}</Typography>}
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                {i.label}
+                {i.sub ? ` · ${i.sub}` : ""}
+              </Typography>
+            </ButtonBase>
+          </Grid>
+        ))}
+      </Grid>
+    </Paper>
+  );
+}
+
+function Row(p: { avatar: string; color: string; title: string; sub: string; right: React.ReactNode; onClick?: () => void }) {
+  return (
+    <ButtonBase onClick={p.onClick} sx={{ width: "100%", display: "flex", alignItems: "center", gap: 1.5, p: 1, borderRadius: "12px", textAlign: "left", "&:hover": { bgcolor: "action.hover" } }}>
+      <Avatar sx={{ width: 36, height: 36, fontSize: 13, fontWeight: 700, bgcolor: alpha(p.color, 0.14), color: p.color }}>{p.avatar || "?"}</Avatar>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={700} noWrap>
+          {p.title}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
+          {p.sub}
+        </Typography>
+      </Box>
+      {p.right}
+    </ButtonBase>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+      {text}
+    </Typography>
   );
 }

@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
                 lastName: true,
               },
             },
+            _count: { select: { students: true } },
           },
         },
         subjects: {
@@ -49,6 +50,10 @@ export async function GET(request: NextRequest) {
           include: {
             subject: true,
           },
+        },
+        teacherSubjects: {
+          where: { isActive: true, teacher: { isActive: true } },
+          select: { subjectId: true, teacher: { select: { id: true, firstName: true, lastName: true } } },
         },
         _count: {
           select: {
@@ -60,9 +65,13 @@ export async function GET(request: NextRequest) {
     });
 
     // Transform subjects to flatten the structure
-    const transformedClasses = classes.map((cls) => ({
+    const transformedClasses = classes.map(({ teacherSubjects, ...cls }) => ({
       ...cls,
-      subjects: cls.subjects.map((cs) => cs.subject),
+      // Who teaches each subject of this class (Teachers page or the class's Subjects)
+      subjectTeachers: teacherSubjects.map((ts) => ({ subjectId: ts.subjectId, teacher: ts.teacher })),
+      // Which section each subject is for (null = whole class)
+      subjectLinks: cls.subjects.map((cs) => ({ subjectId: cs.subjectId, sectionId: cs.sectionId, isOptional: cs.isOptional })),
+      subjects: [...new Map(cls.subjects.map((cs) => [cs.subject.id, cs.subject])).values()],
       // The Classes page calls the class's order "grade"
       grade: cls.displayOrder,
     }));

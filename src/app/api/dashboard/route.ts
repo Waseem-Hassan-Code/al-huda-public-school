@@ -188,6 +188,27 @@ export async function GET(request: NextRequest) {
         ? Math.round((presentToday / totalAttendanceToday) * 100)
         : 0;
 
+    // Today's attendance by status, students per class, admissions this month
+    const countOf = (st: string) => (attendanceToday as any[]).find((a) => a.status === st)?._count || 0;
+    const attendanceBreakdown = {
+      present: countOf("PRESENT"),
+      absent: countOf("ABSENT"),
+      late: countOf("LATE"),
+      leave: countOf("LEAVE"),
+      halfDay: countOf("HALF_DAY"),
+      total: totalAttendanceToday,
+    };
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const [strength, newAdmissions] = await Promise.all([
+      prisma.class.findMany({
+        where: { isActive: true },
+        orderBy: { displayOrder: "asc" },
+        select: { name: true, _count: { select: { students: { where: { status: "ACTIVE" } } } } },
+      }),
+      prisma.student.count({ where: { admissionDate: { gte: monthStart } } }),
+    ]);
+    const classStrength = strength.map((c) => ({ name: c.name, students: c._count.students }));
+
     // Generate last 12 months for chart
     const last12Months = [];
     const monthNames = [
@@ -254,7 +275,10 @@ export async function GET(request: NextRequest) {
         attendancePercentage,
         pendingComplaints,
         recentVouchers,
+        newAdmissions,
       },
+      attendanceBreakdown,
+      classStrength,
       recentPayments: recentPayments.map((p: any) => ({
         id: p.id,
         amount: p.amount,

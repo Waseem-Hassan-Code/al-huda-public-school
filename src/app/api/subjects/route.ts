@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { setSubjectClasses } from "@/lib/class-subjects";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { syncSubjectsToFirebase } from "@/lib/firebase";
@@ -62,7 +63,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       subjects: subjects.map((s) => ({
         ...s,
-        classes: s.classSubjects.map((cs) => cs.class),
+        // A subject taught in some sections of a class has a row per section: list the class once
+        classes: [...new Map(s.classSubjects.map((cs) => [cs.class.id, cs.class])).values()],
         teachers: s.teacherSubjects.map((ts) => ts.teacher),
       })),
       pagination: {
@@ -226,20 +228,8 @@ export async function PUT(request: NextRequest) {
 
     // Update class associations if classIds provided
     if (classIds !== undefined) {
-      // Remove existing associations
-      await prisma.classSubject.deleteMany({
-        where: { subjectId: id },
-      });
-
-      // Create new associations
-      if (classIds.length > 0) {
-        await prisma.classSubject.createMany({
-          data: classIds.map((classId: string) => ({
-            classId,
-            subjectId: id,
-          })),
-        });
-      }
+      // Only classes added or removed change; section choices and settings stay
+      await setSubjectClasses(id, Array.isArray(classIds) ? classIds : []);
     }
 
     // Fetch updated subject with relations
