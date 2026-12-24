@@ -1,5 +1,6 @@
 // Super admin (Al-Huda's own web app, CAMPUSLY_LICENSE=owner): approves schools,
 // records their payments and locks schools that have not paid.
+import { randomBytes } from "node:crypto";
 import { DEFAULT_GRACE_DAYS, addMonths, today } from "./config";
 import { FirestoreError, adminAdd, adminGet, adminList, adminPatch } from "./firestore";
 import { phaseOf, type License } from "./phase";
@@ -28,6 +29,39 @@ async function find(id: string): Promise<License> {
   const l = (await adminGet(`licenses/${id}`)) as unknown as License | null;
   if (!l) throw new FirestoreError("School not found", 404);
   return l;
+}
+
+/**
+ * A school added by the super admin. Its id is the access key the school types
+ * into its web app once (32 characters, private to the school).
+ */
+export async function createSchool(
+  o: { schoolName: string; city: string; contactName: string; phone: string; email?: string; students?: number; monthlyFee: number; paidUntil: string; graceDays?: number },
+  by: string
+) {
+  const id = randomBytes(24).toString("base64url");
+  const now = new Date().toISOString();
+  await adminPatch(
+    `licenses/${id}`,
+    {
+      status: "ACTIVE",
+      schoolName: o.schoolName.slice(0, 120),
+      city: o.city.slice(0, 60),
+      contactName: o.contactName.slice(0, 80),
+      phone: o.phone.slice(0, 30),
+      email: (o.email ?? "").slice(0, 120),
+      students: o.students ?? 0,
+      monthlyFee: o.monthlyFee,
+      paidUntil: o.paidUntil,
+      graceDays: o.graceDays ?? DEFAULT_GRACE_DAYS,
+      requestedAt: now,
+      approvedAt: now,
+      approvedBy: by,
+      addedBy: "super admin",
+    },
+    true
+  );
+  return { id };
 }
 
 export async function approve(id: string, o: { monthlyFee: number; paidUntil: string; graceDays?: number }, by: string) {

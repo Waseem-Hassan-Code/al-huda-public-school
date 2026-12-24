@@ -54,7 +54,6 @@ import {
   MenuBook as AppLearningIcon,
   Payments as AppPaymentsIcon,
   CloudUpload as CloudSyncIcon,
-  AdminPanelSettings as SuperAdminIcon,
 } from "@mui/icons-material";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -62,7 +61,6 @@ import { useTranslation } from "react-i18next";
 import { useAppSelector, useAppDispatch } from "@/store";
 import { toggleExpandedMenu } from "@/store/uiSlice";
 import { hasPermission, Permission } from "@/lib/permissions";
-import { useLicense } from "./useLicense";
 import UserAvatar from "@/components/common/UserAvatar";
 
 const drawerWidth = 280;
@@ -117,7 +115,6 @@ export default function Sidebar() {
   const { t } = useTranslation("common");
   const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector((state) => state.ui as UIState);
   const { user } = useAppSelector((state) => state.auth as AuthState);
-  const license = useLicense();
   const [animate] = React.useState(() => !introPlayed);
   React.useEffect(() => {
     introPlayed = true;
@@ -204,8 +201,6 @@ export default function Sidebar() {
     { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
     { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT },
     { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
-    // Al-Huda's own web app only (CAMPUSLY_LICENSE=owner), for the SUPER_ADMIN user
-    ...(license?.isSuperAdmin ? [{ text: "Super Admin", icon: <SuperAdminIcon />, path: "/super-admin" }] : []),
     {
       text: t("common.settings"),
       icon: <SettingsIcon />,

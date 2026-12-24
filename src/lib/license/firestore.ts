@@ -86,6 +86,7 @@ async function request(url: string, init: RequestInit & { token?: string } = {})
 }
 
 function base(projectId = FIREBASE_PROJECT_ID) {
+  if (!projectId) throw new FirestoreError("Licences are not set up: add LICENSE_FIREBASE_PROJECT_ID and LICENSE_FIREBASE_API_KEY to .env", 500);
   return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
 }
 const keyParam = () => `key=${encodeURIComponent(FIREBASE_API_KEY)}`;
@@ -180,6 +181,10 @@ async function adminToken(sa: ServiceAccount): Promise<string> {
 
 async function admin() {
   const sa = serviceAccount();
+  // The service account must belong to the licence project
+  if (FIREBASE_PROJECT_ID && sa.project_id && sa.project_id !== FIREBASE_PROJECT_ID) {
+    throw new FirestoreError(`The service account file is for project "${sa.project_id}", but LICENSE_FIREBASE_PROJECT_ID is "${FIREBASE_PROJECT_ID}"`, 500);
+  }
   return { token: await adminToken(sa), root: base(sa.project_id || FIREBASE_PROJECT_ID) };
 }
 

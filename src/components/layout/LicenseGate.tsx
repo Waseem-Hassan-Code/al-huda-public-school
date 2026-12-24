@@ -61,6 +61,7 @@ export default function LicenseGate({ active, children }: { active: boolean; chi
 function Blocked({ lic }: { lic: LicenseInfo }) {
   const [form, setForm] = useState({ schoolName: "", city: "", contactName: "", phone: "", email: "", students: "" });
   const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState("");
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   const post = async (body: object) => {
@@ -130,6 +131,25 @@ function Blocked({ lic }: { lic: LicenseInfo }) {
         <Button type="submit" variant="contained" disabled={busy} sx={{ gridColumn: { sm: "1 / -1" }, borderRadius: "10px", fontWeight: 700, py: 1.1 }}>
           {busy ? <CircularProgress size={20} color="inherit" /> : "Send request"}
         </Button>
+      </Box>
+      <Box sx={{ mt: 3, pt: 2.5, borderTop: "1px solid rgba(13,42,92,0.08)" }}>
+        <Typography sx={{ fontWeight: 700, color: "#0d2a5c", mb: 0.5 }}>I have an access key</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          If Campusly has already set up your school, enter the access key you received.
+        </Typography>
+        <Box
+          component="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void post({ action: "activate", key }).then((d) => d && toast.success("Access key accepted"));
+          }}
+          sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}
+        >
+          <TextField size="small" required label="Access key" value={key} onChange={(e) => setKey(e.target.value)} sx={{ flex: "1 1 260px" }} inputProps={{ style: { fontFamily: "monospace" } }} />
+          <Button type="submit" variant="outlined" disabled={busy} sx={{ borderRadius: "10px", fontWeight: 700 }}>
+            Use key
+          </Button>
+        </Box>
       </Box>
     </Paper>
   );

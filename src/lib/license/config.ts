@@ -14,9 +14,12 @@ export function licenseMode(): LicenseMode {
   return v === "owner" || v === "client" ? v : "off";
 }
 
-// Same Firebase project the old mobile app uses (values match src/lib/firebase.ts)
-export const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "alhuda-public-school";
-export const FIREBASE_API_KEY = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyD0yFNJjGW80jZY2BcEB7c_n9qo4tlKLkU";
+// Campusly's own Firebase project for licences (not the old mobile app's project).
+// .env: LICENSE_FIREBASE_PROJECT_ID and LICENSE_FIREBASE_API_KEY (Firebase console >
+// Project settings > General > Your apps > Web app). The super admin also needs the
+// project's service account file (FIREBASE_SERVICE_ACCOUNT_FILE).
+export const FIREBASE_PROJECT_ID = process.env.LICENSE_FIREBASE_PROJECT_ID || "";
+export const FIREBASE_API_KEY = process.env.LICENSE_FIREBASE_API_KEY || "";
 
 /** Days after the paid-until date before the school becomes read-only (unless set per school). */
 export const DEFAULT_GRACE_DAYS = 7;

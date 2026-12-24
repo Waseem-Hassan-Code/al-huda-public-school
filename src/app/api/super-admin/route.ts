@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { licenseMode, today } from "@/lib/license/config";
 import * as owner from "@/lib/license/owner";
+import { superAdminSession } from "@/lib/license/super-auth";
 
 export const dynamic = "force-dynamic";
 
+// Signed in to the super admin portal (its own sign-in, not a school user)
 async function superAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (licenseMode() !== "owner") return { error: NextResponse.json({ error: "Super admin is only on Al-Huda's own web app (CAMPUSLY_LICENSE=owner)" }, { status: 404 }) };
-  if ((session.user as { role?: string }).role !== "SUPER_ADMIN") return { error: NextResponse.json({ error: "Only the super admin can do this" }, { status: 403 }) };
-  return { by: session.user?.name || session.user?.email || "super admin" };
+  if (licenseMode() !== "owner") return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  const session = await superAdminSession();
+  if (!session) return { error: NextResponse.json({ error: "Please sign in" }, { status: 401 }) };
+  return { by: session.email };
 }
 const fail = (e: unknown) =>
   NextResponse.json({ error: (e as Error).message || "Something went wrong" }, { status: (e as { status?: number }).status ?? 500 });
@@ -38,6 +37,29 @@ export async function POST(request: NextRequest) {
   const id = String(b.id ?? "");
   try {
     switch (b.action) {
+      case "create": {
+        const fee = num(b.monthlyFee);
+        const str = (k: string) => String(b[k] ?? "").trim();
+        if (!str("schoolName") || !str("city") || !str("contactName") || !str("phone")) {
+          return NextResponse.json({ error: "Enter the school name, city, contact person and phone" }, { status: 400 });
+        }
+        if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
+        const created = await owner.createSchool(
+          {
+            schoolName: str("schoolName"),
+            city: str("city"),
+            contactName: str("contactName"),
+            phone: str("phone"),
+            email: str("email"),
+            students: num(b.students) ?? 0,
+            monthlyFee: fee,
+            paidUntil: b.paidUntil,
+            graceDays: num(b.graceDays),
+          },
+          a.by
+        );
+        return NextResponse.json({ ok: true, id: created.id });
+      }
       case "approve": {
         const fee = num(b.monthlyFee);
         if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });

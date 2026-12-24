@@ -127,6 +127,21 @@ export async function requestAccess(r: AccessRequest) {
   return refresh();
 }
 
+/** The school got an access key from the super admin (school added there directly). */
+export async function activateWithKey(key: string) {
+  const k = key.trim();
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(k)) throw new FirestoreError("That access key is not valid. Copy it again from the message you received.", 400);
+  const doc = (await publicGet(`licenses/${k}`)) as unknown as License | null;
+  if (!doc || doc.status === "REJECTED") throw new FirestoreError("No school found for this access key", 404);
+  const c = await load();
+  c.installId = k;
+  c.license = doc;
+  c.requested = false;
+  c.checkedAt = undefined;
+  await save(c);
+  return refresh();
+}
+
 export async function status() {
   let c = await load();
   const stale = !c.checkedAt || Date.now() - Date.parse(c.checkedAt) > CHECK_HOURS * 3600_000;

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Avatar, Box, Chip, CircularProgress, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { Payments as PaymentsIcon } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import AppServiceError from "@/components/AppServiceError";
 
 interface Row {
   id: string;
@@ -67,7 +68,7 @@ export default function AppPaymentsPage() {
             </Box>
           </Box>
         </Paper>
-        {error && <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>{error}</Alert>}
+        {error && <AppServiceError error={error} onRetry={load} />}
         {problems.length > 0 && (
           <Alert severity="warning" sx={{ mb: 2, borderRadius: "14px" }}>
             {problems.length} payment(s) reached the school&apos;s JazzCash account but could not be added to the ledger by themselves. Add them by hand in Fees

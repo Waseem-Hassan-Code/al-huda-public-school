@@ -8,6 +8,7 @@ import { Alert, Avatar, Box, Button, Chip, CircularProgress, FormControlLabel, P
 import { Hub as NetworkIcon, Save as SaveIcon } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import AppServiceError from "@/components/AppServiceError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
 
@@ -118,7 +119,7 @@ export default function AppNetworkPage() {
           </Box>
         </Paper>
 
-        {error && <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>{error}</Alert>}
+        {error && <AppServiceError error={error} onRetry={load} />}
         {!data && !error && (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />

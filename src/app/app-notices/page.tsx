@@ -30,6 +30,7 @@ import {
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import AppServiceError from "@/components/AppServiceError";
 
 interface Notice {
   id: string;
@@ -171,7 +172,7 @@ export default function AppNoticesPage() {
           </Box>
         </Paper>
 
-        {error && <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>{error}</Alert>}
+        {error && <AppServiceError error={error} onRetry={load} />}
         {!data && !error && (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />

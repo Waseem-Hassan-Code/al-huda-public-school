@@ -68,8 +68,9 @@ export function AcademicSessionProvider({ children }: { children: React.ReactNod
     }
   }, []);
 
+  // Not on the super admin portal, which loads nothing of the school's
   useEffect(() => {
-    if (status === "authenticated") void refreshSessions();
+    if (status === "authenticated" && !window.location.pathname.startsWith("/super-admin")) void refreshSessions();
   }, [status, refreshSessions]);
 
   const selectSession = useCallback((id: string | null) => {

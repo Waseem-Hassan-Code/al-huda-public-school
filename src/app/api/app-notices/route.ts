@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission } from "@/lib/permissions";
-import { campusly, campuslyJson, CAMPUSLY_SCHOOL_CODE } from "@/lib/campusly";
+import { campusly, campuslyConfigured, campuslyJson, CAMPUSLY_SCHOOL_CODE } from "@/lib/campusly";
+import { APP_SERVICE_DOWN, APP_SERVICE_NOT_SET_UP } from "@/lib/app-service-messages";
 
 async function guard() {
   const session = await getServerSession(authOptions);
@@ -27,7 +28,7 @@ export async function GET() {
     prisma.class.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
   ]);
   if (!notices || !events) {
-    return NextResponse.json({ error: "Could not reach the mobile app server. Is the Campusly API running?" }, { status: 502 });
+    return NextResponse.json({ error: campuslyConfigured() ? APP_SERVICE_DOWN : APP_SERVICE_NOT_SET_UP }, { status: campuslyConfigured() ? 502 : 503 });
   }
   return NextResponse.json({ notices, events, stats: stats ?? {}, classes });
 }

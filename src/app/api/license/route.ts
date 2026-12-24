@@ -35,6 +35,14 @@ export async function POST(request: NextRequest) {
       await lic.refresh();
       return NextResponse.json(await lic.status());
     }
+    if (b.action === "activate") {
+      const role = (session.user as { role?: string }).role;
+      if (role !== "SUPER_ADMIN" && role !== "ADMIN" && role !== "PRINCIPAL") {
+        return NextResponse.json({ error: "Ask the school's admin or principal to enter the access key" }, { status: 403 });
+      }
+      await lic.activateWithKey(String(b.key ?? ""));
+      return NextResponse.json(await lic.status());
+    }
     if (b.action === "request") {
       const role = (session.user as { role?: string }).role;
       if (role !== "SUPER_ADMIN" && role !== "ADMIN" && role !== "PRINCIPAL") {

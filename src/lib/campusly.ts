@@ -8,6 +8,7 @@
 //   CAMPUSLY_SCHOOL_CODE=AHPS
 
 import { NextResponse } from "next/server";
+import { APP_SERVICE_DOWN, APP_SERVICE_NOT_SET_UP } from "./app-service-messages";
 
 export const CAMPUSLY_SCHOOL_CODE = process.env.CAMPUSLY_SCHOOL_CODE || "AHPS";
 
@@ -19,7 +20,7 @@ export function campuslyConfigured(): boolean {
 export async function campusly(path: string, init?: { method?: string; body?: unknown }): Promise<NextResponse> {
   if (!campuslyConfigured()) {
     return NextResponse.json(
-      { error: "The mobile app server is not set up. Add CAMPUSLY_API_URL and CAMPUSLY_SERVICE_KEY to .env." },
+      { error: APP_SERVICE_NOT_SET_UP },
       { status: 503 }
     );
   }
@@ -35,12 +36,12 @@ export async function campusly(path: string, init?: { method?: string; body?: un
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
-      return NextResponse.json({ error: msg || "The mobile app server refused the request" }, { status: res.status });
+      return NextResponse.json({ error: msg || "The mobile app service could not complete this request" }, { status: res.status });
     }
     return NextResponse.json(data);
   } catch {
     return NextResponse.json(
-      { error: "Could not reach the mobile app server. Is the Campusly API running?" },
+      { error: APP_SERVICE_DOWN },
       { status: 502 }
     );
   }

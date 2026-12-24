@@ -36,6 +36,7 @@ import {
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import AppServiceError from "@/components/AppServiceError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
 
@@ -283,11 +284,7 @@ export default function AppAccessPage() {
           </Tooltip>
         </Box>
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>
-            {error}
-          </Alert>
-        )}
+        {error && <AppServiceError error={error} onRetry={load} />}
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
