@@ -17,8 +17,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Al-Huda Public School and College Meithakheil",
-  description: "Complete school management system for Al-Huda Public School and College Meithakheil",
+  title: process.env.MULTI_SCHOOL?.trim() === "1" ? "Campusly" : "Al-Huda Public School and College Meithakheil",
+  description: process.env.MULTI_SCHOOL?.trim() === "1" ? "Campusly school management" : "Complete school management system for Al-Huda Public School and College Meithakheil",
   icons: {
     icon: [
       { url: "/api/school-logo?round=1", type: "image/png" },

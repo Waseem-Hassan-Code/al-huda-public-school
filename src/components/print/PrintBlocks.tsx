@@ -1,4 +1,5 @@
 "use client";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 // Building blocks for 80 mm thermal printouts (receipts, balance statements,
 // vouchers). Tuned for thermal paper:
@@ -14,6 +15,9 @@ export const PRINT_FONT = 'Verdana, Tahoma, "DejaVu Sans", Arial, sans-serif';
 
 /** School logo beside the name, then the boxed title (e.g. FEE RECEIPT). */
 export function PrintHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  // The school's name from Settings (the desktop app swaps this line for its own)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const SCHOOL_NAME = useSchoolInfo().name;
   return (
     <Box sx={{ mb: "6px" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: "6px", pb: "5px", borderBottom: "2px solid #000" }}>

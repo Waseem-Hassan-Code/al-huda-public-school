@@ -1,3 +1,5 @@
+import { requestBrand } from "@/lib/web-brand-server";
+import { withSchoolCode } from "@/lib/web-brand";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -97,8 +99,9 @@ export async function POST(request: NextRequest) {
       });
       const year = new Date().getFullYear();
       const first = seq.value - students.length + 1;
+      const schoolCode = (await requestBrand()).code;
       numbers = Object.fromEntries(
-        students.map((s, i) => [s.id, `AHPS/${code}/${year}/${String(first + i).padStart(4, "0")}`])
+        students.map((s, i) => [s.id, withSchoolCode(`AHPS/${code}/${year}/${String(first + i).padStart(4, "0")}`, schoolCode)])
       );
       await logTransaction({
         action: "CREATE",

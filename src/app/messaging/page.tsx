@@ -1,4 +1,5 @@
 "use client";
+import { useBrand } from "@/hooks/useBrand";
 
 import { useState, useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
@@ -220,6 +221,7 @@ const MESSAGE_TEMPLATES = [
 ];
 
 export default function MessagingPage() {
+  const otherSchool = useBrand().otherName;
   const { data: session, status } = useSession();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -425,8 +427,10 @@ export default function MessagingPage() {
 
   // Apply template with student data
   const applyTemplate = (templateId: string) => {
-    const template = MESSAGE_TEMPLATES.find((t) => t.id === templateId);
-    if (!template) return;
+    const found = MESSAGE_TEMPLATES.find((t) => t.id === templateId);
+    if (!found) return;
+    // Another school in the online app signs with its own name
+    const template = otherSchool ? { ...found, message: found.message.replace(/ - Al-Huda Public School$/, ` - ${otherSchool}`) } : found;
 
     setSelectedTemplate(templateId);
     

@@ -1,4 +1,5 @@
 "use client";
+import { useBrand } from "@/hooks/useBrand";
 
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -167,6 +168,7 @@ interface Notification {
 }
 
 export default function Topbar() {
+  const brandInfo = useBrand();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { t, i18n } = useTranslation("common");
@@ -369,7 +371,7 @@ export default function Topbar() {
           <Box sx={{ ml: 1.5, display: { xs: "none", sm: "block" }, minWidth: 0 }}>
             <Box key={pathname} sx={{ animation: `${fadeDown} .35s ease both` }}>
               <Typography sx={{ fontWeight: 800, fontSize: "1.08rem", lineHeight: 1.2, color: "#fff" }} noWrap>
-                {crumbs.length ? crumbs[crumbs.length - 1] : "Al-Huda Public School and College Meithakheil"}
+                {crumbs.length ? crumbs[crumbs.length - 1] : brandInfo.otherName || "Al-Huda Public School and College Meithakheil"}
               </Typography>
               <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)" }} noWrap>
                 {crumbs.length > 1 ? crumbs.slice(0, -1).join("  ›  ") : today}

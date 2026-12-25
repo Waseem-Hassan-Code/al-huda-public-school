@@ -1,3 +1,6 @@
+import { requestBrand } from "@/lib/web-brand-server";
+const emailDomain = async () => studentEmailDomain((await requestBrand()).code);
+import { studentEmailDomain } from "@/lib/web-brand";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -34,7 +37,7 @@ export async function POST(request: NextRequest) {
     // Generate unique student email
     const safeFirstName = (firstName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const safeLastName = (lastName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    let generatedEmail = `${safeFirstName}.${safeLastName}@stdatalhuda.com`;
+    let generatedEmail = `${safeFirstName}.${safeLastName}@${await emailDomain()}`;
     let emailCounter = 1;
 
     while (true) {
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest) {
         select: { id: true },
       });
       if (!existingEmail) break;
-      generatedEmail = `${safeFirstName}.${safeLastName}${emailCounter}@stdatalhuda.com`;
+      generatedEmail = `${safeFirstName}.${safeLastName}${emailCounter}@${await emailDomain()}`;
       emailCounter++;
     }
 

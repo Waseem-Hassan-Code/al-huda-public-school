@@ -1,4 +1,6 @@
 "use client";
+import { useBrand } from "@/hooks/useBrand";
+import { withSchoolCode } from "@/lib/web-brand";
 
 // Experience letter for a teacher who is leaving: editable details on the left,
 // live A4 preview on the right, printed on the school letterhead.
@@ -69,6 +71,7 @@ export default function ExperienceLetterPage({ params }: { params: Promise<{ id:
   const [error, setError] = useState<string | null>(null);
 
   const [refNo, setRefNo] = useState("");
+  const schoolCode = useBrand().code;
   const [letterDate, setLetterDate] = useState(iso(new Date()));
   const [startDate, setStartDate] = useState("");
   const [leaveDate, setLeaveDate] = useState(iso(new Date()));
@@ -91,7 +94,7 @@ export default function ExperienceLetterPage({ params }: { params: Promise<{ id:
         setStartDate(iso(new Date(t.joiningDate)));
         setDesignation(t.designation || "Teacher");
         setSubjects((t.subjects ?? []).map((s: { subject: { name: string } }) => s.subject.name).join(", "));
-        setRefNo(`AHPS/EXP/${new Date().getFullYear()}/${t.employeeId}`);
+        setRefNo(withSchoolCode(`AHPS/EXP/${new Date().getFullYear()}/${t.employeeId}`, schoolCode));
         setMarkLeft(t.status !== "RESIGNED");
         const female = t.gender === "FEMALE";
         const he = female ? "She" : "He";

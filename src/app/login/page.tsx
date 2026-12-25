@@ -121,7 +121,18 @@ export default function LoginPage() {
           }}
         />
 
-        {/* Logo & Title */}
+        {/* Logo & Title: Campusly in the online app for every school */}
+        {MULTI_SCHOOL ? (
+          <Box sx={{ textAlign: "center", mb: 4, position: "relative" }}>
+            <Box component="img" src="/campusly-logo.png" alt="Campusly" sx={{ width: 88, height: 88, mx: "auto", mb: 2, display: "block", filter: "drop-shadow(0 10px 24px rgba(21,101,192,0.35))" }} />
+            <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: "-0.5px", color: "#0b1f47" }}>
+              Campusly
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Sign in to your school
+            </Typography>
+          </Box>
+        ) : (
         <Box sx={{ textAlign: "center", mb: 4, position: "relative" }}>
           <Box
             component="img"
@@ -154,6 +165,7 @@ export default function LoginPage() {
             {t("auth.loginSubtitle")}
           </Typography>
         </Box>
+        )}
 
         {/* Error Alert */}
         {error && (
@@ -271,6 +283,7 @@ export default function LoginPage() {
         {/* Demo credentials */}
         <Box
           sx={{
+            display: MULTI_SCHOOL ? "none" : undefined,
             mt: 3,
             p: 2,
             bgcolor: "#f5f7fa",

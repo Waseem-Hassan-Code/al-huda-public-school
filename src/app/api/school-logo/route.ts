@@ -1,3 +1,4 @@
+import { requestBrand } from "@/lib/web-brand-server";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
@@ -21,7 +22,10 @@ export async function GET(req: NextRequest) {
     return new NextResponse(new Uint8Array(Buffer.from(m[2], "base64")), { headers: { "Content-Type": m[1], "Cache-Control": "no-cache" } });
   }
   const q = req.nextUrl.searchParams;
-  const file = q.get("bw") ? "print-logo-bw.png" : q.get("round") ? "SchoolLogo.png" : "print-logo.png";
+  const home = (await requestBrand()).home;
+  const file = home
+    ? q.get("bw") ? "print-logo-bw.png" : q.get("round") ? "SchoolLogo.png" : "print-logo.png"
+    : q.get("bw") ? "campusly-print-bw.png" : q.get("round") ? "campusly-logo.png" : "campusly-print.png";
   const bytes = await readFile(join(process.cwd(), "public", file)).catch(() => null);
   if (!bytes) return NextResponse.json({ error: "No logo" }, { status: 404 });
   return new NextResponse(new Uint8Array(bytes), { headers: { "Content-Type": "image/png", "Cache-Control": "no-cache" } });

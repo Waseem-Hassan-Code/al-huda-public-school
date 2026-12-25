@@ -1,3 +1,6 @@
+import { requestBrand } from "@/lib/web-brand-server";
+const emailDomain = async () => studentEmailDomain((await requestBrand()).code);
+import { studentEmailDomain } from "@/lib/web-brand";
 // Bulk student import from Excel: column definitions, row checks and creation.
 // Every column is optional; a row only needs some name for the student.
 
@@ -363,9 +366,9 @@ export interface ImportResult {
 async function uniqueEmail(first: string, last: string): Promise<string> {
   const base =
     [first, last].map((s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "")).filter(Boolean).join(".") || "student";
-  let email = `${base}@stdatalhuda.com`;
+  let email = `${base}@${await emailDomain()}`;
   for (let i = 1; await prisma.student.findFirst({ where: { email }, select: { id: true } }); i++) {
-    email = `${base}${i}@stdatalhuda.com`;
+    email = `${base}${i}@${await emailDomain()}`;
   }
   return email;
 }

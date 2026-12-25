@@ -1,3 +1,6 @@
+import { requestBrand } from "@/lib/web-brand-server";
+const emailDomain = async () => studentEmailDomain((await requestBrand()).code);
+import { studentEmailDomain } from "@/lib/web-brand";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -392,7 +395,7 @@ export async function POST(request: NextRequest) {
     const safeFirstName = (firstName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const safeLastName = (lastName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const emailBase = [safeFirstName, safeLastName].filter(Boolean).join(".") || "student";
-    let generatedEmail = `${emailBase}@stdatalhuda.com`;
+    let generatedEmail = `${emailBase}@${await emailDomain()}`;
     let emailCounter = 1;
 
     while (true) {
@@ -401,7 +404,7 @@ export async function POST(request: NextRequest) {
         select: { id: true },
       });
       if (!existingEmail) break;
-      generatedEmail = `${emailBase}${emailCounter}@stdatalhuda.com`;
+      generatedEmail = `${emailBase}${emailCounter}@${await emailDomain()}`;
       emailCounter++;
     }
 

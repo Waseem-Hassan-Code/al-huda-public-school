@@ -1,8 +1,16 @@
+import { requestBrand } from "./web-brand-server";
+import { withSchoolCode } from "./web-brand";
 import { prisma } from "./prisma";
 import { takeCloudNumber } from "./cloud-sync/numbers";
 
-// Get next sequence value
-export async function getNextSequenceValue(
+// Get next sequence value (admission and staff numbers carry the school's own code online)
+export async function getNextSequenceValue(sequenceId: string, prefix?: string): Promise<string> {
+  const value = await sequenceValue(sequenceId, prefix);
+  if (sequenceId !== "student" && sequenceId !== "teacher") return value;
+  return withSchoolCode(value, (await requestBrand()).code);
+}
+
+async function sequenceValue(
   sequenceId: string,
   prefix?: string
 ): Promise<string> {

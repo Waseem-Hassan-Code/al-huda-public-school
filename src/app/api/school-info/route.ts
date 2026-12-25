@@ -1,3 +1,4 @@
+import { requestBrand } from "@/lib/web-brand-server";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -25,6 +26,19 @@ const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().sli
 
 async function read(): Promise<SchoolInfo> {
   const s = await prisma.schoolSettings.findFirst().catch(() => null);
+  // Another school in the online app: its own name until it fills in Settings, never Al-Huda's
+  const b = await requestBrand();
+  if (!b.home) {
+    return {
+      name: s?.schoolName?.trim() || b.name,
+      nameUrdu: s?.schoolNameUrdu?.trim() || "",
+      address: s?.address?.trim() || "",
+      city: s?.city ?? "",
+      phone: s?.phone ?? "",
+      email: s?.email ?? "",
+      website: s?.website ?? "",
+    };
+  }
   return {
     // A school that has not filled in Settings yet keeps the printed name it always had
     name: s?.schoolName?.trim() || SCHOOL.name,

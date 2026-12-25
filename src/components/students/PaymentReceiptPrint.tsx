@@ -1,4 +1,5 @@
 "use client";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 import { Box, Typography, Divider } from "@mui/material";
 
@@ -41,6 +42,7 @@ export default function PaymentReceiptPrint({
   payment,
   balanceRemaining,
 }: PaymentReceiptPrintProps) {
+  const schoolInfo = useSchoolInfo();
   const formatCurrency = (amount: number) => {
     return `Rs. ${amount.toLocaleString("en-PK", {
       minimumFractionDigits: 0,
@@ -177,7 +179,7 @@ export default function PaymentReceiptPrint({
             },
           }}
         >
-          Al-Huda Public School and College Meithakheil
+          {schoolInfo.name}
         </Typography>
 
         <Typography

@@ -1,4 +1,5 @@
 "use client";
+import { useBrand } from "@/hooks/useBrand";
 
 // App sidebar: school brand, grouped navigation with animated active marker,
 // smooth expand/collapse of sub-menus, and the signed-in user at the bottom.
@@ -112,6 +113,8 @@ interface AuthState {
 }
 
 export default function Sidebar() {
+  // Another school in the online app shows its own name (see lib/web-brand.ts)
+  const otherSchool = useBrand().otherName;
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useAppDispatch();
@@ -503,12 +506,21 @@ export default function Sidebar() {
         </Box>
         {!sidebarCollapsed && (
           <Box sx={{ minWidth: 0, flex: 1, animation: `${slideIn} .35s ease both` }}>
+            {otherSchool ? (
+              <>
+                <Typography sx={{ fontWeight: 800, fontSize: "1rem", lineHeight: 1.15, letterSpacing: "0.2px", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>{otherSchool}</Typography>
+                <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.25 }} noWrap>{"on Campusly"}</Typography>
+              </>
+            ) : (
+              <>
             <Typography sx={{ fontWeight: 800, fontSize: "1rem", lineHeight: 1.15, letterSpacing: "0.2px", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>
               Al-Huda
             </Typography>
             <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.25 }} noWrap>
               Public School &amp; College
             </Typography>
+              </>
+            )}
           </Box>
         )}
       </Box>

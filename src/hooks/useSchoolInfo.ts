@@ -1,4 +1,5 @@
 "use client";
+import { MULTI_SCHOOL_APP } from "@/lib/web-brand";
 
 // The school's name and details for printed pages, from Settings (the database).
 // Starts with the built-in details so a page never prints empty, then shows the
@@ -18,7 +19,11 @@ export interface SchoolInfo {
 
 export const SCHOOL_INFO_CHANGED = "school-info-changed";
 
-const fallback = (): SchoolInfo => ({ name: SCHOOL.name, nameUrdu: SCHOOL.nameUrdu, address: SCHOOL.address, city: "", phone: "", email: "", website: "" });
+// The online app for every school waits for the signed-in school's details instead
+const fallback = (): SchoolInfo =>
+  MULTI_SCHOOL_APP
+    ? { name: "", nameUrdu: "", address: "", city: "", phone: "", email: "", website: "" }
+    : { name: SCHOOL.name, nameUrdu: SCHOOL.nameUrdu, address: SCHOOL.address, city: "", phone: "", email: "", website: "" };
 
 let cached: SchoolInfo | null = null;
 let loading: Promise<SchoolInfo | null> | null = null;
