@@ -19,6 +19,7 @@ import {
   IconButton,
   InputAdornment,
   Paper,
+  Skeleton,
   Stack,
   Switch,
   Tab,
@@ -168,22 +169,12 @@ function PostCard({ post, actions, onPhoto }: { post: Post; actions: React.React
       {n > 0 && (
         <Box sx={{ display: "grid", gap: "3px", gridTemplateColumns: n === 1 ? "1fr" : "1fr 1fr", maxWidth: 620, px: 2.25 }}>
           {post.photos.map((ph, i) => (
-            <Box
+            <FeedPhoto
               key={ph.id}
-              component="img"
               src={photo(ph.url)}
-              alt=""
-              onClick={() => onPhoto(photo(ph.url))}
-              sx={{
-                width: "100%",
-                aspectRatio: n === 1 ? "4 / 3" : n === 3 && i === 0 ? "16 / 9" : "1 / 1",
-                gridColumn: n === 3 && i === 0 ? "1 / -1" : undefined,
-                objectFit: "cover",
-                borderRadius: "12px",
-                cursor: "zoom-in",
-                bgcolor: "action.hover",
-                display: "block",
-              }}
+              author={post.author.name}
+              onOpen={() => onPhoto(photo(ph.url))}
+              sx={{ aspectRatio: n === 1 ? "4 / 3" : n === 3 && i === 0 ? "16 / 9" : "1 / 1", gridColumn: n === 3 && i === 0 ? "1 / -1" : undefined }}
             />
           ))}
         </Box>
@@ -242,6 +233,69 @@ function PostCard({ post, actions, onPhoto }: { post: Post; actions: React.React
         {actions}
       </Stack>
     </Paper>
+  );
+}
+
+/**
+ * One photo: loads only when it comes near the screen, with a pulsing
+ * placeholder meanwhile; if it cannot load, the author's avatar shows instead.
+ */
+function FeedPhoto({ src, author, onOpen, sx }: { src: string; author: string; onOpen: () => void; sx: Record<string, unknown> }) {
+  const [state, setState] = useState<"loading" | "shown" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+  if (state === "failed") {
+    return (
+      <Box
+        onClick={() => {
+          setState("loading");
+          setAttempt((n) => n + 1);
+        }}
+        sx={{ ...sx, borderRadius: "12px", bgcolor: "action.hover", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, cursor: "pointer" }}
+      >
+        <Person name={author} size={48} />
+        <Typography variant="caption" color="text.secondary">
+          Photo could not load. Click to try again
+        </Typography>
+      </Box>
+    );
+  }
+  return (
+    <Box sx={{ ...sx, position: "relative", borderRadius: "12px", overflow: "hidden" }}>
+      {state === "loading" && <Skeleton variant="rectangular" animation="wave" sx={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />}
+      <Box
+        component="img"
+        src={attempt ? `${src}&r=${attempt}` : src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setState("shown")}
+        onError={() => setState("failed")}
+        onClick={onOpen}
+        sx={{ width: "100%", height: "100%", objectFit: "cover", cursor: "zoom-in", display: "block", opacity: state === "shown" ? 1 : 0, transition: "opacity .25s ease" }}
+      />
+    </Box>
+  );
+}
+
+/** Post-shaped placeholders while the feed loads */
+function PostSkeletons() {
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <Paper key={i} elevation={1} sx={{ mb: 2, p: 2.25 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Skeleton variant="circular" width={40} height={40} />
+            <Box sx={{ flex: 1 }}>
+              <Skeleton width="35%" />
+              <Skeleton width="22%" />
+            </Box>
+          </Stack>
+          <Skeleton sx={{ mt: 1.5 }} width="90%" />
+          <Skeleton width="65%" />
+          {i !== 1 && <Skeleton variant="rounded" height={220} sx={{ mt: 1.5, maxWidth: 620, borderRadius: "12px" }} />}
+        </Paper>
+      ))}
+    </>
   );
 }
 
@@ -402,8 +456,21 @@ export default function AppFeedPage() {
 
       {error && <AppServiceError error={error} onRetry={load} />}
       {!data && !error && (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-          <CircularProgress />
+        <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", lg: "340px minmax(0, 1fr)" }, alignItems: "start" }}>
+          <Paper elevation={1} sx={{ p: 2.5 }}>
+            <Skeleton width="40%" height={32} />
+            {[0, 1, 2].map((i) => (
+              <Box key={i} sx={{ py: 1.25 }}>
+                <Skeleton width="60%" />
+                <Skeleton width="85%" />
+              </Box>
+            ))}
+            <Skeleton variant="rounded" height={36} sx={{ mt: 2 }} />
+          </Paper>
+          <Box>
+            <Skeleton variant="rounded" height={48} sx={{ mb: 2 }} />
+            <PostSkeletons />
+          </Box>
         </Box>
       )}
 
