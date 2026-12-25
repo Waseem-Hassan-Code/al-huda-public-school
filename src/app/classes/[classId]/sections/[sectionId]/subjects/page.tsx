@@ -261,7 +261,7 @@ export default function SectionSubjectsPage({
           sx={{
             p: 3,
             mb: 3,
-            background: "linear-gradient(135deg, #1a237e 0%, #283593 100%)",
+            background: "linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 100%)",
             color: "white",
           }}
         >
@@ -351,7 +351,7 @@ export default function SectionSubjectsPage({
               <TableRow
                 sx={{
                   background:
-                    "linear-gradient(135deg, #1a237e 0%, #283593 100%)",
+                    "linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 100%)",
                 }}
               >
                 <TableCell sx={{ color: "white", fontWeight: "bold" }}>

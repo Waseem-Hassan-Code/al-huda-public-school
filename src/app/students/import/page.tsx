@@ -213,7 +213,7 @@ export default function StudentImportPage() {
             mb: 3,
             borderRadius: 3,
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
             display: "flex",
             alignItems: "center",
             gap: 2,
@@ -308,7 +308,7 @@ export default function StudentImportPage() {
                     ["4", "Upload the sheet, check the preview, then click Import."],
                   ].map(([n, t]) => (
                     <Box key={n} sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
-                      <Avatar sx={{ width: 26, height: 26, fontSize: 13, fontWeight: 700, bgcolor: "#1a4a9c" }}>{n}</Avatar>
+                      <Avatar sx={{ width: 26, height: 26, fontSize: 13, fontWeight: 700, bgcolor: "var(--hero-mid)" }}>{n}</Avatar>
                       <Typography variant="body2" sx={{ pt: 0.25 }}>
                         {t}
                       </Typography>

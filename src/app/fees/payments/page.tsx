@@ -666,7 +666,7 @@ export default function PaymentsPage() {
           maxWidth="sm"
           fullWidth
         >
-          <DialogTitle sx={{ bgcolor: "#1a237e", color: "white" }}>
+          <DialogTitle sx={{ bgcolor: "var(--hero-from)", color: "white" }}>
             Payment Details - {selectedPayment?.receiptNo}
           </DialogTitle>
           <DialogContent>

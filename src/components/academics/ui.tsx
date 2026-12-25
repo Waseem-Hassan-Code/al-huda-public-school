@@ -6,7 +6,7 @@ import { alpha } from "@mui/material/styles";
 import { Close } from "@mui/icons-material";
 
 export const BRAND = { navy: "#0d2a5c", blue: "#1a4a9c", sky: "#2f6fd1", gold: "#f5b301" };
-export const HERO_BG = "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)";
+export const HERO_BG = "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)";
 
 const PALETTE = ["#1a73e8", "#0f9d58", "#e8710a", "#9334e6", "#d93025", "#00897b", "#c2185b", "#5c6bc0", "#f4511e", "#7cb342", "#3949ab", "#8d6e63"];
 /** A steady colour for a name (same subject, same colour everywhere) */

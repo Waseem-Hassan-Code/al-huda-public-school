@@ -348,7 +348,7 @@ export default function PromoteStudentsPage() {
             color: "white",
             position: "relative",
             overflow: "hidden",
-            background: `linear-gradient(120deg, ${NAVY} 0%, ${BLUE} 55%, #2f6fd1 100%)`,
+            background: `linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)`,
             "&::after": {
               content: '""',
               position: "absolute",
@@ -466,8 +466,8 @@ export default function PromoteStudentsPage() {
                           borderRadius: 3,
                           mb: 0.5,
                           transition: "all .2s",
-                          "&.Mui-selected": { background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, color: "white", boxShadow: `0 8px 18px ${alpha(BLUE, 0.3)}` },
-                          "&.Mui-selected:hover": { background: `linear-gradient(120deg, ${NAVY}, ${BLUE})` },
+                          "&.Mui-selected": { background: `linear-gradient(120deg, var(--hero-from), var(--hero-mid))`, color: "white", boxShadow: `0 8px 18px ${alpha(BLUE, 0.3)}` },
+                          "&.Mui-selected:hover": { background: `linear-gradient(120deg, var(--hero-from), var(--hero-mid))` },
                           "&:hover": { bgcolor: alpha(BLUE, 0.06), transform: "translateX(3px)" },
                         }}
                       >
@@ -665,7 +665,7 @@ export default function PromoteStudentsPage() {
                       onClick={submitClass}
                       disabled={submitting || !toId}
                       startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <DoneIcon />}
-                      sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
+                      sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, var(--hero-from), var(--hero-mid))`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
                     >
                       Save {selectedClass.students.length} students to {toSession?.name}
                     </Button>

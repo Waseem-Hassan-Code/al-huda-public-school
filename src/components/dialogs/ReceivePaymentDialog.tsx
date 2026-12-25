@@ -257,7 +257,7 @@ export default function ReceivePaymentDialog({
 
   return (
     <Dialog open={open} onClose={close} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ bgcolor: "#1a237e", color: "white", display: "flex", alignItems: "center", gap: 1 }}>
+      <DialogTitle sx={{ bgcolor: "var(--hero-from)", color: "white", display: "flex", alignItems: "center", gap: 1 }}>
         {result ? "Payment received" : "Receive Payment"}
         <Box sx={{ flex: 1 }} />
         <IconButton onClick={close} sx={{ color: "white" }} size="small">

@@ -1187,7 +1187,7 @@ export default function StudentProfilePage({
               <Button
                 startIcon={<Edit />}
                 onClick={() => router.push(`/students/${id}/edit`)}
-                sx={{ background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", borderRadius: "10px 0 0 10px !important" }}
+                sx={{ background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))", borderRadius: "10px 0 0 10px !important" }}
               >
                 Edit Student
               </Button>
@@ -1195,7 +1195,7 @@ export default function StudentProfilePage({
                 size="small"
                 aria-label="More actions"
                 onClick={(e) => setMoreMenu(e.currentTarget)}
-                sx={{ background: "#1a4a9c", px: 1, borderRadius: "0 10px 10px 0 !important" }}
+                sx={{ background: "var(--hero-mid)", px: 1, borderRadius: "0 10px 10px 0 !important" }}
               >
                 <MoreIcon />
               </Button>
@@ -1384,7 +1384,7 @@ export default function StudentProfilePage({
             color: "white",
             position: "relative",
             overflow: "hidden",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 55%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)",
             boxShadow: "0 18px 40px rgba(13,42,92,0.25)",
             animation: "heroIn .5s cubic-bezier(.2,.8,.2,1) both",
             "@keyframes heroIn": { from: { opacity: 0, transform: "translateY(12px)" }, to: { opacity: 1, transform: "none" } },
@@ -2080,7 +2080,7 @@ export default function StudentProfilePage({
               },
               "& .MuiTab-root.Mui-selected": {
                 color: "white",
-                background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)",
+                background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))",
                 boxShadow: "0 6px 16px rgba(26,74,156,0.3)",
               },
             }}
@@ -2119,7 +2119,7 @@ export default function StudentProfilePage({
         <TabPanel value={tabValue} index={0}>
           <Paper elevation={0} sx={{ borderRadius: "18px !important", overflow: "hidden", border: "1px solid rgba(13,42,92,0.08)", boxShadow: "0 8px 30px rgba(13,42,92,0.06)" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 2, borderBottom: "1px solid rgba(13,42,92,0.07)", background: "linear-gradient(180deg, #f7f9fd, #fff)" }}>
-              <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
+              <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, var(--hero-from), var(--hero-to))", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
                 <AccountBalanceWallet />
               </Box>
               <Box sx={{ flex: 1, minWidth: 160 }}>
@@ -2312,7 +2312,7 @@ export default function StudentProfilePage({
             return (
               <Paper elevation={0} sx={{ borderRadius: "18px !important", overflow: "hidden", border: "1px solid rgba(13,42,92,0.08)", boxShadow: "0 8px 30px rgba(13,42,92,0.06)" }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", px: { xs: 2, md: 3 }, py: 2, borderBottom: "1px solid rgba(13,42,92,0.07)", background: "linear-gradient(180deg, #f7f9fd, #fff)" }}>
-                  <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
+                  <Box sx={{ width: 40, height: 40, borderRadius: "12px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, var(--hero-from), var(--hero-to))", boxShadow: "0 6px 14px rgba(26,74,156,0.25)" }}>
                     <Receipt />
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 160 }}>
@@ -2326,7 +2326,7 @@ export default function StudentProfilePage({
                     variant="contained"
                     startIcon={<Add />}
                     onClick={() => setVoucherDialogOpen(true)}
-                    sx={{ borderRadius: "10px", fontWeight: 700, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 6px 16px rgba(26,74,156,0.28)" }}
+                    sx={{ borderRadius: "10px", fontWeight: 700, background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))", boxShadow: "0 6px 16px rgba(26,74,156,0.28)" }}
                   >
                     New voucher
                   </Button>
@@ -2504,7 +2504,7 @@ export default function StudentProfilePage({
                         size="small"
                         startIcon={<Add />}
                         onClick={() => setVoucherDialogOpen(true)}
-                        sx={{ mt: 1.5, borderRadius: "10px", background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)" }}
+                        sx={{ mt: 1.5, borderRadius: "10px", background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))" }}
                       >
                         Generate first voucher
                       </Button>
@@ -2659,7 +2659,7 @@ export default function StudentProfilePage({
                     title="Personal Details"
                     subtitle="Basic identity information"
                     icon={<Person />}
-                    accent="linear-gradient(120deg, #0d2a5c, #2f6fd1)"
+                    accent="linear-gradient(120deg, var(--hero-from), var(--hero-to))"
                   >
                     <InfoField label="Full name" icon={<Person />} value={`${student.firstName} ${student.lastName || ""}`.trim()} full />
                     <InfoField label="Father name" icon={<PiRelationIcon />} value={student.fatherName} />
@@ -3067,7 +3067,7 @@ export default function StudentProfilePage({
               px: 3,
               py: 2.25,
               color: "white",
-              background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2a5fbf 100%)",
+              background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
               display: "flex",
               alignItems: "center",
               gap: 1.5,
@@ -3209,7 +3209,7 @@ export default function StudentProfilePage({
                       {late > 0 && line("Late fee", `+ ${formatCurrency(late)}`, "#b45309")}
                       {discount > 0 && line("Discount", `- ${formatCurrency(discount)}`, "#15803d")}
                     </Box>
-                    <Box sx={{ px: 2, py: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#0d2a5c", color: "white" }}>
+                    <Box sx={{ px: 2, py: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "var(--hero-from)", color: "white" }}>
                       <Box>
                         <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "1px", opacity: 0.75 }}>NEW TOTAL</Typography>
                         {selectedVoucher.totalAmount !== total && (
@@ -3241,7 +3241,7 @@ export default function StudentProfilePage({
               onClick={handleSaveVoucher}
               disabled={savingVoucher || loadingVoucherItems}
               startIcon={savingVoucher ? <CircularProgress size={16} color="inherit" /> : <Save />}
-              sx={{ borderRadius: "10px", px: 2.5, fontWeight: 800, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.3)" }}
+              sx={{ borderRadius: "10px", px: 2.5, fontWeight: 800, background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))", boxShadow: "0 8px 20px rgba(26,74,156,0.3)" }}
             >
               {savingVoucher ? "Saving..." : "Save changes"}
             </Button>

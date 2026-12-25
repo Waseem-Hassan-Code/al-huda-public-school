@@ -426,7 +426,7 @@ export default function StudentsPage() {
             mb: 3,
             borderRadius: 3,
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
             display: "flex",
             alignItems: { xs: "flex-start", md: "center" },
             justifyContent: "space-between",
@@ -546,7 +546,7 @@ export default function StudentsPage() {
                 Filters
               </Typography>
               {filtersOn && (
-                <Chip size="small" label={[classFilter, sectionFilter, statusFilter, incompleteFilter].filter(Boolean).length} sx={{ height: 20, bgcolor: "#1a4a9c", color: "white", fontWeight: 700 }} />
+                <Chip size="small" label={[classFilter, sectionFilter, statusFilter, incompleteFilter].filter(Boolean).length} sx={{ height: 20, bgcolor: "var(--hero-mid)", color: "white", fontWeight: 700 }} />
               )}
             </Box>
             <FormControl size="small" sx={{ minWidth: 140 }}>

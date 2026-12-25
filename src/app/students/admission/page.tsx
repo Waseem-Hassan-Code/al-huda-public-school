@@ -2023,7 +2023,7 @@ export default function AdmissionPage() {
             color: "white",
             position: "relative",
             overflow: "hidden",
-            background: `linear-gradient(120deg, ${NAVY} 0%, ${BLUE} 55%, #2f6fd1 100%)`,
+            background: `linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)`,
             "&::after": {
               content: '""',
               position: "absolute",
@@ -2148,7 +2148,7 @@ export default function AdmissionPage() {
                     cursor: "pointer",
                     transition: "all .25s ease",
                     color: active ? "white" : "text.primary",
-                    background: active ? `linear-gradient(120deg, ${NAVY}, ${BLUE})` : "transparent",
+                    background: active ? `linear-gradient(120deg, var(--hero-from), var(--hero-mid))` : "transparent",
                     boxShadow: active ? `0 8px 20px ${alpha(BLUE, 0.3)}` : "none",
                     "&:hover": { bgcolor: active ? undefined : alpha(BLUE, 0.06) },
                   }}
@@ -2184,7 +2184,7 @@ export default function AdmissionPage() {
               sx={{
                 height: "100%",
                 width: `${((activeStep + 1) / steps.length) * 100}%`,
-                background: `linear-gradient(90deg, ${BLUE}, #4f8cff)`,
+                background: `linear-gradient(90deg, var(--hero-mid), var(--hero-to))`,
                 transition: "width .4s cubic-bezier(.2,.8,.2,1)",
               }}
             />
@@ -2214,7 +2214,7 @@ export default function AdmissionPage() {
               display: "flex",
               alignItems: "center",
               gap: 1,
-              "&::before": { content: '""', width: 4, height: 18, borderRadius: 2, background: `linear-gradient(180deg, ${BLUE}, #4f8cff)` },
+              "&::before": { content: '""', width: 4, height: 18, borderRadius: 2, background: `linear-gradient(180deg, var(--hero-mid), var(--hero-to))` },
             },
           }}
         >
@@ -2291,7 +2291,7 @@ export default function AdmissionPage() {
                   variant="contained"
                   onClick={handleNext}
                   endIcon={<NextIcon />}
-                  sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, ${NAVY}, ${BLUE})`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
+                  sx={{ borderRadius: 2.5, px: 3, background: `linear-gradient(120deg, var(--hero-from), var(--hero-mid))`, boxShadow: `0 8px 20px ${alpha(BLUE, 0.3)}` }}
                 >
                   Next
                 </Button>

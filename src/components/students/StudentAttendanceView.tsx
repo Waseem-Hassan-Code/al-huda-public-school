@@ -125,7 +125,7 @@ export default function StudentAttendanceView({ attendance }: { attendance: Atte
           p: { xs: 2, md: 2.5 },
           borderRadius: "18px !important",
           color: "white",
-          background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 55%, #2f6fd1 100%)",
+          background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)",
           display: "flex",
           alignItems: "center",
           gap: 3,

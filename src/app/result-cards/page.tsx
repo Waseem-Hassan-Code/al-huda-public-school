@@ -260,7 +260,7 @@ export default function ResultCardsPage() {
             variant="h4"
             fontWeight="bold"
             sx={{
-              background: "linear-gradient(45deg, #1a237e, #283593)",
+              background: "linear-gradient(45deg, var(--hero-from), var(--hero-mid))",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               mb: 1,
@@ -332,9 +332,9 @@ export default function ResultCardsPage() {
                   disabled={!selectedClassId}
                   onClick={() => setDialogOpen(true)}
                   sx={{
-                    background: "linear-gradient(45deg, #1a237e, #283593)",
+                    background: "linear-gradient(45deg, var(--hero-from), var(--hero-mid))",
                     "&:hover": {
-                      background: "linear-gradient(45deg, #0d1642, #1a237e)",
+                      background: "linear-gradient(45deg, var(--hero-from), var(--hero-from))",
                     },
                   }}
                 >
@@ -358,7 +358,7 @@ export default function ResultCardsPage() {
               <Card
                 sx={{
                   background:
-                    "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                    "linear-gradient(135deg, var(--hero-to) 0%, var(--hero-mid) 100%)",
                   color: "white",
                 }}
               >
@@ -557,7 +557,7 @@ export default function ResultCardsPage() {
         >
           <DialogTitle
             sx={{
-              background: "linear-gradient(45deg, #1a237e, #283593)",
+              background: "linear-gradient(45deg, var(--hero-from), var(--hero-mid))",
               color: "white",
             }}
           >
@@ -685,9 +685,9 @@ export default function ResultCardsPage() {
                 )
               }
               sx={{
-                background: "linear-gradient(45deg, #1a237e, #283593)",
+                background: "linear-gradient(45deg, var(--hero-from), var(--hero-mid))",
                 "&:hover": {
-                  background: "linear-gradient(45deg, #0d1642, #1a237e)",
+                  background: "linear-gradient(45deg, var(--hero-from), var(--hero-from))",
                 },
               }}
             >

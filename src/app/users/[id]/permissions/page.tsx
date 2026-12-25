@@ -344,7 +344,7 @@ export default function UserPermissionsPage({
           sx={{
             p: 3,
             mb: 3,
-            background: "linear-gradient(135deg, #1a237e 0%, #283593 100%)",
+            background: "linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 100%)",
             color: "white",
           }}
         >

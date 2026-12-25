@@ -297,7 +297,7 @@ export default function EditTeacherPage({ params }: { params: Promise<{ id: stri
             py: { xs: 1.5, md: 1.75 },
             mb: 2.5,
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2a5fbf 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
             boxShadow: "0 6px 18px rgba(13,42,92,0.12)",
             animation: `${fadeUp} .45s ease both`,
           }}
@@ -373,7 +373,7 @@ export default function EditTeacherPage({ params }: { params: Promise<{ id: stri
                     ...(openSection === s.id
                       ? {
                           color: "white !important",
-                          background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)",
+                          background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))",
                           boxShadow: "0 6px 16px rgba(26,74,156,0.3)",
                           "& svg": { color: "white" },
                           "&:hover": { transform: "none" },
@@ -647,7 +647,7 @@ export default function EditTeacherPage({ params }: { params: Promise<{ id: stri
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
               onClick={save}
               disabled={saving}
-              sx={{ borderRadius: "10px", px: 2.5, fontWeight: 800, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.3)" }}
+              sx={{ borderRadius: "10px", px: 2.5, fontWeight: 800, background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))", boxShadow: "0 8px 20px rgba(26,74,156,0.3)" }}
             >
               {saving ? "Saving..." : "Save changes"}
             </Button>
@@ -722,7 +722,7 @@ function EditSection({
             display: "grid",
             placeItems: "center",
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)",
+            background: "linear-gradient(120deg, var(--hero-from), var(--hero-to))",
             boxShadow: "0 6px 14px rgba(26,74,156,0.25)",
           }}
         >

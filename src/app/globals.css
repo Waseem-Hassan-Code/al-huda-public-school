@@ -3,6 +3,7 @@
   --nav-from: #0b1f47; --nav-mid: #0e2a5e; --nav-to: #0b1f47; --nav-glow: rgba(47,111,209,0.45);
   --bar-from: #0e2a5e; --bar-to: #163d82; --bar-solid: rgba(11,31,71,0.92);
   --accent: #ffc857; --accent-2: #ff9f43; --ink: #0d2a5c; --primary: #1a4fb0; --page-bg: #f4f6fb;
+  --hero-from: #0d2f73; --hero-mid: #1a4fb0; --hero-to: #5e8ff0;
 }
 @import "tailwindcss";
 

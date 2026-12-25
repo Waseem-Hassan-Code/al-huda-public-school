@@ -195,5 +195,9 @@ export function themeVars(t: AppTheme): Record<string, string> {
     "--ink": t.ink,
     "--primary": t.primary,
     "--page-bg": t.bg,
+    // Page banners (the coloured header at the top of each page)
+    "--hero-from": t.primaryDark,
+    "--hero-mid": t.primary,
+    "--hero-to": t.primaryLight,
   };
 }

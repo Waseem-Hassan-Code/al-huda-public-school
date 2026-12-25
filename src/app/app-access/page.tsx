@@ -222,7 +222,7 @@ export default function AppAccessPage() {
             mb: 3,
             borderRadius: "22px",
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 55%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)",
             boxShadow: "0 18px 40px rgba(13,42,92,0.2)",
           }}
         >
@@ -548,7 +548,7 @@ export default function AppAccessPage() {
               justifyContent: "space-between",
               p: 2,
               borderRadius: "14px",
-              bgcolor: "#0d2a5c",
+              bgcolor: "var(--hero-from)",
               color: "white",
             }}
           >

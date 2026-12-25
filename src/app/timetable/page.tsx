@@ -630,7 +630,7 @@ export default function TimetablePage() {
                       width: 120,
                       borderBottom: "none",
                       background:
-                        "linear-gradient(135deg, #1a237e 0%, #283593 100%)",
+                        "linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 100%)",
                     }}
                   >
                     Time
@@ -644,7 +644,7 @@ export default function TimetablePage() {
                         color: "#ffffff",
                         borderBottom: "none",
                         background:
-                          "linear-gradient(135deg, #1a237e 0%, #283593 100%)",
+                          "linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 100%)",
                       }}
                     >
                       {day.charAt(0) + day.slice(1).toLowerCase()}

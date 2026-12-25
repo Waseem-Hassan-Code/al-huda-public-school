@@ -428,7 +428,7 @@ export default function ResultRulesPage() {
             mb: 3,
             borderRadius: 3,
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
             display: "flex",
             alignItems: "center",
             gap: 2,

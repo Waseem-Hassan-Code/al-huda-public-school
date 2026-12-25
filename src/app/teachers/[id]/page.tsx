@@ -146,7 +146,7 @@ function Card2({ title, icon, action, children, delay = 0 }: { title: string; ic
     <Paper elevation={0} sx={{ ...CARD, p: 2.5, mb: 2.5, animation: `${fadeUp} .45s ease ${delay}s both` }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 2 }}>
         {icon && (
-          <Box sx={{ width: 34, height: 34, borderRadius: "10px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, #0d2a5c, #2f6fd1)", boxShadow: "0 6px 14px rgba(26,74,156,0.25)", "& svg": { fontSize: 19 } }}>
+          <Box sx={{ width: 34, height: 34, borderRadius: "10px", display: "grid", placeItems: "center", color: "white", background: "linear-gradient(120deg, var(--hero-from), var(--hero-to))", boxShadow: "0 6px 14px rgba(26,74,156,0.25)", "& svg": { fontSize: 19 } }}>
             {icon}
           </Box>
         )}
@@ -280,7 +280,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
             sx={{
               height: 120,
               position: "relative",
-              background: `linear-gradient(120deg, ${NAVY} 0%, #1a4a9c 55%, #2f6fd1 100%)`,
+              background: `linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)`,
               "&::after": {
                 content: '""',
                 position: "absolute",
@@ -293,7 +293,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
             <Box sx={{ position: "relative" }}>
               <Avatar
                 src={teacher.photo || undefined}
-                sx={{ width: 120, height: 120, fontSize: 40, fontWeight: 800, bgcolor: "#1a4a9c", border: "5px solid white", boxShadow: "0 12px 30px rgba(13,42,92,0.25)" }}
+                sx={{ width: 120, height: 120, fontSize: 40, fontWeight: 800, bgcolor: "var(--hero-mid)", border: "5px solid white", boxShadow: "0 12px 30px rgba(13,42,92,0.25)" }}
               >
                 {teacher.firstName?.[0]}
                 {teacher.lastName?.[0]}
@@ -328,7 +328,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
                 variant="contained"
                 startIcon={<EditIcon />}
                 onClick={() => router.push(`/teachers/${id}/edit`)}
-                sx={{ borderRadius: "12px", fontWeight: 800, px: 2.25, background: "linear-gradient(120deg, #0d2a5c, #1a4a9c)", boxShadow: "0 8px 20px rgba(26,74,156,0.28)" }}
+                sx={{ borderRadius: "12px", fontWeight: 800, px: 2.25, background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid))", boxShadow: "0 8px 20px rgba(26,74,156,0.28)" }}
               >
                 Edit profile
               </Button>
@@ -412,7 +412,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
                     fontWeight: 700,
                     fontSize: 14,
                     color: tab === i ? "white" : "#475569",
-                    background: tab === i ? "linear-gradient(120deg, #0d2a5c, #1a4a9c)" : "transparent",
+                    background: tab === i ? "linear-gradient(120deg, var(--hero-from), var(--hero-mid))" : "transparent",
                     boxShadow: tab === i ? "0 6px 14px rgba(26,74,156,0.28)" : "none",
                     transition: "all .2s ease",
                     "&:hover": tab === i ? {} : { bgcolor: "rgba(26,74,156,0.07)", color: NAVY },
@@ -533,7 +533,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
                       const gross = Math.max(1, teacher.basicSalary + teacher.allowances);
                       return (
                         <Box sx={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", bgcolor: "#eef2f7", mb: 1.5 }}>
-                          <Box sx={{ width: `${(teacher.basicSalary / gross) * 100}%`, bgcolor: "#1a4a9c" }} />
+                          <Box sx={{ width: `${(teacher.basicSalary / gross) * 100}%`, bgcolor: "var(--hero-mid)" }} />
                           <Box sx={{ width: `${(teacher.allowances / gross) * 100}%`, bgcolor: "#16a34a" }} />
                         </Box>
                       );

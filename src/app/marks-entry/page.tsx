@@ -471,7 +471,7 @@ export default function MarksEntryPage() {
                 width: 56,
                 height: 56,
                 borderRadius: 3,
-                background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                background: "linear-gradient(135deg, var(--hero-to) 0%, var(--hero-mid) 100%)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -1297,9 +1297,9 @@ export default function MarksEntryPage() {
                 onClick={handleSaveAll}
                 sx={{
                   minWidth: 180,
-                  background: "linear-gradient(45deg, #667eea, #764ba2)",
+                  background: "linear-gradient(45deg, var(--hero-to), var(--hero-mid))",
                   "&:hover": {
-                    background: "linear-gradient(45deg, #5a6fd6, #6a4190)",
+                    background: "linear-gradient(45deg, var(--hero-mid), var(--hero-from))",
                   },
                 }}
               >

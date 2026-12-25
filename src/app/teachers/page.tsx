@@ -577,7 +577,7 @@ export default function TeachersPage() {
             mb: 3,
             borderRadius: 3,
             color: "white",
-            background: "linear-gradient(120deg, #0d2a5c 0%, #1a4a9c 60%, #2f6fd1 100%)",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
             display: "flex",
             alignItems: { xs: "flex-start", md: "center" },
             justifyContent: "space-between",
@@ -728,7 +728,7 @@ export default function TeachersPage() {
                       <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
                         <Avatar
                           src={teacher.photo || undefined}
-                          sx={{ width: 56, height: 56, bgcolor: "#1a4a9c", fontWeight: 700, opacity: st.dim ? 0.6 : 1 }}
+                          sx={{ width: 56, height: 56, bgcolor: "var(--hero-mid)", fontWeight: 700, opacity: st.dim ? 0.6 : 1 }}
                         >
                           {teacher.firstName?.[0]}
                           {teacher.lastName?.[0]}
@@ -832,7 +832,7 @@ export default function TeachersPage() {
                     >
                       <TableCell>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                          <Avatar src={teacher.photo || undefined} sx={{ width: 34, height: 34, bgcolor: "#1a4a9c", fontSize: 14 }}>
+                          <Avatar src={teacher.photo || undefined} sx={{ width: 34, height: 34, bgcolor: "var(--hero-mid)", fontSize: 14 }}>
                             {teacher.firstName?.[0]}
                           </Avatar>
                           <Box>
