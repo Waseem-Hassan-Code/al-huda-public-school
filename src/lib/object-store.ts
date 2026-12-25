@@ -59,6 +59,31 @@ export class ObjectStore {
   }
 
   /**
+   * Downloads a file through this server (signed in the request headers, the same
+   * way uploads are). A Range is passed on for videos.
+   */
+  async get(key: string, range?: string): Promise<Response> {
+    const now = stamp(new Date());
+    const day = now.slice(0, 8);
+    const payload = sha("");
+    const headers: Record<string, string> = { host: this.host, "x-amz-content-sha256": payload, "x-amz-date": now };
+    const names = Object.keys(headers).sort();
+    const canonical = ["GET", this.path(key), "", names.map((n) => `${n}:${headers[n]}\n`).join(""), names.join(";"), payload].join("\n");
+    const scope = `${day}/${this.c.region}/s3/aws4_request`;
+    const toSign = ["AWS4-HMAC-SHA256", now, scope, sha(canonical)].join("\n");
+    const signature = createHmac("sha256", this.key(day)).update(toSign).digest("hex");
+    const { host: _host, ...send } = headers;
+    return fetch(`${this.origin}${this.path(key)}`, {
+      headers: {
+        ...send,
+        ...(range ? { Range: range } : {}),
+        Authorization: `AWS4-HMAC-SHA256 Credential=${this.c.accessKeyId}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}`,
+      },
+      signal: AbortSignal.timeout(60_000),
+    });
+  }
+
+  /**
    * A signed link to download a file. Signed from the start of the hour and valid
    * for two hours, so the link stays the same all hour (phones can cache it) and
    * always has at least an hour left.
