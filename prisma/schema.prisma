@@ -969,6 +969,9 @@ model Exam {
   // Status
   isActive        Boolean      @default(true)
   isPublished     Boolean      @default(false)
+
+  /// Exams made together for several classes (e.g. "Mid Term 2026" for Classes 1 to 10) share this id
+  groupId         String?
   
   remarks         String?
   createdAt       DateTime     @default(now())
@@ -981,6 +984,7 @@ model Exam {
   examResults     ExamResult[]
   examSchedules   ExamSchedule[]
 
+  @@index([groupId])
   @@map("exams")
 }
 
@@ -1000,6 +1004,8 @@ model ExamSchedule {
   passingMarks    Float    @default(33)
   
   venue           String?  // Room/Hall name
+  /// A different room per section: { "<sectionId>": "Room 12" }
+  sectionVenues   Json?
   invigilatorId   String?
   invigilator     Teacher? @relation("ExamInvigilator", fields: [invigilatorId], references: [id])
   
@@ -1324,12 +1330,35 @@ model ResultRule {
   absentAsZero          Boolean  @default(true) // absent in a subject = 0 marks (otherwise left out)
   minAttendancePercent  Float?                  // needed for promotion (empty = not checked)
   gradeScale            Json?                   // [{ "min": 90, "grade": "A+" }, ...]
+  // SELECTED: the session result averages the exams chosen here, each with a weight:
+  // [{ "key": "<exam group id or exam id>", "weight": 40 }, ...]
+  selectedExams         Json?
+  // Positions (1st, 2nd...) only for students who passed
+  positionsPassedOnly   Boolean  @default(true)
 
   updatedById           String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   @@map("result_rules")
+}
+
+/// The order a teacher chose for students with exactly the same result (a tie).
+/// scope: "exam:<examId>" or "session:<classId>:<academicYearId>"; level: SECTION or CLASS;
+/// groupId: the section or class id the position is in.
+model ExamTieOrder {
+  id        String   @id @default(uuid())
+  scope     String
+  level     String
+  groupId   String
+  studentId String
+  rank      Int
+  decidedById String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([scope, level, groupId, studentId])
+  @@index([scope])
+  @@map("exam_tie_orders")
 }
 
 /// A school's own look for one certificate type (format, colours, fonts, texts).

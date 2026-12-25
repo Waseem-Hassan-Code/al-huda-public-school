@@ -2,7 +2,7 @@
 // Safe for both pages and API routes (no database access here), so every
 // screen works out results the same way.
 
-export type Calculation = "FINAL_ONLY" | "WEIGHTED" | "EACH_EXAM";
+export type Calculation = "FINAL_ONLY" | "WEIGHTED" | "EACH_EXAM" | "SELECTED";
 export type SubjectRule = "ALL" | "ALLOW_SOME" | "OVERALL_ONLY";
 
 export interface GradeBand {
@@ -10,8 +10,18 @@ export interface GradeBand {
   grade: string;
 }
 
+/** One exam chosen for the session result: an exam group id (same exam for many classes) or an exam id. */
+export interface SelectedExam {
+  key: string;
+  weight: number;
+}
+
 export interface RuleConfig {
   calculation: Calculation;
+  /** Exams averaged for the session result, used when calculation = SELECTED */
+  selectedExams: SelectedExam[];
+  /** Positions (1st, 2nd...) only for students who passed */
+  positionsPassedOnly: boolean;
   /** Weight per exam type, used when calculation = WEIGHTED */
   weights: Record<string, number>;
   overallPassPercent: number;
@@ -46,6 +56,8 @@ export const EXAM_TYPE_LABELS: Record<string, string> = {
 
 export const DEFAULT_RULE: RuleConfig = {
   calculation: "FINAL_ONLY",
+  selectedExams: [],
+  positionsPassedOnly: true,
   weights: { FINAL_TERM: 60, MID_TERM: 30, MONTHLY_TEST: 10 },
   overallPassPercent: 33,
   subjectPassPercent: 33,
@@ -64,6 +76,10 @@ export function normalizeRule(r: Partial<RuleConfig> | null | undefined): RuleCo
   return {
     ...x,
     weights: x.weights && typeof x.weights === "object" ? x.weights : DEFAULT_RULE.weights,
+    selectedExams: Array.isArray(x.selectedExams)
+      ? x.selectedExams.filter((e) => e && typeof e.key === "string" && Number(e.weight) > 0).map((e) => ({ key: e.key, weight: Number(e.weight) }))
+      : [],
+    positionsPassedOnly: x.positionsPassedOnly !== false,
     gradeScale: [...scale].sort((a, b) => b.min - a.min),
     minAttendancePercent: x.minAttendancePercent ?? null,
   };
@@ -101,6 +117,8 @@ export interface SubjectResult {
 
 export interface Evaluation {
   percentage: number;
+  /** Unrounded percentage, used to decide positions */
+  score?: number;
   grade: string;
   passed: boolean;
   failedSubjects: number;
@@ -125,7 +143,8 @@ function judge(
     return { subjectId: s.subjectId, name: s.name, percentage: r1(s.percentage), passed: passed || graced, graced, absent: s.absent };
   });
   const totalWeight = subjects.reduce((n, s) => n + s.weight, 0);
-  const percentage = totalWeight > 0 ? r1(subjects.reduce((n, s) => n + s.percentage * s.weight, 0) / totalWeight) : 0;
+  const score = totalWeight > 0 ? subjects.reduce((n, s) => n + s.percentage * s.weight, 0) / totalWeight : 0;
+  const percentage = r1(score);
   const failed = results.filter((s) => !s.passed);
   const reasons: string[] = [];
   if (percentage + 1e-9 < rule.overallPassPercent) reasons.push(`Overall ${percentage}% is below ${rule.overallPassPercent}%`);
@@ -136,6 +155,7 @@ function judge(
   const passed = reasons.length === 0;
   return {
     percentage,
+    score,
     grade: passed ? gradeFor(percentage, rule.gradeScale) : "F",
     passed,
     failedSubjects: failed.length,
@@ -166,6 +186,8 @@ export function evaluateExam(scores: SubjectScore[], rule: RuleConfig): Evaluati
 
 export interface ExamScores {
   examId: string;
+  /** Same id for one exam made for many classes */
+  groupId?: string | null;
   name: string;
   examType: string;
   date: string | Date | null;
@@ -226,6 +248,36 @@ export function evaluateAnnual(exams: ExamScores[], rule: RuleConfig, attendance
     basis = types.length
       ? types.map(([t, w]) => `${EXAM_TYPE_LABELS[t] ?? t} ${Math.round((w / totalW) * 100)}%`).join(", ")
       : "No weighted exams have marks yet";
+  } else if (rule.calculation === "SELECTED") {
+    // Chosen exams, each with a weight: every subject's percentage is the weighted
+    // average of that subject over the chosen exams that have its marks.
+    const chosen = rule.selectedExams
+      .map((sel) => ({ sel, exam: withMarks.find((e) => e.groupId === sel.key || e.examId === sel.key) }))
+      .filter((x): x is { sel: SelectedExam; exam: ExamScores } => !!x.exam);
+    const bySubject = new Map<string, { name: string; sum: number; w: number; absent: boolean }>();
+    for (const { sel, exam } of chosen) {
+      for (const s of exam.scores) {
+        if (s.total <= 0 || (!s.isAbsent && s.obtained === null) || (s.isAbsent && !rule.absentAsZero)) continue;
+        const p = ((s.isAbsent ? 0 : s.obtained ?? 0) / s.total) * 100;
+        const cur = bySubject.get(s.subjectId) ?? { name: s.name, sum: 0, w: 0, absent: false };
+        cur.sum += p * sel.weight;
+        cur.w += sel.weight;
+        cur.absent = cur.absent || s.isAbsent;
+        bySubject.set(s.subjectId, cur);
+      }
+    }
+    const subjects = [...bySubject.entries()].map(([subjectId, v]) => ({
+      subjectId,
+      name: v.name,
+      percentage: v.w > 0 ? v.sum / v.w : 0,
+      weight: 1,
+      absent: v.absent,
+    }));
+    base = judge(subjects, rule, () => rule.graceMarks);
+    const totalW = chosen.reduce((n, c) => n + c.sel.weight, 0);
+    basis = chosen.length
+      ? chosen.map((c) => `${c.exam.name} ${Math.round((c.sel.weight / totalW) * 100)}%`).join(", ")
+      : "None of the chosen exams has marks yet";
   } else {
     const sorted = [...withMarks].sort((a, b) => time(b.date) - time(a.date));
     const exam = rule.calculation === "FINAL_ONLY" ? sorted.find((e) => e.examType === "FINAL_TERM") : sorted[0];
@@ -249,6 +301,8 @@ export function describeRule(rule: RuleConfig): string {
       ? "Year result = final-term exam"
       : rule.calculation === "EACH_EXAM"
         ? "Each exam judged on its own (year = latest exam)"
+        : rule.calculation === "SELECTED"
+          ? `Session result = average of ${rule.selectedExams.length} chosen exam${rule.selectedExams.length === 1 ? "" : "s"}`
         : `Year result = ${Object.entries(rule.weights)
             .filter(([, w]) => w > 0)
             .map(([t, w]) => `${EXAM_TYPE_LABELS[t] ?? t} ${w}%`)
@@ -262,4 +316,78 @@ export function describeRule(rule: RuleConfig): string {
   return `${calc}. Pass: overall ${rule.overallPassPercent}% and ${subj}${rule.graceMarks ? `, grace up to ${rule.graceMarks} marks` : ""}${
     rule.minAttendancePercent !== null ? `, attendance at least ${rule.minAttendancePercent}%` : ""
   }.`;
+}
+
+// ---------------------------------------------------------------------------
+// Positions (1st, 2nd, 3rd...) with ties decided by the teacher
+// ---------------------------------------------------------------------------
+
+export interface RankRow {
+  studentId: string;
+  /** Higher is better (unrounded percentage) */
+  score: number;
+  /** Takes part in positions (has marks, and passed when the rule asks for it) */
+  eligible: boolean;
+}
+
+export interface Placement {
+  position: number | null;
+  /** Shares the position with others and the teacher has not decided the order yet */
+  tied: boolean;
+}
+
+export interface TieGroup {
+  /** The position the tied students share */
+  position: number;
+  studentIds: string[];
+  /** The teacher has put these students in order */
+  decided: boolean;
+}
+
+const SAME = 1e-6;
+
+/**
+ * Orders students by score. Students with the same score share a position until
+ * the teacher decides their order (order: studentId -> 1, 2, 3 inside the tie).
+ * Positions after a tie skip numbers (1, 2, 2, 4) until the tie is decided.
+ */
+export function placeStudents(rows: RankRow[], order: Record<string, number> = {}): { places: Map<string, Placement>; ties: TieGroup[] } {
+  const places = new Map<string, Placement>();
+  const ties: TieGroup[] = [];
+  for (const r of rows) if (!r.eligible) places.set(r.studentId, { position: null, tied: false });
+  const ranked = rows.filter((r) => r.eligible).sort((a, b) => b.score - a.score);
+  let pos = 1;
+  for (let i = 0; i < ranked.length; ) {
+    let j = i + 1;
+    while (j < ranked.length && Math.abs(ranked[j].score - ranked[i].score) < SAME) j++;
+    const group = ranked.slice(i, j);
+    if (group.length === 1) {
+      places.set(group[0].studentId, { position: pos, tied: false });
+    } else {
+      const ranks = group.map((g) => order[g.studentId]);
+      const decided = ranks.every((n) => typeof n === "number") && new Set(ranks).size === ranks.length;
+      if (decided) {
+        [...group]
+          .sort((a, b) => order[a.studentId] - order[b.studentId])
+          .forEach((g, k) => places.set(g.studentId, { position: pos + k, tied: false }));
+      } else {
+        for (const g of group) places.set(g.studentId, { position: pos, tied: true });
+      }
+      ties.push({
+        position: pos,
+        studentIds: decided ? [...group].sort((a, b) => order[a.studentId] - order[b.studentId]).map((g) => g.studentId) : group.map((g) => g.studentId),
+        decided,
+      });
+    }
+    pos += group.length;
+    i = j;
+  }
+  return { places, ties };
+}
+
+/** 1 -> "1st", 2 -> "2nd", 11 -> "11th" */
+export function ordinal(n: number): string {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }

@@ -81,6 +81,15 @@ export default function MarksEntryPage() {
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [loadingMarks, setLoadingMarks] = useState(false);
 
+  // Opened from Examinations with ?examId=&classId= : start on that exam and class
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const exam = q.get("examId");
+    const cls = q.get("classId");
+    if (exam) setSelectedExam(exam);
+    if (cls) setSelectedClass(cls);
+  }, []);
+
   const fetchClasses = useCallback(async () => {
     try {
       const response = await fetch(

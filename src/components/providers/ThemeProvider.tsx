@@ -82,6 +82,17 @@ const theme = createTheme({
         },
       },
     },
+    // The sidebar and the top bar sit flush with the window edges: no rounded corners
+    MuiDrawer: {
+      styleOverrides: {
+        paper: { borderRadius: 0 },
+      },
+    },
+    MuiAppBar: {
+      styleOverrides: {
+        root: { borderRadius: 0 },
+      },
+    },
     MuiPaper: {
       styleOverrides: {
         root: {

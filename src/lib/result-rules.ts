@@ -19,6 +19,8 @@ export function toConfig(r: DbRule): RuleConfig {
     absentAsZero: r.absentAsZero,
     minAttendancePercent: r.minAttendancePercent,
     gradeScale: (r.gradeScale as unknown as RuleConfig["gradeScale"]) ?? undefined,
+    selectedExams: (r.selectedExams as unknown as RuleConfig["selectedExams"]) ?? [],
+    positionsPassedOnly: r.positionsPassedOnly,
   });
 }
 
@@ -58,7 +60,7 @@ export async function annualResultsForClass(
   const [exams, session] = await Promise.all([
     prisma.exam.findMany({
       where: { academicYearId, classId },
-      select: { id: true, name: true, examType: true, examDate: true, startDate: true, createdAt: true },
+      select: { id: true, groupId: true, name: true, examType: true, examDate: true, startDate: true, createdAt: true },
     }),
     prisma.academicYear.findUnique({ where: { id: academicYearId }, select: { startDate: true, endDate: true } }),
   ]);
@@ -92,6 +94,7 @@ export async function annualResultsForClass(
   for (const sid of studentIds) {
     const mine: ExamScores[] = exams.map((e) => ({
       examId: e.id,
+      groupId: e.groupId,
       name: e.name,
       examType: e.examType,
       date: e.examDate ?? e.startDate ?? e.createdAt,

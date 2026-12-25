@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  Autocomplete,
   Avatar,
   Box,
   Button,
@@ -71,6 +72,22 @@ function RuleEditor({
   const [r, setR] = useState<RuleConfig>(initial);
   const [useAttendance, setUseAttendance] = useState(initial.minAttendancePercent !== null);
   const [saving, setSaving] = useState(false);
+  const [examOptions, setExamOptions] = useState<{ key: string; name: string; when: string }[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    fetch("/api/exams/groups")
+      .then((res) => (res.ok ? res.json() : { groups: [] }))
+      .then((d) =>
+        setExamOptions(
+          (d.groups ?? []).map((g: any) => ({
+            key: g.key.startsWith("single:") ? g.key.slice(7) : g.key,
+            name: g.key.startsWith("single:") && g.exams[0] ? `${g.name} (${g.exams[0].className})` : g.name,
+            when: g.firstPaper ?? g.startDate ?? "",
+          }))
+        )
+      )
+      .catch(() => setExamOptions([]));
+  }, [open]);
   useEffect(() => {
     if (open) {
       setR(initial);
@@ -105,7 +122,63 @@ function RuleEditor({
               <FormControlLabel value="FINAL_ONLY" control={<Radio />} label="Final-term exam decides the year (other exams are for progress only)" />
               <FormControlLabel value="WEIGHTED" control={<Radio />} label="Weighted average of all the year's exams" />
               <FormControlLabel value="EACH_EXAM" control={<Radio />} label="Every exam is judged on its own; the latest exam decides the year" />
+              <FormControlLabel value="SELECTED" control={<Radio />} label="Average of exams I choose (e.g. Mid term 40% + Final term 60%)" />
             </RadioGroup>
+            {r.calculation === "SELECTED" && (
+              <Paper variant="outlined" sx={{ p: 2, mt: 1, borderRadius: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  Pick the exams that make the session result and give each a weight. Each subject is averaged over the chosen
+                  exams that have its marks, so students always see their running session score.
+                </Typography>
+                <Autocomplete
+                  multiple
+                  size="small"
+                  options={examOptions}
+                  getOptionLabel={(o) => o.name}
+                  isOptionEqualToValue={(a, b) => a.key === b.key}
+                  value={r.selectedExams.map((s) => examOptions.find((o) => o.key === s.key) ?? { key: s.key, name: "Exam from another session", when: "" })}
+                  onChange={(_, list) =>
+                    set({ selectedExams: list.map((o) => ({ key: o.key, weight: r.selectedExams.find((s) => s.key === o.key)?.weight ?? 50 })) })
+                  }
+                  renderOption={(props, o) => (
+                    <li {...props} key={o.key}>
+                      <Box>
+                        <Typography variant="body2" fontWeight={600}>{o.name}</Typography>
+                        {o.when && <Typography variant="caption" color="text.secondary">{new Date(o.when).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Typography>}
+                      </Box>
+                    </li>
+                  )}
+                  renderInput={(params) => <TextField {...params} label="Exams in the session result" placeholder={r.selectedExams.length ? "" : "Choose exams"} />}
+                />
+                {r.selectedExams.length > 0 && (
+                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5, mt: 2 }}>
+                    {r.selectedExams.map((s) => (
+                      <TextField
+                        key={s.key}
+                        size="small"
+                        type="number"
+                        label={examOptions.find((o) => o.key === s.key)?.name ?? "Exam"}
+                        value={s.weight}
+                        onChange={(e) => set({ selectedExams: r.selectedExams.map((x) => (x.key === s.key ? { ...x, weight: num(e.target.value) } : x)) })}
+                        InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+                      />
+                    ))}
+                  </Box>
+                )}
+                {r.selectedExams.length > 0 && (
+                  <Typography variant="body2" sx={{ mt: 1.5 }} color="text.secondary">
+                    {r.selectedExams.length === 1
+                      ? "One exam decides the session result."
+                      : `Total ${r.selectedExams.reduce((n, s) => n + s.weight, 0)}% (weights are scaled to 100%). Equal weights give a plain average.`}
+                  </Typography>
+                )}
+              </Paper>
+            )}
+            <FormControlLabel
+              sx={{ mt: 1.5 }}
+              control={<Switch checked={r.positionsPassedOnly} onChange={(e) => set({ positionsPassedOnly: e.target.checked })} />}
+              label="Give positions (1st, 2nd, 3rd...) only to students who passed"
+            />
             {r.calculation === "WEIGHTED" && (
               <Paper variant="outlined" sx={{ p: 2, mt: 1, borderRadius: 2 }}>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -283,7 +356,7 @@ function RuleEditor({
         <Button
           variant="contained"
           onClick={save}
-          disabled={saving || (r.calculation === "WEIGHTED" && weightTotal <= 0)}
+          disabled={saving || (r.calculation === "WEIGHTED" && weightTotal <= 0) || (r.calculation === "SELECTED" && !r.selectedExams.some((s) => s.weight > 0))}
           startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
           Save rules

@@ -33,13 +33,14 @@ export async function GET() {
 function clean(body: Partial<RuleConfig>): RuleConfig | string {
   const r = normalizeRule(body);
   const pct = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
-  if (!["FINAL_ONLY", "WEIGHTED", "EACH_EXAM"].includes(r.calculation)) return "Choose how the year's result is worked out";
+  if (!["FINAL_ONLY", "WEIGHTED", "EACH_EXAM", "SELECTED"].includes(r.calculation)) return "Choose how the year's result is worked out";
   if (!["ALL", "ALLOW_SOME", "OVERALL_ONLY"].includes(r.subjectRule)) return "Choose the subject rule";
   if (!pct(r.overallPassPercent) || !pct(r.subjectPassPercent)) return "Pass percentages must be between 0 and 100";
   if (r.minAttendancePercent !== null && !pct(r.minAttendancePercent)) return "Attendance must be between 0 and 100";
   if (r.allowedFailedSubjects < 0 || r.graceMarks < 0) return "Values can't be negative";
   const weights = Object.fromEntries(Object.entries(r.weights).filter(([, w]) => Number(w) > 0).map(([t, w]) => [t, Number(w)]));
   if (r.calculation === "WEIGHTED" && Object.keys(weights).length === 0) return "Give at least one exam type a weight";
+  if (r.calculation === "SELECTED" && r.selectedExams.length === 0) return "Choose at least one exam for the session result";
   return { ...r, weights, allowedFailedSubjects: Math.round(r.allowedFailedSubjects) };
 }
 
@@ -67,6 +68,8 @@ export async function PUT(request: NextRequest) {
       absentAsZero: r.absentAsZero,
       minAttendancePercent: r.minAttendancePercent,
       gradeScale: r.gradeScale as unknown as Prisma.InputJsonValue,
+      selectedExams: r.selectedExams as unknown as Prisma.InputJsonValue,
+      positionsPassedOnly: r.positionsPassedOnly,
       updatedById: session.user.id,
     };
     if (classId) {
