@@ -54,6 +54,7 @@ import {
 } from "@/store/uiSlice";
 import GlobalSearch from "@/components/common/GlobalSearch";
 import SessionSwitcher from "./SessionSwitcher";
+import ThemePicker from "./ThemePicker";
 import { useAppAccessRequests } from "./useAppAccessRequests";
 import { hasPermission as canDo, Permission as Perm } from "@/lib/permissions";
 
@@ -343,10 +344,10 @@ export default function Topbar() {
       sx={{
         width: sidebarOpen ? `calc(100% - ${currentDrawerWidth}px)` : "100%",
         ml: sidebarOpen ? `${currentDrawerWidth}px` : 0,
-        background: scrolled ? "rgba(11,31,71,0.92)" : "linear-gradient(90deg, #0e2a5e 0%, #163d82 100%)",
+        background: scrolled ? "var(--bar-solid)" : "linear-gradient(90deg, var(--bar-from) 0%, var(--bar-to) 100%)",
         backdropFilter: "blur(12px)",
         borderBottom: "1px solid rgba(255,255,255,0.08)",
-        boxShadow: scrolled ? "0 8px 24px rgba(11,31,71,0.28)" : "none",
+        boxShadow: scrolled ? "0 8px 24px rgba(0,0,0,0.25)" : "none",
         transition: "width .3s cubic-bezier(.2,.8,.2,1), margin .3s cubic-bezier(.2,.8,.2,1), background .3s ease, box-shadow .3s ease",
         animation: `${fadeDown} .45s ease both`,
       }}
@@ -398,6 +399,9 @@ export default function Topbar() {
           {/* Academic session switcher */}
           <SessionSwitcher />
 
+          {/* Colour theme */}
+          <ThemePicker buttonSx={iconBtnSx} />
+
           {/* Language Switcher */}
           <Box
             sx={{
@@ -444,7 +448,7 @@ export default function Topbar() {
               <Badge
                 badgeContent={bellCount}
                 color="error"
-                sx={{ "& .MuiBadge-badge": { fontWeight: 700, boxShadow: "0 0 0 2px #0e2a5e" } }}
+                sx={{ "& .MuiBadge-badge": { fontWeight: 700, boxShadow: "0 0 0 2px var(--bar-from)" } }}
               >
                 <NotificationsIcon
                   sx={{ transformOrigin: "50% 10%", animation: bellCount > 0 ? `${ring} 4s ease-in-out infinite` : "none" }}
@@ -460,12 +464,12 @@ export default function Topbar() {
               sx={{
                 p: "2px",
                 ml: 0.5,
-                background: "linear-gradient(135deg, #ffc857, #ff9f43 50%, #4f8cff)",
+                background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
                 transition: "transform .25s ease, box-shadow .25s ease",
                 "&:hover": { transform: "scale(1.07)", boxShadow: "0 0 0 4px rgba(255,200,87,0.25)" },
               }}
             >
-              <UserAvatar src={user?.avatar} name={user?.name} size={38} sx={{ border: "2px solid #0e2a5e" }} />
+              <UserAvatar src={user?.avatar} name={user?.name} size={38} sx={{ border: "2px solid var(--bar-from)" }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -491,7 +495,7 @@ export default function Topbar() {
           },
         }}
       >
-        <Box sx={{ px: 2, py: 1.75, mt: -1, background: "linear-gradient(120deg, #0e2a5e, #2f6fd1)", color: "#fff" }}>
+        <Box sx={{ px: 2, py: 1.75, mt: -1, background: "linear-gradient(120deg, var(--bar-from), var(--primary))", color: "#fff" }}>
           <Typography variant="subtitle1" fontWeight={700}>
             {user?.name || "User"}
           </Typography>

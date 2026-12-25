@@ -100,7 +100,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           justifyContent: "center",
           alignItems: "center",
           height: "100vh",
-          backgroundColor: "#f5f7fa",
+          backgroundColor: "var(--page-bg)",
         }}
       >
         <CircularProgress size={50} sx={{ color: "#1a237e" }} />
@@ -126,7 +126,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   return (
     <Box
-      sx={{ display: "flex", minHeight: "100vh", backgroundColor: "#f5f7fa" }}
+      sx={{ display: "flex", minHeight: "100vh", backgroundColor: "var(--page-bg)" }}
     >
       <Sidebar />
       <Topbar />

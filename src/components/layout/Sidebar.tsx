@@ -68,7 +68,7 @@ import UserAvatar from "@/components/common/UserAvatar";
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
 
-const ACCENT = "#ffc857"; // warm gold accent on the navy sidebar
+const ACCENT = "var(--accent)"; // the theme's accent on the dark menu (lib/app-themes.ts)
 
 const slideIn = keyframes`
   from { opacity: 0; transform: translateX(-14px); }
@@ -279,7 +279,7 @@ export default function Sidebar() {
       width: 4,
       height: "60%",
       borderRadius: "0 4px 4px 0",
-      background: `linear-gradient(180deg, ${ACCENT}, #ff9f43)`,
+      background: `linear-gradient(180deg, ${ACCENT}, var(--accent-2))`,
       transform: `translateY(-50%) scaleY(${active ? 1 : 0})`,
       transition: "transform .3s cubic-bezier(.2,.8,.2,1)",
     },
@@ -460,8 +460,8 @@ export default function Sidebar() {
           overflowX: "hidden",
           transition: "width .3s cubic-bezier(.2,.8,.2,1) !important",
           background:
-            "radial-gradient(120% 60% at 0% 0%, rgba(47,111,209,0.45) 0%, rgba(47,111,209,0) 60%), linear-gradient(180deg, #0b1f47 0%, #0e2a5e 55%, #0b1f47 100%)",
-          boxShadow: "4px 0 24px rgba(11,31,71,0.25)",
+            "radial-gradient(120% 60% at 0% 0%, var(--nav-glow) 0%, transparent 60%), linear-gradient(180deg, var(--nav-from) 0%, var(--nav-mid) 55%, var(--nav-to) 100%)",
+          boxShadow: "4px 0 24px rgba(0,0,0,0.22)",
         },
       }}
     >
@@ -575,7 +575,7 @@ export default function Sidebar() {
                 height: 10,
                 borderRadius: "50%",
                 bgcolor: "#4cd964",
-                border: "2px solid #0e2a5e",
+                border: "2px solid var(--nav-mid)",
                 animation: `${pulse} 2.2s infinite`,
               }}
             />

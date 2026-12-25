@@ -62,7 +62,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // The same elements in the same places whether or not the menu shows, so pages are never rebuilt
   return (
     <ShellContext.Provider value={value}>
-      <Box sx={show ? { display: "flex", minHeight: "100vh", backgroundColor: "#f5f7fa" } : undefined}>
+      <Box sx={show ? { display: "flex", minHeight: "100vh", backgroundColor: "var(--page-bg)" } : undefined}>
         {show ? <Sidebar /> : null}
         {show ? <Topbar /> : null}
         <Box
@@ -70,8 +70,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             show
               ? {
                   flexGrow: 1,
-                  p: { xs: 2, lg: 3 },
-                  pt: 10,
+                  // Sides and bottom only: a responsive "p" would override the room under the top bar
+                  px: { xs: 2, lg: 3 },
+                  pb: { xs: 2, lg: 3 },
+                  pt: { xs: 10, md: 11 },
                   ml: sidebarOpen ? 0 : `-${width}px`,
                   width: sidebarOpen ? `calc(100% - ${width}px)` : "100%",
                   minWidth: 0,
