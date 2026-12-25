@@ -59,9 +59,10 @@ function makeTheme(t: AppTheme) {
     h1: { fontWeight: 700, fontSize: "2.5rem" },
     h2: { fontWeight: 700, fontSize: "2rem" },
     h3: { fontWeight: 600, fontSize: "1.75rem" },
-    h4: { fontWeight: 800, fontSize: "1.5rem", letterSpacing: "-0.02em", color: t.ink },
-    h5: { fontWeight: 800, fontSize: "1.25rem", letterSpacing: "-0.01em", color: t.ink },
-    h6: { fontWeight: 700, fontSize: "1rem", color: t.ink },
+    // No colour here: headings take the colour of where they sit (white on banners)
+    h4: { fontWeight: 800, fontSize: "1.5rem", letterSpacing: "-0.02em" },
+    h5: { fontWeight: 800, fontSize: "1.25rem", letterSpacing: "-0.01em" },
+    h6: { fontWeight: 700, fontSize: "1rem" },
     body1: { fontSize: "0.95rem" },
     body2: { fontSize: "0.875rem" },
   },
