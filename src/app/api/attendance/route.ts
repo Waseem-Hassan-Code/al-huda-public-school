@@ -216,6 +216,8 @@ export async function POST(request: NextRequest) {
         });
 
         if (existing) {
+          // Unchanged: leave it alone, so only real changes show as "modified"
+          if (existing.status === status && (existing.remarks ?? null) === (remarks ?? null)) return existing;
           // Update existing record
           return prisma.attendance.update({
             where: { id: existing.id },

@@ -35,6 +35,10 @@ import { useAcademicSession } from "@/components/providers/AcademicSessionProvid
 import { certById, EMBLEM_ICONS, POSITIONS, SPORTS } from "@/components/certificates/catalog";
 import { CertDetails, CertificateView, CertStudent } from "@/components/certificates/Certificates";
 import { LEAVING_REASONS } from "@/components/students/StudentProgressDialogs";
+import DesignPanel from "@/components/certificates/DesignPanel";
+import { defaultDesign, withDefaults, type CertDesign } from "@/components/certificates/design";
+import { usePermissions } from "@/hooks/usePermissions";
+import { Permission } from "@/lib/permissions";
 
 interface ListStudent {
   id: string;
@@ -110,6 +114,62 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
     showDues: true,
   }));
   const set = (patch: Partial<CertDetails>) => setDetails((d) => ({ ...d, ...patch }));
+
+  // ── Design (saved per certificate type) ─────────────────────────────────
+  const { can } = usePermissions();
+  const canSaveDesign = can(Permission.UPDATE_STUDENT) || can(Permission.MANAGE_SETTINGS);
+  const [design, setDesign] = useState<CertDesign | null>(() => (type ? defaultDesign(type) : null));
+  const [savedDesign, setSavedDesign] = useState<string>("");
+  const [savingDesign, setSavingDesign] = useState(false);
+  useEffect(() => {
+    if (!type) return;
+    let live = true;
+    fetch("/api/certificate-designs")
+      .then((r) => (r.ok ? r.json() : { data: {} }))
+      .then((d: { data?: Record<string, Partial<CertDesign>> }) => {
+        if (!live) return;
+        const saved = withDefaults(type, d.data?.[type.id]);
+        setDesign(saved);
+        setSavedDesign(JSON.stringify(saved));
+      })
+      .catch(() => live && setSavedDesign(JSON.stringify(defaultDesign(type))));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeId]);
+  const designDirty = !!design && JSON.stringify(design) !== savedDesign;
+  const changeDesign = (patch: Partial<CertDesign>) => setDesign((d) => (d ? { ...d, ...patch } : d));
+  const saveDesign = async () => {
+    if (!design || !type) return;
+    setSavingDesign(true);
+    try {
+      const res = await fetch("/api/certificate-designs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ typeId: type.id, design }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Could not save the design");
+      setSavedDesign(JSON.stringify(design));
+      toast.success(`Saved: every ${type.title} will print with this design`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save the design");
+    } finally {
+      setSavingDesign(false);
+    }
+  };
+  const resetDesign = async () => {
+    if (!type) return;
+    const d = defaultDesign(type);
+    setDesign(d);
+    if (!canSaveDesign) return;
+    const res = await fetch(`/api/certificate-designs?typeId=${type.id}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) {
+      setSavedDesign(JSON.stringify(d));
+      toast.success("Back to the built-in design");
+    }
+  };
 
   // Pre-filled from the profile (?students=id&leavingDate=&reason=)
   useEffect(() => {
@@ -490,6 +550,10 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
                 </Box>
               </Stack>
             </Paper>
+
+            {design && (
+              <DesignPanel type={type} design={design} onChange={changeDesign} onSave={saveDesign} onReset={resetDesign} saving={savingDesign} dirty={designDirty} canSave={canSaveDesign} />
+            )}
           </Stack>
 
           {/* Right: preview */}
@@ -505,7 +569,7 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
             <Box ref={previewBox} sx={{ width: "100%" }}>
               <Box sx={{ width: `calc(${pageW}mm * ${scale})`, height: `calc(${pageH}mm * ${scale})`, mx: "auto", boxShadow: "0 10px 30px rgba(0,0,0,0.15)", overflow: "hidden" }}>
                 <Box sx={{ width: `${pageW}mm`, height: `${pageH}mm`, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                  <CertificateView type={type} student={previewStudent} details={details} />
+                  <CertificateView type={type} student={previewStudent} details={details} design={design} />
                 </Box>
               </Box>
             </Box>
@@ -516,7 +580,7 @@ export default function CertificateBuilderPage({ params }: { params: Promise<{ t
         {printData && (
           <Box className="print-target cert-print" sx={{ display: "none" }}>
             {printData.students.map((s) => (
-              <CertificateView key={s.id} type={type} student={s} details={details} number={printData.numbers[s.id]} />
+              <CertificateView key={s.id} type={type} student={s} details={details} number={printData.numbers[s.id]} design={design} />
             ))}
           </Box>
         )}

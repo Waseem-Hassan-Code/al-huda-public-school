@@ -8,11 +8,25 @@ import { Image as LogoIcon, Upload as UploadIcon } from "@mui/icons-material";
 import { toast } from "sonner";
 
 const MAX_BYTES = 400 * 1024;
+export const LOGO_CHANGED = "school-logo-changed";
+
+/** The desktop app copies the logo to the online backup straight away and says if it worked */
+function backupNote(text: string, backup?: string) {
+  if (backup === "done") return `${text} Backed up online.`;
+  if (backup === "later") return `${text} It goes to the online backup as soon as this computer is online.`;
+  return text;
+}
 
 export default function SchoolLogoCard() {
   const input = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  // Every logo on screen (the side menu too) loads the new picture
+  const changed = () => {
+    const v = Date.now();
+    setVersion(v);
+    window.dispatchEvent(new CustomEvent(LOGO_CHANGED, { detail: v }));
+  };
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -29,18 +43,19 @@ export default function SchoolLogoCard() {
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return toast.error(d.error || "Could not save the logo");
-    toast.success("Logo saved. Every screen and printout uses it now.");
-    setVersion(Date.now());
+    toast.success(backupNote("Logo saved. Every screen and printout uses it now.", d.backup));
+    changed();
   };
 
   const remove = async () => {
-    if (!window.confirm("Remove the uploaded logo and go back to the original one?")) return;
+    if (!window.confirm("Remove the uploaded logo?")) return;
     setBusy(true);
     const res = await fetch("/api/school-logo", { method: "DELETE" });
+    const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return toast.error("Could not remove the logo");
-    toast.success("Logo removed");
-    setVersion(Date.now());
+    toast.success(backupNote("Logo removed", d.backup));
+    changed();
   };
 
   return (

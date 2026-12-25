@@ -8,8 +8,12 @@
 // picture right before printing, so the driver only receives an image.
 // If anything goes wrong, the page simply prints the normal way.
 
-const SCALE = 3; // render at 3x for sharp text on 203 dpi printers
-const THRESHOLD = 175; // pixels darker than this print black, the rest white
+// The picture is made at the printer's own resolution: an 80 mm printer has 576
+// dots across (72 mm printable at 203 dpi). Then the driver sends it as it is, with
+// no resizing: less data, sharper text, and far less chance of a garbled band
+// (a block of random symbols in the middle of the slip).
+const PRINTER_DOTS = 576;
+const THRESHOLD = 170; // pixels darker than this print black, the rest white
 
 const imageCache = new Map<string, string>();
 
@@ -101,12 +105,14 @@ async function render(s: Snapshot): Promise<string> {
   await image.decode();
 
   const canvas = document.createElement("canvas");
-  canvas.width = s.width * SCALE;
-  canvas.height = s.height * SCALE;
+  const scale = PRINTER_DOTS / s.width;
+  canvas.width = PRINTER_DOTS;
+  // A whole number of 24-dot bands (the unit thermal printers print a picture in)
+  canvas.height = Math.ceil((s.height * scale) / 24) * 24;
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, Math.round(s.height * scale));
 
   // Pure black and white: thermal heads cannot print grey
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height);

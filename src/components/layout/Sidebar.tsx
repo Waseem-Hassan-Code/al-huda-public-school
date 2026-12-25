@@ -120,6 +120,13 @@ export default function Sidebar() {
   const { user } = useAppSelector((state) => state.auth as AuthState);
   const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
   const [animate] = React.useState(() => !introPlayed);
+  // A new logo uploaded in Settings shows here at once
+  const [logoVersion, setLogoVersion] = React.useState(0);
+  React.useEffect(() => {
+    const on = () => setLogoVersion(Date.now());
+    window.addEventListener("school-logo-changed", on);
+    return () => window.removeEventListener("school-logo-changed", on);
+  }, []);
   React.useEffect(() => {
     introPlayed = true;
   }, []);
@@ -484,7 +491,7 @@ export default function Sidebar() {
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/api/school-logo" alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+          <img src={`/api/school-logo?v=${logoVersion}`} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
         </Box>
         {!sidebarCollapsed && (
           <Box sx={{ minWidth: 0, animation: `${slideIn} .35s ease both` }}>

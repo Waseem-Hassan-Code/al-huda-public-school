@@ -220,7 +220,13 @@ export default function Topbar() {
     fetchNotifications();
     // Poll every 30 seconds
     const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    // The desktop app announces live news (attendance marked, leave...) at once
+    const now = () => fetchNotifications();
+    window.addEventListener("campusly:notifications-changed", now);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("campusly:notifications-changed", now);
+    };
   }, [fetchNotifications]);
 
   const handleNotificationOpen = (event: React.MouseEvent<HTMLElement>) => {
@@ -696,6 +702,12 @@ export default function Topbar() {
                       onClick={() => {
                         if (!notification.isRead) {
                           handleMarkAsRead(notification.id);
+                        }
+                        // Live news carries the page it is about
+                        const path = (notification as { data?: { path?: string } | null }).data?.path;
+                        if (path) {
+                          handleNotificationClose();
+                          router.push(path);
                         }
                       }}
                       sx={{ cursor: "pointer" }}

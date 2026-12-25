@@ -1331,3 +1331,13 @@ model ResultRule {
 
   @@map("result_rules")
 }
+
+/// A school's own look for one certificate type (format, colours, fonts, texts).
+/// id = the certificate type id (e.g. "merit", "leaving"); design = JSON text.
+model CertificateDesign {
+  id        String   @id
+  design    String
+  updatedAt DateTime @updatedAt
+
+  @@map("certificate_designs")
+}

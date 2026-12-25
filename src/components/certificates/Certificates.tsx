@@ -10,7 +10,9 @@ import { Box } from "@mui/material";
 import type { ReactNode } from "react";
 import { CertificateType } from "./catalog";
 import Emblem from "./Emblem";
-import { cinzel, garamond, script } from "./fonts";
+import { cinzel, fontSet, garamond, script } from "./fonts";
+import { withDefaults, type CertDesign } from "./design";
+import { ModernAward, ElegantAward, PlayfulAward, MinimalAward } from "./AwardStyles";
 import { Letterhead } from "@/components/print/A4Document";
 import { SCHOOL, longDate } from "@/lib/school-info";
 
@@ -56,7 +58,7 @@ export interface CertDetails {
   showDues: boolean;
 }
 
-const pron = (s: CertStudent) => {
+export const pron = (s: CertStudent) => {
   const f = s.gender === "FEMALE";
   return { he: f ? "she" : "he", He: f ? "She" : "He", his: f ? "her" : "his", His: f ? "Her" : "His", him: f ? "her" : "him", rel: f ? "D/o" : "S/o" };
 };
@@ -113,13 +115,13 @@ function Corner({ color, style }: { color: string; style: React.CSSProperties })
   );
 }
 
-function Signature({ title, name }: { title: string; name: string }) {
+export function Signature({ title, name, font }: { title: string; name: string; font?: string }) {
   return (
     <Box sx={{ width: "62mm", textAlign: "center" }}>
       <Box sx={{ height: "10mm", fontFamily: script.style.fontFamily, fontSize: "26px", color: "#333", lineHeight: "10mm" }}>
         {" "}
       </Box>
-      <Box sx={{ borderTop: "1.3px solid #333", pt: "1.5mm", fontFamily: cinzel.style.fontFamily, fontWeight: 700, fontSize: "12.5px", letterSpacing: "1px" }}>
+      <Box sx={{ borderTop: "1.3px solid #333", pt: "1.5mm", fontFamily: font ?? cinzel.style.fontFamily, fontWeight: 700, fontSize: "12.5px", letterSpacing: "1px" }}>
         {title}
       </Box>
       {name && <Box sx={{ fontFamily: garamond.style.fontFamily, fontSize: "14px", fontStyle: "italic", color: "#444" }}>{name}</Box>}
@@ -127,7 +129,34 @@ function Signature({ title, name }: { title: string; name: string }) {
   );
 }
 
-const shortPos = (p: string) =>
+/** Page background for a design */
+export function pageBackground(d: CertDesign, tint: string) {
+  if (d.background === "white") return "#ffffff";
+  if (d.background === "parchment") return "radial-gradient(ellipse at center, #fffdf6 0%, #fbf3df 70%, #f3e6c4 100%)";
+  return `radial-gradient(ellipse at center, #ffffff 0%, #ffffff 45%, ${tint} 100%)`;
+}
+
+/** The border of a certificate: ornate (three lines), double, simple or none */
+export function Frame({ d, primary, accent, inset = 6 }: { d: CertDesign; primary: string; accent: string; inset?: number }) {
+  if (d.border === "none") return null;
+  if (d.border === "simple") return <Box sx={{ position: "absolute", inset: `${inset + 2}mm`, border: `0.8mm solid ${primary}` }} />;
+  if (d.border === "double")
+    return (
+      <>
+        <Box sx={{ position: "absolute", inset: `${inset}mm`, border: `1.6mm solid ${primary}` }} />
+        <Box sx={{ position: "absolute", inset: `${inset + 3}mm`, border: `0.4mm solid ${accent}` }} />
+      </>
+    );
+  return (
+    <>
+      <Box sx={{ position: "absolute", inset: `${inset}mm`, border: `2.5mm solid ${primary}` }} />
+      <Box sx={{ position: "absolute", inset: `${inset + 3.5}mm`, border: `0.6mm solid ${accent}` }} />
+      <Box sx={{ position: "absolute", inset: `${inset + 5}mm`, border: `0.25mm solid ${accent}` }} />
+    </>
+  );
+}
+
+export const shortPos = (p: string) =>
   /first|winner|1st/i.test(p) ? "1st" : /second|runner|2nd/i.test(p) ? "2nd" : /third|3rd/i.test(p) ? "3rd" : /best|man of/i.test(p) ? "Best" : "";
 
 export function AwardCertificate({
@@ -135,12 +164,16 @@ export function AwardCertificate({
   student,
   details,
   number,
+  design,
 }: {
   type: CertificateType;
   student: CertStudent;
   details: CertDetails;
   number?: string;
+  design?: CertDesign;
 }) {
+  const d = design ?? withDefaults(type);
+  const f = fontSet(d.font);
   const t = type.theme;
   const p = pron(student);
   const name = `${student.firstName} ${student.lastName}`.trim();
@@ -156,35 +189,41 @@ export function AwardCertificate({
         position: "relative",
         overflow: "hidden",
         color: "#1d1d1d",
-        background: `radial-gradient(ellipse at center, #ffffff 0%, #ffffff 45%, ${t.tint} 100%)`,
+        background: pageBackground(d, t.tint),
         WebkitPrintColorAdjust: "exact",
         printColorAdjust: "exact",
       }}
     >
       {/* Frame */}
-      <Box sx={{ position: "absolute", inset: "6mm", border: `2.5mm solid ${t.primary}` }} />
-      <Box sx={{ position: "absolute", inset: "9.5mm", border: `0.6mm solid ${t.accent}` }} />
-      <Box sx={{ position: "absolute", inset: "11mm", border: `0.25mm solid ${t.accent}` }} />
-      <Corner color={t.accent} style={{ left: "11mm", top: "11mm" }} />
-      <Corner color={t.accent} style={{ right: "11mm", top: "11mm", transform: "scaleX(-1)" }} />
-      <Corner color={t.accent} style={{ left: "11mm", bottom: "11mm", transform: "scaleY(-1)" }} />
-      <Corner color={t.accent} style={{ right: "11mm", bottom: "11mm", transform: "scale(-1,-1)" }} />
+      <Frame d={d} primary={t.primary} accent={t.accent} />
+      {d.border === "ornate" && (
+        <>
+          <Corner color={t.accent} style={{ left: "11mm", top: "11mm" }} />
+          <Corner color={t.accent} style={{ right: "11mm", top: "11mm", transform: "scaleX(-1)" }} />
+          <Corner color={t.accent} style={{ left: "11mm", bottom: "11mm", transform: "scaleY(-1)" }} />
+          <Corner color={t.accent} style={{ right: "11mm", bottom: "11mm", transform: "scale(-1,-1)" }} />
+        </>
+      )}
 
       {/* Crest watermark */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/api/school-logo"
-        alt=""
-        style={{ position: "absolute", left: "50%", top: "52%", width: "118mm", transform: "translate(-50%,-50%)", opacity: 0.055 }}
-      />
+      {d.showWatermark && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="/api/school-logo"
+          alt=""
+          style={{ position: "absolute", left: "50%", top: "52%", width: "118mm", transform: "translate(-50%,-50%)", opacity: 0.055 }}
+        />
+      )}
 
       <Box sx={{ position: "absolute", inset: "16mm 24mm 14mm", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         {/* School */}
         <Box sx={{ display: "flex", alignItems: "center", gap: "5mm" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/api/school-logo" alt="" style={{ width: "21mm", height: "21mm", objectFit: "contain" }} />
+          {d.showLogo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/api/school-logo" alt="" style={{ width: "21mm", height: "21mm", objectFit: "contain" }} />
+          )}
           <Box>
-            <Box sx={{ fontFamily: cinzel.style.fontFamily, fontWeight: 800, fontSize: "21px", color: t.primary, letterSpacing: "1.5px" }}>
+            <Box sx={{ fontFamily: f.head, fontWeight: 800, fontSize: "21px", color: t.primary, letterSpacing: "1.5px" }}>
               {SCHOOL.name.toUpperCase()}
             </Box>
             <Box sx={{ fontSize: "15px", color: t.primary, direction: "rtl", mt: "1px" }}>{SCHOOL.nameUrdu}</Box>
@@ -192,21 +231,22 @@ export function AwardCertificate({
         </Box>
 
         {/* Title */}
-        <Box sx={{ mt: "5mm", fontFamily: cinzel.style.fontFamily, fontWeight: 800, fontSize: "58px", letterSpacing: "10px", color: t.primary, lineHeight: 1 }}>
-          CERTIFICATE
+        <Box sx={{ mt: "5mm", fontFamily: f.head, fontWeight: 800, fontSize: d.title.length > 14 ? "44px" : "58px", letterSpacing: d.title.length > 14 ? "5px" : "10px", color: t.primary, lineHeight: 1 }}>
+          {d.title}
         </Box>
         <Box sx={{ position: "relative", mt: "3mm", px: "12mm", py: "1.6mm", background: `linear-gradient(90deg, ${t.accent}, #e9c46a, ${t.accent})`, color: "#fff", clipPath: "polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%)" }}>
-          <Box sx={{ fontFamily: cinzel.style.fontFamily, fontWeight: 700, fontSize: "14px", letterSpacing: "4px" }}>OF {kind}</Box>
+          <Box sx={{ fontFamily: f.head, fontWeight: 700, fontSize: "14px", letterSpacing: "4px" }}>{d.subtitle.trim() ? d.subtitle : `OF ${kind}`}</Box>
         </Box>
 
-        <Box sx={{ mt: "6mm", fontFamily: garamond.style.fontFamily, fontStyle: "italic", fontSize: "19px", color: "#444" }}>
-          This certificate is proudly presented to
+        <Box sx={{ mt: "6mm", fontFamily: f.body, fontStyle: f.italic ? "italic" : "normal", fontSize: `${19 * d.textScale}px`, color: "#444" }}>
+          {d.presented}
         </Box>
         <Box
           sx={{
             mt: "1mm",
-            fontFamily: script.style.fontFamily,
-            fontSize: name.length > 22 ? "50px" : "60px",
+            fontFamily: f.name,
+            fontWeight: f.nameWeight,
+            fontSize: name.length > 22 ? (f.italic ? "50px" : "40px") : f.italic ? "60px" : "48px",
             color: t.primary,
             lineHeight: 1.15,
             px: "10mm",
@@ -216,12 +256,12 @@ export function AwardCertificate({
         >
           {name}
         </Box>
-        <Box sx={{ mt: "2mm", fontFamily: cinzel.style.fontFamily, fontSize: "12.5px", letterSpacing: "1.5px", color: "#555" }}>
+        <Box sx={{ mt: "2mm", fontFamily: f.head, fontSize: "12.5px", letterSpacing: "1.5px", color: "#555", display: d.showStudentLine ? "block" : "none" }}>
           {[student.fatherName ? `${p.rel} ${student.fatherName}` : "", cls ? `Class ${cls.replace(/^class\s+/i, "")}` : "", student.registrationNo ? `Reg. ${student.registrationNo}` : ""]
             .filter(Boolean)
             .join("   ·   ")}
         </Box>
-        <Box sx={{ mt: "4mm", maxWidth: "205mm", fontFamily: garamond.style.fontFamily, fontSize: "19.5px", lineHeight: 1.5, color: "#2a2a2a" }}>
+        <Box sx={{ mt: "4mm", maxWidth: "205mm", fontFamily: f.body, fontSize: `${19.5 * d.textScale}px`, lineHeight: 1.5, color: "#2a2a2a" }}>
           {fillText(details.text, student, details)}
         </Box>
 
@@ -229,15 +269,15 @@ export function AwardCertificate({
 
         {/* Signatures + emblem */}
         <Box sx={{ width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
-          <Signature title={details.leftSignTitle} name={details.leftSignName} />
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", mb: "-2mm" }}>
+          <Signature title={details.leftSignTitle} name={details.leftSignName} font={f.head} />
+          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", mb: "-2mm", visibility: d.showEmblem ? "visible" : "hidden" }}>
             <Emblem icon={details.icon || type.icon} color={t.primary} accent={t.accent} size={92} label={type.showPosition ? shortPos(details.position) : ""} />
           </Box>
-          <Signature title={details.rightSignTitle} name={details.rightSignName} />
+          <Signature title={details.rightSignTitle} name={details.rightSignName} font={f.head} />
         </Box>
-        <Box sx={{ width: "100%", display: "flex", justifyContent: "space-between", mt: "2mm", fontFamily: garamond.style.fontFamily, fontSize: "13px", color: "#555" }}>
+        <Box sx={{ width: "100%", display: "flex", justifyContent: "space-between", mt: "2mm", fontFamily: f.body, fontSize: "13px", color: "#555" }}>
           <span>Date: {details.date ? longDate(details.date) : ""}</span>
-          <span>Certificate No: {number ?? "assigned on printing"}</span>
+          {d.showNumber && <span>Certificate No: {number ?? "assigned on printing"}</span>}
         </Box>
       </Box>
     </Box>
@@ -262,12 +302,16 @@ export function FormalCertificate({
   student,
   details,
   number,
+  design,
 }: {
   type: CertificateType;
   student: CertStudent;
   details: CertDetails;
   number?: string;
+  design?: CertDesign;
 }) {
+  const d = design ?? withDefaults(type);
+  const f = fontSet(d.font);
   const t = type.theme;
   const p = pron(student);
   const name = `${student.firstName} ${student.lastName}`.trim();
@@ -286,23 +330,31 @@ export function FormalCertificate({
         height: "297mm",
         boxSizing: "border-box",
         position: "relative",
-        bgcolor: "#fff",
+        background: d.background === "white" ? "#fff" : pageBackground(d, t.tint),
         p: "10mm",
-        fontFamily: garamond.style.fontFamily,
+        fontFamily: f.body,
+        fontSize: `${d.textScale * 100}%`,
         color: "#111",
         WebkitPrintColorAdjust: "exact",
         printColorAdjust: "exact",
       }}
     >
-      <Box sx={{ position: "absolute", inset: "7mm", border: `1.8mm solid ${t.primary}` }} />
-      <Box sx={{ position: "absolute", inset: "10mm", border: `0.4mm solid ${t.accent}` }} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/api/school-logo" alt="" style={{ position: "absolute", left: "50%", top: "55%", width: "120mm", transform: "translate(-50%,-50%)", opacity: 0.05 }} />
+      {d.format !== "minimal" && <Frame d={d} primary={t.primary} accent={t.accent} inset={7} />}
+      {d.showWatermark && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/api/school-logo" alt="" style={{ position: "absolute", left: "50%", top: "55%", width: "120mm", transform: "translate(-50%,-50%)", opacity: 0.05 }} />
+      )}
 
       <Box sx={{ position: "relative", height: "100%", p: "8mm 12mm", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
-        <Letterhead />
+        {d.format === "modern" ? (
+          <Box sx={{ mx: "-12mm", mt: "-8mm", mb: "5mm", px: "12mm", pt: "6mm", pb: "1mm", background: `linear-gradient(180deg, ${t.primary}14, ${t.primary}05)`, borderBottom: `2mm solid ${t.primary}` }}>
+            <Letterhead />
+          </Box>
+        ) : (
+          <Letterhead />
+        )}
         <Box sx={{ display: "flex", justifyContent: "space-between", fontSize: "15px", mb: "6mm" }}>
-          <span>
+          <span style={{ visibility: d.showNumber ? "visible" : "hidden" }}>
             <strong>Certificate No:</strong> {number ?? "assigned on printing"}
           </span>
           <span>
@@ -313,16 +365,20 @@ export function FormalCertificate({
           <Box
             sx={{
               display: "inline-block",
-              fontFamily: cinzel.style.fontFamily,
+              fontFamily: f.head,
               fontWeight: 800,
               fontSize: "26px",
               letterSpacing: "4px",
-              color: t.primary,
-              borderBottom: `2px solid ${t.accent}`,
-              pb: "1mm",
+              color: d.format === "modern" ? "#fff" : t.primary,
+              bgcolor: d.format === "modern" ? t.primary : "transparent",
+              px: d.format === "modern" ? "8mm" : 0,
+              py: d.format === "modern" ? "2mm" : 0,
+              borderRadius: d.format === "modern" ? "2mm" : 0,
+              borderBottom: d.format === "modern" ? "none" : `2px solid ${t.accent}`,
+              pb: d.format === "modern" ? "2mm" : "1mm",
             }}
           >
-            {isLeaving ? "SCHOOL LEAVING CERTIFICATE" : isBirth ? "BIRTH CERTIFICATE" : "CHARACTER CERTIFICATE"}
+            {d.title || (isLeaving ? "SCHOOL LEAVING CERTIFICATE" : isBirth ? "BIRTH CERTIFICATE" : "CHARACTER CERTIFICATE")}
           </Box>
         </Box>
 
@@ -427,6 +483,24 @@ export function FormalCertificate({
   );
 }
 
-export function CertificateView(props: { type: CertificateType; student: CertStudent; details: CertDetails; number?: string }) {
-  return props.type.layout === "award" ? <AwardCertificate {...props} /> : <FormalCertificate {...props} />;
+/** A very light version of a colour, for backgrounds */
+function tintOf(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#f5f7fb";
+  const n = parseInt(m[1], 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * 0.9);
+  return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
+export function CertificateView(props: { type: CertificateType; student: CertStudent; details: CertDetails; number?: string; design?: Partial<CertDesign> | null }) {
+  const design = withDefaults(props.type, props.design);
+  // The design's colours replace the certificate's own
+  const type: CertificateType = { ...props.type, theme: { primary: design.primary, accent: design.accent, tint: tintOf(design.primary) } };
+  const p = { ...props, type, design };
+  if (type.layout !== "award") return <FormalCertificate {...p} />;
+  if (design.format === "modern") return <ModernAward {...p} />;
+  if (design.format === "elegant") return <ElegantAward {...p} />;
+  if (design.format === "playful") return <PlayfulAward {...p} />;
+  if (design.format === "minimal") return <MinimalAward {...p} />;
+  return <AwardCertificate {...p} />;
 }

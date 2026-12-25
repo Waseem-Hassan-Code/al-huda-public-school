@@ -113,7 +113,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (status !== "authenticated") return;
-    (async () => {
+    const load = async () => {
       try {
         const r = await fetch("/api/dashboard");
         if (r.ok) {
@@ -130,7 +130,12 @@ export default function DashboardPage() {
       } finally {
         setLoading(false);
       }
-    })();
+    };
+    void load();
+    // New data arrived (the desktop app synced after attendance was marked in the teachers' app)
+    const refresh = () => void load();
+    window.addEventListener("campusly:data-changed", refresh);
+    return () => window.removeEventListener("campusly:data-changed", refresh);
   }, [status]);
 
   const firstName = (session?.user?.name ?? "").split(" ")[0];
