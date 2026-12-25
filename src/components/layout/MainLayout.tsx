@@ -11,6 +11,7 @@ import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import SessionBanner from "./SessionBanner";
 import { useAppShell } from "./AppShell";
+import { usePageRefreshKey } from "@/lib/page-refresh";
 
 const drawerWidth = 280;
 
@@ -40,6 +41,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   // The sidebar and top bar come from the shared shell, so they stay put between pages
   const inShell = useAppShell(status === "authenticated");
+  // The refresh button remounts the page so its data loads again
+  const refreshRouter = useCallback(() => router.refresh(), [router]);
+  const refreshKey = usePageRefreshKey(refreshRouter);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -113,10 +117,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
   }
 
   const page = (
-    <>
+    <React.Fragment key={refreshKey}>
       <SessionBanner />
       <Box sx={{ animation: `${pageIn} .4s cubic-bezier(.2,.8,.2,1) both` }}>{children}</Box>
-    </>
+    </React.Fragment>
   );
   if (inShell) return page;
 

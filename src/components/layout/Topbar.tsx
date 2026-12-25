@@ -41,6 +41,7 @@ import {
   DoneAll as DoneAllIcon,
   School as SchoolIcon,
   EventNote as EventNoteIcon,
+  Refresh as RefreshIcon,
 } from "@mui/icons-material";
 import { signOut } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
@@ -55,6 +56,7 @@ import {
 import GlobalSearch from "@/components/common/GlobalSearch";
 import SessionSwitcher from "./SessionSwitcher";
 import ThemePicker from "./ThemePicker";
+import { refreshPage } from "@/lib/page-refresh";
 import { useAppAccessRequests } from "./useAppAccessRequests";
 import { hasPermission as canDo, Permission as Perm } from "@/lib/permissions";
 
@@ -64,6 +66,10 @@ const collapsedDrawerWidth = 72;
 const fadeDown = keyframes`
   from { opacity: 0; transform: translateY(-8px); }
   to   { opacity: 1; transform: translateY(0); }
+`;
+const spin = keyframes`
+  from { transform: rotate(0); }
+  to   { transform: rotate(360deg); }
 `;
 // Bell rings briefly every few seconds while there are unread notifications
 const ring = keyframes`
@@ -181,6 +187,7 @@ export default function Topbar() {
   const crumbs = pageCrumbs(pathname);
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 8 });
   const [today, setToday] = useState("");
+  const [spinning, setSpinning] = useState(false);
   useEffect(() => {
     setToday(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
   }, []);
@@ -398,6 +405,20 @@ export default function Topbar() {
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {/* Academic session switcher */}
           <SessionSwitcher />
+
+          {/* Load this page's data again (F5 / Ctrl+R do the same) */}
+          <Tooltip title="Refresh this page (F5)">
+            <IconButton
+              onClick={() => {
+                setSpinning(true);
+                refreshPage();
+                setTimeout(() => setSpinning(false), 700);
+              }}
+              sx={iconBtnSx}
+            >
+              <RefreshIcon sx={{ animation: spinning ? `${spin} .7s ease` : undefined }} />
+            </IconButton>
+          </Tooltip>
 
           {/* Colour theme */}
           <ThemePicker buttonSx={iconBtnSx} />
