@@ -477,25 +477,30 @@ export default function Sidebar() {
           "&:hover .brand-logo": { transform: "rotate(-8deg) scale(1.06)" },
         }}
       >
+        {/* A rounded tile with room around the logo, so round and square logos both show whole */}
         <Box
           className="brand-logo"
           sx={{
-            width: 44,
-            height: 44,
-            borderRadius: "50%",
+            width: 46,
+            height: 46,
+            borderRadius: "14px",
             bgcolor: "#fff",
-            p: "3px",
+            p: "5px",
+            boxSizing: "border-box",
+            overflow: "hidden",
             flexShrink: 0,
-            boxShadow: `0 0 0 3px rgba(255,200,87,0.35), 0 6px 16px rgba(0,0,0,0.3)`,
+            display: "grid",
+            placeItems: "center",
+            boxShadow: "0 0 0 2px rgba(255,200,87,0.45), 0 6px 16px rgba(0,0,0,0.3)",
             transition: "transform .4s cubic-bezier(.2,.8,.2,1)",
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/school-logo?v=${logoVersion}`} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+          <img src={`/api/school-logo?v=${logoVersion}`} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
         </Box>
         {!sidebarCollapsed && (
-          <Box sx={{ minWidth: 0, animation: `${slideIn} .35s ease both` }}>
-            <Typography sx={{ fontWeight: 800, fontSize: "1.02rem", lineHeight: 1.15, letterSpacing: "0.3px" }}>
+          <Box sx={{ minWidth: 0, flex: 1, animation: `${slideIn} .35s ease both` }}>
+            <Typography sx={{ fontWeight: 800, fontSize: "1rem", lineHeight: 1.15, letterSpacing: "0.2px", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>
               Al-Huda
             </Typography>
             <Typography sx={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.25 }} noWrap>

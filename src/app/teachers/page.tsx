@@ -891,7 +891,7 @@ export default function TeachersPage() {
           </MenuItem>
           <MenuItem
             onClick={() => {
-              handleOpenDialog(menu!.teacher);
+              router.push(`/teachers/${menu!.teacher.id}/edit`);
               setMenu(null);
             }}
           >
