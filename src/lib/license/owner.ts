@@ -4,7 +4,7 @@
 // Campusly server, which creates the school's database and enforces the lock.
 import { randomBytes, randomInt } from "node:crypto";
 import { DEFAULT_GRACE_DAYS, addMonths, today } from "./config";
-import { cloudConfigured, createCloudSchool, deleteCloudSchool, resetCloudAdminPassword, seedCloudStarter, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
+import { cloudConfigured, cloudPause, cloudRestore, cloudSignupApproved, cloudSignups, createCloudSchool, deleteCloudSchool, resetCloudAdminPassword, seedCloudStarter, pushLicence, pushLicences, type CloudLicence } from "./campusly-owner";
 import { FirestoreError, adminAdd, adminDelete, adminGet, adminList, adminPatch } from "./firestore";
 import { phaseOf, type License } from "./phase";
 
@@ -255,4 +255,55 @@ export async function getContact(): Promise<string> {
 }
 export async function setContact(contact: string) {
   await adminPatch("license_config/public", { contact: contact.slice(0, 400) }, true);
+}
+
+// ---- Pause / restore: everyone of the school is signed out until restored ----
+
+export async function pause(id: string, reason: string) {
+  const l = await find(id);
+  if (!l.schoolCode) throw new FirestoreError("This school has no online database yet", 409);
+  const r = await cloudPause(l.schoolCode, reason.slice(0, 300));
+  await adminPatch(`licenses/${id}`, { paused: true, pausedAt: new Date().toISOString(), pausedReason: reason.slice(0, 300) || null });
+  return r;
+}
+
+export async function restore(id: string) {
+  const l = await find(id);
+  if (!l.schoolCode) throw new FirestoreError("This school has no online database yet", 409);
+  const r = await cloudRestore(l.schoolCode);
+  await adminPatch(`licenses/${id}`, { paused: false, pausedAt: null, pausedReason: null });
+  return r;
+}
+
+// ---- Sign-up requests from the website and the desktop app ----
+
+/**
+ * Approves a sign-up: the school is added the usual way (its database, first
+ * admin and licence), then the details go back to whoever asked (the desktop
+ * app sets itself up with them; the website shows them once).
+ */
+export async function approveSignup(
+  signupId: string,
+  o: { schoolCode: string; monthlyFee: number; paidUntil: string; graceDays?: number },
+  by: string
+) {
+  const s = (await cloudSignups("PENDING")).find((x) => x.id === signupId);
+  if (!s) throw new FirestoreError("This request is no longer waiting", 409);
+  const made = await createSchool(
+    {
+      schoolCode: o.schoolCode,
+      schoolName: s.schoolName,
+      city: s.city,
+      contactName: s.contactName,
+      phone: s.whatsapp,
+      email: s.email ?? undefined,
+      students: s.students ?? 0,
+      monthlyFee: o.monthlyFee,
+      paidUntil: o.paidUntil,
+      graceDays: o.graceDays,
+    },
+    by
+  );
+  await cloudSignupApproved(signupId, { schoolCode: made.schoolCode, accessKey: made.id, adminUsername: made.adminUsername, adminPassword: made.adminPassword });
+  return { ...made, accessKey: made.id, whatsapp: s.whatsapp, contactName: s.contactName, schoolName: s.schoolName };
 }

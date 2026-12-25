@@ -13,6 +13,7 @@ import { setSidebarCollapsed } from "@/store/uiSlice";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import LicenseGate from "./LicenseGate";
+import PauseWatch from "./PauseWatch";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
@@ -81,6 +82,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           }
         >
           <LicenseGate active={show}>{children}</LicenseGate>
+          {show ? <PauseWatch /> : null}
         </Box>
       </Box>
     </ShellContext.Provider>

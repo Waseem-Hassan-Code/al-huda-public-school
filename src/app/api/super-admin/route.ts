@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { licenseMode, today } from "@/lib/license/config";
 import * as owner from "@/lib/license/owner";
 import { superAdminSession } from "@/lib/license/super-auth";
+import * as cloud from "@/lib/license/campusly-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
       }
       case "starter": {
         const r = await owner.addStarterData(id);
-        return NextResponse.json({ ok: true, ...r });
+        return NextResponse.json({ ...r, ok: true });
       }
       case "reset-password": {
         const r = await owner.resetAdminPassword(id);
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
       }
       case "delete": {
         const r = await owner.deleteSchool(id, String(b.confirm ?? ""));
-        return NextResponse.json({ ok: true, ...r });
+        return NextResponse.json({ ...r, ok: true });
       }
       case "reject":
         await owner.reject(id, String(b.reason ?? ""));
@@ -116,10 +117,44 @@ export async function POST(request: NextRequest) {
           { amount, months, method: String(b.method), reference: b.reference ? String(b.reference) : undefined, paidOn: (b.paidOn as string) || undefined },
           a.by
         );
-        return NextResponse.json({ ok: true, ...r });
+        return NextResponse.json({ ...r, ok: true });
       }
       case "payments":
         return NextResponse.json({ payments: await owner.payments(id) });
+      // ---- Platform tabs (the Campusly server) ----
+      case "overview":
+        return NextResponse.json({ overview: await cloud.cloudOverview() });
+      case "databases":
+        return NextResponse.json({ databases: await cloud.cloudDatabases() });
+      case "devices":
+        return NextResponse.json({ devices: await cloud.cloudDevices(String(b.code ?? "")) });
+      case "revoke-device":
+        await cloud.cloudRevokeDevice(String(b.code ?? ""), String(b.deviceId ?? ""));
+        return NextResponse.json({ ok: true });
+      case "pause": {
+        const r = await owner.pause(id, String(b.reason ?? ""));
+        return NextResponse.json({ ...r, ok: true });
+      }
+      case "restore": {
+        const r = await owner.restore(id);
+        return NextResponse.json({ ...r, ok: true });
+      }
+      case "audit":
+        return NextResponse.json({ audit: await cloud.cloudAudit(b.code ? String(b.code) : undefined) });
+      case "signups":
+        return NextResponse.json({ signups: await cloud.cloudSignups(String(b.status ?? "ALL")) });
+      case "approve-signup": {
+        const fee = num(b.monthlyFee);
+        if (!/^[A-Za-z][A-Za-z0-9]{1,9}_[A-Za-z0-9]{4,6}$/.test(String(b.schoolCode ?? ""))) {
+          return NextResponse.json({ error: "School code: the school's initials, _ and 4 to 6 letters or digits (e.g. IMS_7K3Q9A)" }, { status: 400 });
+        }
+        if (fee === undefined || !(fee >= 0) || !isDate(b.paidUntil)) return NextResponse.json({ error: "Enter the monthly fee and the first paid-until date" }, { status: 400 });
+        const r = await owner.approveSignup(String(b.signupId ?? ""), { schoolCode: String(b.schoolCode), monthlyFee: fee, paidUntil: b.paidUntil, graceDays: num(b.graceDays) }, a.by);
+        return NextResponse.json({ ...r, ok: true });
+      }
+      case "reject-signup":
+        await cloud.cloudSignupRejected(String(b.signupId ?? ""), String(b.reason ?? ""));
+        break;
       case "contact":
         await owner.setContact(String(b.contact ?? ""));
         break;

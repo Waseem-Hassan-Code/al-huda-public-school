@@ -19,6 +19,9 @@ import {
   MenuItem,
   Paper,
   TextField,
+  Badge,
+  Tab,
+  Tabs,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -26,6 +29,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Autorenew as NewCodeIcon, DeleteForever as DeleteIcon, Add as AddIcon, AdminPanelSettings as SuperIcon, ContentCopy as CopyIcon, Logout as LogoutIcon, Search as SearchIcon } from "@mui/icons-material";
 import { toast } from "sonner";
+import { ActivityTab, DatabasesTab, DevicesDialog, OverviewStrip, PauseDialog, SignupsTab, useOverview } from "./platform";
 
 type Phase = "pending" | "rejected" | "active" | "due" | "grace" | "readonly" | "unregistered";
 interface School {
@@ -53,6 +57,9 @@ interface School {
   adminUsername?: string;
   /** Only right after Add school: the first admin's password, shown once */
   adminPassword?: string;
+  /** Paused from this portal: everyone of the school is signed out */
+  paused?: boolean;
+  pausedReason?: string;
   phase: Phase;
 }
 interface Payment {
@@ -101,6 +108,9 @@ export default function SuperAdminConsole({ email }: { email: string }) {
   const [q, setQ] = useState("");
   const [dlg, setDlg] = useState<DialogState>(null);
   const [contact, setContact] = useState("");
+  const [tab, setTab] = useState<"schools" | "signups" | "databases" | "activity">("schools");
+  const [devicesOf, setDevicesOf] = useState<School | null>(null);
+  const [pauseOf, setPauseOf] = useState<School | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/super-admin", { cache: "no-store" });
@@ -120,7 +130,7 @@ export default function SuperAdminConsole({ email }: { email: string }) {
     router.replace("/super-admin/login");
   };
 
-  const act = async (body: object, ok?: string) => {
+  const act = useCallback(async (body: object, ok?: string) => {
     const res = await fetch("/api/super-admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) {
@@ -133,9 +143,10 @@ export default function SuperAdminConsole({ email }: { email: string }) {
     }
     if (d.warning) toast.warning(String(d.warning), { duration: 10000 });
     else if (ok) toast.success(ok);
-    load();
+    if (ok) load();
     return d;
-  };
+  }, [load, router]);
+  const { overview, reload: reloadOverview } = useOverview(act);
 
   const schools = data?.schools ?? [];
   const counts = useMemo(
@@ -180,7 +191,7 @@ export default function SuperAdminConsole({ email }: { email: string }) {
               <Typography sx={{ opacity: 0.85, fontSize: 14 }}>Give schools access, record their subscription payments, lock schools that have not paid.</Typography>
             </Box>
             {[
-              ["NEW REQUESTS", String(counts.requests)],
+              ["NEW REQUESTS", String(counts.requests + (overview?.pendingSignups ?? 0))],
               ["PAID", String(counts.paid)],
               ["DUE / OVERDUE", String(counts.unpaid)],
               ["LOCKED", String(counts.locked)],
@@ -194,14 +205,34 @@ export default function SuperAdminConsole({ email }: { email: string }) {
           </Box>
         </Paper>
 
-        {error && <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>{error}</Alert>}
-        {!data && !error && (
+        <OverviewStrip o={overview} />
+        <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 2.5 }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
+            <Tab value="schools" label="Schools" />
+            <Tab
+              value="signups"
+              label={
+                <Badge color="error" badgeContent={overview?.pendingSignups ?? 0} sx={{ pr: overview?.pendingSignups ? 1.5 : 0 }}>
+                  Sign-up requests
+                </Badge>
+              }
+            />
+            <Tab value="databases" label="Databases" />
+            <Tab value="activity" label="Activity" />
+          </Tabs>
+        </Box>
+        {tab === "signups" && <SignupsTab act={act} suggestCode={(n) => `${suggestCode(n)}_${randomTail()}`} today={data?.today ?? new Date().toISOString().slice(0, 10)} onChanged={() => { load(); void reloadOverview(); }} />}
+        {tab === "databases" && <DatabasesTab act={act} />}
+        {tab === "activity" && <ActivityTab act={act} />}
+
+        {tab === "schools" && error && <Alert severity="error" sx={{ mb: 2, borderRadius: "14px" }}>{error}</Alert>}
+        {tab === "schools" && !data && !error && (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />
           </Box>
         )}
 
-        {data && (
+        {tab === "schools" && data && (
           <>
             <Box sx={{ display: "flex", gap: 1.5, mb: 2, flexWrap: "wrap", alignItems: "center" }}>
               <ToggleButtonGroup size="small" exclusive value={filter} onChange={(_, v) => v && setFilter(v)}>
@@ -242,8 +273,15 @@ export default function SuperAdminConsole({ email }: { email: string }) {
                           {[s.city, s.students ? `${s.students} students` : null].filter(Boolean).join(" · ")}
                         </Typography>
                       </Box>
+                      {s.paused && <Chip size="small" label="Paused" sx={{ fontWeight: 800, bgcolor: "#fde68a", color: "#78350f" }} />}
                       <Chip size="small" label={ph.label} sx={{ fontWeight: 800, bgcolor: ph.bg, color: ph.color }} />
                     </Box>
+                    {s.schoolCode && (
+                      <Typography variant="caption" sx={{ fontFamily: "monospace", color: "text.secondary" }}>
+                        {s.schoolCode}
+                        {s.paused && s.pausedReason ? ` · paused: ${s.pausedReason}` : ""}
+                      </Typography>
+                    )}
                     <Typography variant="body2">
                       {s.contactName} · {s.phone}
                       {s.email ? ` · ${s.email}` : ""}
@@ -278,6 +316,12 @@ export default function SuperAdminConsole({ email }: { email: string }) {
                           <Button size="small" onClick={() => setDlg({ kind: "history", s })}>Payments</Button>
                           <Button size="small" onClick={() => setDlg({ kind: "edit", s })}>Edit</Button>
                           <Button size="small" onClick={() => setDlg({ kind: "key", s })}>Access key</Button>
+                          {s.schoolCode && <Button size="small" onClick={() => setDevicesOf(s)}>Devices</Button>}
+                          {s.schoolCode && (
+                            <Button size="small" color={s.paused ? "success" : "warning"} onClick={() => setPauseOf(s)}>
+                              {s.paused ? "Restore" : "Pause"}
+                            </Button>
+                          )}
                           <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => setDlg({ kind: "delete", s })}>Delete</Button>
                           {s.status === "SUSPENDED" ? (
                             <Button size="small" color="success" onClick={() => act({ action: "unsuspend", id: s.id }, "Unlocked")}>Unlock</Button>
@@ -315,6 +359,20 @@ export default function SuperAdminConsole({ email }: { email: string }) {
           </>
         )}
       </Box>
+      {devicesOf?.schoolCode && <DevicesDialog code={devicesOf.schoolCode} name={devicesOf.schoolName} act={act} onClose={() => setDevicesOf(null)} />}
+      {pauseOf && (
+        <PauseDialog
+          id={pauseOf.id}
+          name={pauseOf.schoolName}
+          paused={!!pauseOf.paused}
+          act={act}
+          onClose={() => {
+            setPauseOf(null);
+            load();
+            void reloadOverview();
+          }}
+        />
+      )}
       <Dialogs dlg={dlg} setDlg={setDlg} close={() => setDlg(null)} act={act} today={data?.today ?? new Date().toISOString().slice(0, 10)} />
     </Box>
   );

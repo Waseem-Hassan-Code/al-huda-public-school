@@ -72,3 +72,42 @@ export function deleteCloudSchool(code: string) {
 }
 
 export const cloudConfigured = () => !!process.env.CAMPUSLY_API_URL && !!process.env.CAMPUSLY_OWNER_KEY;
+
+// ---- Platform view and controls (super admin portal tabs) ----
+
+export const cloudOverview = () => owner<Record<string, unknown>>("/overview", "GET");
+export const cloudDatabases = () => owner<unknown[]>("/databases", "GET");
+export const cloudDevices = (code: string) => owner<Record<string, unknown>>(`/schools/${encodeURIComponent(code)}/devices`, "GET");
+export const cloudRevokeDevice = (code: string, id: string) =>
+  owner<{ ok: boolean }>(`/schools/${encodeURIComponent(code)}/devices/${encodeURIComponent(id)}/revoke`, "POST", {});
+/** Signs everyone of the school out (phones, desktop apps, online app) until restored */
+export const cloudPause = (code: string, reason: string) =>
+  owner<{ ok: boolean; signedOutPhones?: number }>(`/schools/${encodeURIComponent(code)}/pause`, "POST", { reason });
+export const cloudRestore = (code: string) => owner<{ ok: boolean; status?: string }>(`/schools/${encodeURIComponent(code)}/restore`, "POST", {});
+export const cloudAudit = (code?: string) => owner<unknown[]>(`/audit?limit=200${code ? `&school=${encodeURIComponent(code)}` : ""}`, "GET");
+export const cloudSignups = (status = "ALL") => owner<CloudSignup[]>(`/signups?status=${encodeURIComponent(status)}`, "GET");
+export const cloudSignupApproved = (id: string, d: { schoolCode: string; accessKey: string; adminUsername: string; adminPassword: string }) =>
+  owner<{ ok: boolean }>(`/signups/${encodeURIComponent(id)}/approved`, "POST", d);
+export const cloudSignupRejected = (id: string, reason: string) => owner<{ ok: boolean }>(`/signups/${encodeURIComponent(id)}/reject`, "POST", { reason });
+
+export interface CloudSignup {
+  id: string;
+  source: "WEBSITE" | "DESKTOP";
+  schoolName: string;
+  city: string;
+  address: string | null;
+  contactName: string;
+  whatsapp: string;
+  phone: string | null;
+  email: string | null;
+  students: number | null;
+  message: string | null;
+  deviceName: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  rejectReason: string | null;
+  schoolCode: string | null;
+  claimed: boolean;
+  requests: number;
+  createdAt: string;
+  decidedAt: string | null;
+}

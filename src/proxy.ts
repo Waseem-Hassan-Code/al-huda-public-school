@@ -13,6 +13,15 @@ export function proxy(request: NextRequest) {
   const phase = (globalThis as { __licensePhase?: string }).__licensePhase;
   if (!phase) return NextResponse.next(); // not checked yet (first seconds after start)
   const path = request.nextUrl.pathname;
+  // Paused from the Campusly super admin portal: nobody signs in or works until it is restored
+  if (phase === "paused") {
+    if (path === "/api/auth/callback/credentials") {
+      return NextResponse.json({ error: "Your school's Campusly account is paused. Please contact your school office." }, { status: 423 });
+    }
+    if (!OPEN.some((p) => path === p || path.startsWith(`${p}/`))) {
+      return NextResponse.json({ error: "Your school's Campusly account is paused." }, { status: 401 });
+    }
+  }
   if (OPEN.some((p) => path === p || path.startsWith(`${p}/`))) return NextResponse.next();
   if (phase === "unregistered" || phase === "pending" || phase === "rejected") {
     return NextResponse.json({ error: "This school has not been approved to use the system yet" }, { status: 403 });

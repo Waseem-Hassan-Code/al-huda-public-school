@@ -39,6 +39,15 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Paused from the Campusly super admin portal (see components/layout/PauseWatch.tsx)
+  const [paused, setPaused] = useState(false);
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("paused")) setPaused(true);
+    fetch("/api/license/paused", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.paused && setPaused(true))
+      .catch(() => undefined);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,6 +177,11 @@ export default function LoginPage() {
         )}
 
         {/* Error Alert */}
+        {paused && (
+          <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>
+            Your school&apos;s Campusly account is paused, so everyone has been signed out. Please contact your school office.
+          </Alert>
+        )}
         {error && (
           <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
             {error}
