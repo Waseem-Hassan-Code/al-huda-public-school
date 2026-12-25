@@ -119,6 +119,61 @@ export function link(input: { serverUrl: string; schoolCode: string; linkCode: s
   });
 }
 
+/**
+ * Linking by itself (CLOUD_SYNC_AUTO=1 in .env, with CAMPUSLY_API_URL,
+ * CAMPUSLY_SERVICE_KEY and CAMPUSLY_SCHOOL_CODE): Campusly gives the school its
+ * own empty database if it has none and links this web app in one step; then
+ * everything is uploaded and kept in sync. Used when the school's server is
+ * updated, so nobody has to type a link code.
+ */
+function autoLinkSettings() {
+  if (process.env.CLOUD_SYNC_AUTO?.trim() !== "1") return null;
+  const serverUrl = process.env.CAMPUSLY_API_URL?.trim().replace(/\/+$/, "");
+  const key = process.env.CAMPUSLY_SERVICE_KEY?.trim();
+  const schoolCode = (process.env.CAMPUSLY_SCHOOL_CODE || "").trim().toUpperCase();
+  return serverUrl && key && schoolCode ? { serverUrl, key, schoolCode } : null;
+}
+
+async function autoLink(): Promise<boolean> {
+  const cfg = autoLinkSettings();
+  if (!cfg) return false;
+  return exclusive(async () => {
+    await ensureSetup();
+    const current = await getState();
+    if (current.token) return true;
+    report({ phase: "linking", message: "Connecting to Campusly" });
+    try {
+      let res: Response;
+      try {
+        res = await fetch(`${cfg.serverUrl}/api/v1/sync/${encodeURIComponent(cfg.schoolCode)}/bootstrap`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-campusly-key": cfg.key },
+          body: JSON.stringify({ deviceName: `Web app on ${os.hostname()}`.slice(0, 80) }),
+          signal: AbortSignal.timeout(180_000),
+        });
+      } catch {
+        throw new CloudSyncError("Could not reach Campusly. It tries again in 10 minutes.", 503);
+      }
+      const data = (await res.json().catch(() => ({}))) as { deviceId?: string; token?: string; school?: { code: string; name: string }; message?: string | string[] };
+      if (!res.ok || !data.token || !data.school) {
+        const msg = Array.isArray(data.message) ? data.message.join(", ") : data.message;
+        throw new CloudSyncError(msg || `Campusly answered ${res.status}`, res.status);
+      }
+      await setState({ serverUrl: cfg.serverUrl, schoolCode: data.school.code, schoolName: data.school.name, deviceId: data.deviceId ?? null, token: data.token, uploaded: null, cursor: null, lastError: null });
+      await installTriggers();
+      console.log(`Cloud Sync: linked to Campusly as ${data.school.code}; sending all data`);
+      await upload();
+      console.log("Cloud Sync: all data sent; syncing every few minutes from now on");
+      return true;
+    } catch (e) {
+      report({ phase: "error", message: (e as Error).message });
+      await setState({ lastError: (e as Error).message }).catch(() => undefined);
+      console.error(`Cloud Sync could not link by itself: ${(e as Error).message}`);
+      return false;
+    }
+  });
+}
+
 /** Retry an upload that stopped half way. */
 export function resumeUpload() {
   return exclusive(async () => {
@@ -358,6 +413,20 @@ function startTimer() {
 export async function startCloudSync() {
   if (eng.started) return;
   eng.started = true;
+  // CLOUD_SYNC_AUTO=1: link by itself (and keep trying while Campusly cannot be reached)
+  if (autoLinkSettings()) {
+    const tryLink = async () => {
+      const done = await autoLink().catch(() => false);
+      if (!done) setTimeout(tryLink, 10 * 60_000).unref?.();
+      else {
+        startTimer();
+        // An upload that stopped half way (the server restarted) goes on by itself
+        const st = await getState().catch(() => null);
+        if (st?.token && st.uploaded !== "1" && !eng.running) resumeUpload().catch(() => undefined);
+      }
+    };
+    setTimeout(tryLink, 15_000).unref?.();
+  }
   // Only touch the database if this web app was ever linked (no schema = never linked)
   const exists = await query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM information_schema.schemata WHERE schema_name = 'cloudsync'`).catch(() => [{ n: 0 }]);
   if (!Number(exists[0]?.n)) return;

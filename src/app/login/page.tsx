@@ -23,9 +23,17 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
+// The online app for every school asks which school first (NEXT_PUBLIC_MULTI_SCHOOL=1)
+const MULTI_SCHOOL = process.env.NEXT_PUBLIC_MULTI_SCHOOL === "1";
+
 export default function LoginPage() {
   const router = useRouter();
   const { t } = useTranslation("common");
+  const [school, setSchool] = useState("");
+  // The school code typed last time on this computer
+  React.useEffect(() => {
+    if (MULTI_SCHOOL) setSchool(localStorage.getItem("campusly.schoolCode") ?? "");
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,12 +49,20 @@ export default function LoginPage() {
       const result = await signIn("credentials", {
         email,
         password,
+        ...(MULTI_SCHOOL ? { school: school.trim().toUpperCase() } : {}),
         redirect: false,
       });
 
       if (result?.error) {
-        setError("Invalid email/username or password");
+        setError(
+          MULTI_SCHOOL && /school/i.test(result.error) && result.error !== "CredentialsSignin"
+            ? result.error
+            : MULTI_SCHOOL
+              ? "Check the school code, username and password"
+              : "Invalid email/username or password"
+        );
       } else {
+        if (MULTI_SCHOOL) localStorage.setItem("campusly.schoolCode", school.trim().toUpperCase());
         router.push("/dashboard");
       }
     } catch (err) {
@@ -148,6 +164,27 @@ export default function LoginPage() {
 
         {/* Login Form */}
         <form onSubmit={handleSubmit}>
+          {MULTI_SCHOOL && (
+            <TextField
+              fullWidth
+              label="School code"
+              placeholder="e.g. AHPS"
+              value={school}
+              onChange={(e) => setSchool(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+              margin="normal"
+              required
+              autoComplete="organization"
+              helperText="The code your school received from Campusly"
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SchoolIcon sx={{ color: "text.secondary" }} />
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+            />
+          )}
           <TextField
             fullWidth
             label={`${t("auth.email")} / ${t("auth.username")}`}

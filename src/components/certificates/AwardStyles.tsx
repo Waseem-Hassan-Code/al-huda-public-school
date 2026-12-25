@@ -9,7 +9,8 @@ import type { CertDesign } from "./design";
 import Emblem from "./Emblem";
 import { fontSet } from "./fonts";
 import { Frame, Signature, fillText, pageBackground, pron, shortPos, type CertDetails, type CertStudent } from "./Certificates";
-import { SCHOOL, longDate } from "@/lib/school-info";
+import { longDate } from "@/lib/school-info";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 type Props = { type: CertificateType; student: CertStudent; details: CertDetails; number?: string; design: CertDesign };
 
@@ -57,6 +58,7 @@ function FooterLine({ d, details, number, font }: { d: CertDesign; details: Cert
 
 /** Clean, with a coloured band down the left side holding the emblem */
 export function ModernAward({ type, student, details, number, design: d }: Props) {
+  const school = useSchoolInfo();
   const t = type.theme;
   const f = fontSet(d.font === "classic" ? "modern" : d.font);
   const x = facts(type, student, details);
@@ -72,8 +74,8 @@ export function ModernAward({ type, student, details, number, design: d }: Props
           <Box sx={{ bgcolor: "#fff", borderRadius: "50%", p: "2.5mm", display: d.showLogo ? "inline-flex" : "none" }}>
             <Logo show={d.showLogo} size="24mm" />
           </Box>
-          <Box sx={{ mt: "4mm", fontFamily: f.head, fontWeight: 800, fontSize: "15px", letterSpacing: "1px", px: "6mm", lineHeight: 1.3 }}>{SCHOOL.name.toUpperCase()}</Box>
-          {SCHOOL.nameUrdu && <Box sx={{ mt: "1mm", direction: "rtl", fontSize: "14px", opacity: 0.9 }}>{SCHOOL.nameUrdu}</Box>}
+          <Box sx={{ mt: "4mm", fontFamily: f.head, fontWeight: 800, fontSize: "15px", letterSpacing: "1px", px: "6mm", lineHeight: 1.3 }}>{school.name.toUpperCase()}</Box>
+          {school.nameUrdu && <Box sx={{ mt: "1mm", direction: "rtl", fontSize: "14px", opacity: 0.9 }}>{school.nameUrdu}</Box>}
         </Box>
         {d.showEmblem && <Emblem icon={details.icon || type.icon} color={t.primary} accent={t.accent} size={100} label={type.showPosition ? shortPos(details.position) : ""} />}
       </Box>
@@ -101,6 +103,7 @@ export function ModernAward({ type, student, details, number, design: d }: Props
 
 /** Parchment, fine gold lines, the name in script, a laurel under it */
 export function ElegantAward({ type, student, details, number, design: d }: Props) {
+  const school = useSchoolInfo();
   const t = type.theme;
   const f = fontSet(d.font === "classic" ? "elegant" : d.font);
   const x = facts(type, student, details);
@@ -117,7 +120,7 @@ export function ElegantAward({ type, student, details, number, design: d }: Prop
       <Watermark show={d.showWatermark} />
       <Box sx={{ position: "absolute", inset: "18mm 28mm 15mm", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         <Logo show={d.showLogo} size="20mm" />
-        <Box sx={{ mt: "2mm", fontFamily: f.head, fontWeight: 700, fontSize: "18px", letterSpacing: "4px", color: t.primary }}>{SCHOOL.name.toUpperCase()}</Box>
+        <Box sx={{ mt: "2mm", fontFamily: f.head, fontWeight: 700, fontSize: "18px", letterSpacing: "4px", color: t.primary }}>{school.name.toUpperCase()}</Box>
         <Box sx={{ mt: "6mm", fontFamily: f.name, fontSize: d.title.length > 14 ? "54px" : "72px", color: t.primary, lineHeight: 1 }}>{d.title.charAt(0) + d.title.slice(1).toLowerCase()}</Box>
         <Box sx={{ mt: "2mm", fontFamily: f.head, fontSize: "14px", letterSpacing: "6px", color: t.accent, fontWeight: 700 }}>{d.subtitle.trim() ? d.subtitle : `OF ${x.kind}`}</Box>
         <Box sx={{ mt: "7mm", fontFamily: f.body, fontStyle: "italic", fontSize: `${18 * d.textScale}px`, color: "#555" }}>{d.presented}</Box>
@@ -144,6 +147,7 @@ export function ElegantAward({ type, student, details, number, design: d }: Prop
 
 /** Bright and friendly for juniors: rounded frame, stars, big rounded letters */
 export function PlayfulAward({ type, student, details, number, design: d }: Props) {
+  const school = useSchoolInfo();
   const t = type.theme;
   const f = fontSet(d.font === "classic" ? "playful" : d.font);
   const x = facts(type, student, details);
@@ -178,7 +182,7 @@ export function PlayfulAward({ type, student, details, number, design: d }: Prop
       <Box sx={{ position: "absolute", inset: "17mm 26mm 15mm", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: "4mm" }}>
           <Logo show={d.showLogo} size="18mm" />
-          <Box sx={{ fontFamily: f.head, fontWeight: 700, fontSize: "20px", color: t.primary }}>{SCHOOL.name}</Box>
+          <Box sx={{ fontFamily: f.head, fontWeight: 700, fontSize: "20px", color: t.primary }}>{school.name}</Box>
         </Box>
         <Box sx={{ mt: "5mm", fontFamily: f.head, fontWeight: 700, fontSize: d.title.length > 14 ? "48px" : "64px", lineHeight: 1, color: t.primary, letterSpacing: "1px", textShadow: `3px 3px 0 ${t.accent}55` }}>{d.title}</Box>
         <Box sx={{ mt: "3mm", bgcolor: t.accent, color: "#fff", borderRadius: "999px", px: "8mm", py: "1.6mm", fontFamily: f.head, fontWeight: 700, fontSize: "15px", letterSpacing: "1px" }}>
@@ -202,6 +206,7 @@ export function PlayfulAward({ type, student, details, number, design: d }: Prop
 
 /** Simple lines and plenty of white space */
 export function MinimalAward({ type, student, details, number, design: d }: Props) {
+  const school = useSchoolInfo();
   const t = type.theme;
   const f = fontSet(d.font === "classic" ? "modern" : d.font);
   const x = facts(type, student, details);
@@ -211,7 +216,7 @@ export function MinimalAward({ type, student, details, number, design: d }: Prop
       <Watermark show={d.showWatermark} />
       <Box sx={{ position: "absolute", inset: "24mm 34mm 20mm", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         <Logo show={d.showLogo} size="16mm" />
-        <Box sx={{ mt: "2mm", fontFamily: f.head, fontWeight: 600, fontSize: "13px", letterSpacing: "5px", color: "#666" }}>{SCHOOL.name.toUpperCase()}</Box>
+        <Box sx={{ mt: "2mm", fontFamily: f.head, fontWeight: 600, fontSize: "13px", letterSpacing: "5px", color: "#666" }}>{school.name.toUpperCase()}</Box>
         <Box sx={{ mt: "9mm", fontFamily: f.head, fontWeight: 300, fontSize: d.title.length > 14 ? "40px" : "52px", letterSpacing: "14px", color: t.primary, lineHeight: 1 }}>{d.title}</Box>
         <Box sx={{ mt: "3mm", fontFamily: f.head, fontSize: "12.5px", letterSpacing: "5px", color: t.accent, fontWeight: 600 }}>{d.subtitle.trim() ? d.subtitle : `OF ${x.kind}`}</Box>
         <Box sx={{ mt: "10mm", fontFamily: f.body, fontSize: `${15 * d.textScale}px`, letterSpacing: "1px", color: "#777", textTransform: "uppercase" }}>{d.presented}</Box>

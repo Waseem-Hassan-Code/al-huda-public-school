@@ -22,7 +22,8 @@ import { ArrowBack as BackIcon, Print as PrintIcon } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
 import { A4Page, GOLD, Letterhead, NAVY } from "@/components/print/A4Document";
-import { longDate, SCHOOL, serviceDuration } from "@/lib/school-info";
+import { longDate, serviceDuration } from "@/lib/school-info";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 interface Teacher {
   id: string;
@@ -61,6 +62,7 @@ const iso = (d: Date) => {
 };
 
 export default function ExperienceLetterPage({ params }: { params: Promise<{ id: string }> }) {
+  const school = useSchoolInfo();
   const { id } = use(params);
   const router = useRouter();
   const [teacher, setTeacher] = useState<Teacher | null>(null);
@@ -324,7 +326,7 @@ export default function ExperienceLetterPage({ params }: { params: Promise<{ id:
                         {relation} <strong>{teacher.fatherName}</strong>
                       </>
                     ) : null}
-                    , holding CNIC No. <strong>{teacher.cnic}</strong>, has served at <strong>{SCHOOL.name}</strong> as a{" "}
+                    , holding CNIC No. <strong>{teacher.cnic}</strong>, has served at <strong>{school.name}</strong> as a{" "}
                     <strong>{designation || "Teacher"}</strong> from <strong>{startDate ? longDate(startDate) : "..."}</strong> to{" "}
                     <strong>{leaveDate ? longDate(leaveDate) : "..."}</strong>
                     {duration && !datesInvalid ? `, a period of ${duration}` : ""}.
@@ -367,7 +369,7 @@ export default function ExperienceLetterPage({ params }: { params: Promise<{ id:
                       {signName || " "}
                     </Box>
                     <Box sx={{ fontSize: "13.5px" }}>{signTitle}</Box>
-                    <Box sx={{ fontSize: "12px", color: "#444" }}>{SCHOOL.name}</Box>
+                    <Box sx={{ fontSize: "12px", color: "#444" }}>{school.name}</Box>
                   </Box>
                 </Box>
 

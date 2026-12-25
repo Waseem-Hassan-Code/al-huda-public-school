@@ -1,6 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { prisma } from "./prisma";
+import { prisma as sharedPrisma } from "./prisma";
+import { MULTI_SCHOOL, clientFor, findSchool, schoolClosed } from "./tenant";
 import bcrypt from "bcryptjs";
 
 export const authOptions: NextAuthOptions = {
@@ -10,10 +11,23 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        /** Every school online (MULTI_SCHOOL=1): the school code, e.g. AHPS */
+        school: { label: "School code", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Invalid credentials");
+        }
+
+        // Online for every school: the password is checked in that school's own database
+        let prisma = sharedPrisma;
+        let school: { code: string; name: string } | null = null;
+        if (MULTI_SCHOOL) {
+          const found = credentials.school ? await findSchool(credentials.school) : null;
+          if (!found) throw new Error("School code not found");
+          if (schoolClosed(found)) throw new Error("This school's account is closed. Contact Campusly.");
+          prisma = clientFor(found.coreDb);
+          school = { code: found.code, name: found.name };
         }
 
         const user = await prisma.user.findFirst({
@@ -55,6 +69,7 @@ export const authOptions: NextAuthOptions = {
           permissions: user.permissions.map(
             (p: { permission: string }) => p.permission
           ),
+          ...(school ? { schoolCode: school.code, schoolName: school.name } : {}),
         };
       },
     }),
@@ -67,6 +82,11 @@ export const authOptions: NextAuthOptions = {
         token.avatar = (user as any).avatar;
         token.teacherId = (user as any).teacherId;
         token.permissions = (user as any).permissions;
+        // The school of this sign-in (every school online): picks the database on each request
+        if ((user as any).schoolCode) {
+          token.schoolCode = (user as any).schoolCode;
+          token.schoolName = (user as any).schoolName;
+        }
       }
       return token;
     },
@@ -77,6 +97,10 @@ export const authOptions: NextAuthOptions = {
         (session.user as any).avatar = token.avatar;
         (session.user as any).teacherId = token.teacherId;
         (session.user as any).permissions = token.permissions;
+        if (token.schoolCode) {
+          (session.user as any).schoolCode = token.schoolCode;
+          (session.user as any).schoolName = token.schoolName;
+        }
       }
       return session;
     },

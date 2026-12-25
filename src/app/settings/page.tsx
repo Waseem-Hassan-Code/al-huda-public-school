@@ -61,6 +61,7 @@ import {
 } from "@mui/icons-material";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { schoolInfoChanged } from "@/hooks/useSchoolInfo";
 import MainLayout from "@/components/layout/MainLayout";
 import { toast } from "sonner";
 
@@ -468,6 +469,22 @@ export default function SettingsPage() {
       if (savedTimetableSettings)
         setTimetableSettings(JSON.parse(savedTimetableSettings));
     }
+    // The school's name and contact details live in the database (printed on certificates)
+    fetch("/api/school-info", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.data) return;
+        setSchoolSettings((prev) => ({
+          ...prev,
+          name: d.data.name,
+          nameUrdu: d.data.nameUrdu,
+          address: d.data.address,
+          phone: d.data.phone,
+          email: d.data.email,
+          website: d.data.website,
+        }));
+      })
+      .catch(() => undefined);
   }, []);
 
   const handleSaveSettings = async () => {
@@ -488,6 +505,25 @@ export default function SettingsPage() {
         "timetableSettings",
         JSON.stringify(timetableSettings)
       );
+      // Name, address and contact go to the database: every computer and printout uses them
+      const res = await fetch("/api/school-info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: schoolSettings.name,
+          nameUrdu: schoolSettings.nameUrdu,
+          address: schoolSettings.address,
+          phone: schoolSettings.phone,
+          email: schoolSettings.email,
+          website: schoolSettings.website,
+        }),
+      });
+      const saved = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(saved.error || "Could not save the school's details");
+        return;
+      }
+      if (saved.data) schoolInfoChanged(saved.data);
 
       toast.success("Settings saved successfully");
     } catch (error) {

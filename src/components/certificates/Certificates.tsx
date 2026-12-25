@@ -14,7 +14,8 @@ import { cinzel, fontSet, garamond, script } from "./fonts";
 import { withDefaults, type CertDesign } from "./design";
 import { ModernAward, ElegantAward, PlayfulAward, MinimalAward } from "./AwardStyles";
 import { Letterhead } from "@/components/print/A4Document";
-import { SCHOOL, longDate } from "@/lib/school-info";
+import { longDate } from "@/lib/school-info";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 export interface CertStudent {
   id: string;
@@ -172,6 +173,7 @@ export function AwardCertificate({
   number?: string;
   design?: CertDesign;
 }) {
+  const school = useSchoolInfo();
   const d = design ?? withDefaults(type);
   const f = fontSet(d.font);
   const t = type.theme;
@@ -224,9 +226,9 @@ export function AwardCertificate({
           )}
           <Box>
             <Box sx={{ fontFamily: f.head, fontWeight: 800, fontSize: "21px", color: t.primary, letterSpacing: "1.5px" }}>
-              {SCHOOL.name.toUpperCase()}
+              {school.name.toUpperCase()}
             </Box>
-            <Box sx={{ fontSize: "15px", color: t.primary, direction: "rtl", mt: "1px" }}>{SCHOOL.nameUrdu}</Box>
+            <Box sx={{ fontSize: "15px", color: t.primary, direction: "rtl", mt: "1px" }}>{school.nameUrdu}</Box>
           </Box>
         </Box>
 
@@ -310,6 +312,7 @@ export function FormalCertificate({
   number?: string;
   design?: CertDesign;
 }) {
+  const school = useSchoolInfo();
   const d = design ?? withDefaults(type);
   const f = fontSet(d.font);
   const t = type.theme;
@@ -385,7 +388,7 @@ export function FormalCertificate({
         {isBirth ? (
           <>
             <Box sx={{ fontSize: "16.5px", lineHeight: 1.8, textAlign: "justify", mb: "5mm" }}>
-              This is to certify that according to the admission register of <strong>{SCHOOL.name}</strong>, the particulars of{" "}
+              This is to certify that according to the admission register of <strong>{school.name}</strong>, the particulars of{" "}
               <strong>{name}</strong> are as follows:
             </Box>
             <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "15.5px" }}>
@@ -446,7 +449,7 @@ export function FormalCertificate({
                 </>
               ) : null}
               , bearing Registration No. <strong>{student.registrationNo}</strong>, has been a bonafide student of{" "}
-              <strong>{SCHOOL.name}</strong>
+              <strong>{school.name}</strong>
               {student.admissionDate ? ` from ${longDate(student.admissionDate)}` : ""}
               {details.leavingDate ? ` to ${longDate(details.leavingDate)}` : " till date"}
               {cls ? `, studying in ${cls}` : ""}

@@ -6,13 +6,14 @@
 
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
-import { SCHOOL } from "@/lib/school-info";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 export const NAVY = "#0d2a5c";
 export const GOLD = "#b8892b";
 export const SERIF = 'Georgia, "Times New Roman", Times, serif';
 
 export function Letterhead({ compact = false }: { compact?: boolean }) {
+  const school = useSchoolInfo();
   return (
     <Box sx={{ mb: compact ? "4mm" : "7mm" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: compact ? "4mm" : "6mm" }}>
@@ -34,11 +35,11 @@ export function Letterhead({ compact = false }: { compact?: boolean }) {
               textTransform: "uppercase",
             }}
           >
-            {SCHOOL.name}
+            {school.name}
           </Box>
-          <Box sx={{ fontSize: compact ? "15px" : "19px", color: NAVY, mt: "2px", direction: "rtl" }}>{SCHOOL.nameUrdu}</Box>
+          <Box sx={{ fontSize: compact ? "15px" : "19px", color: NAVY, mt: "2px", direction: "rtl" }}>{school.nameUrdu}</Box>
           <Box sx={{ fontSize: compact ? "11px" : "12.5px", color: "#333", mt: "2px", letterSpacing: "0.3px" }}>
-            {SCHOOL.address}
+            {school.address}
           </Box>
         </Box>
         {/* keeps the name centred between logo and edge */}

@@ -6,7 +6,8 @@
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
 import { A4Page, GOLD, Letterhead, NAVY } from "@/components/print/A4Document";
-import { longDate, SCHOOL } from "@/lib/school-info";
+import { longDate } from "@/lib/school-info";
+import { useSchoolInfo } from "@/hooks/useSchoolInfo";
 
 export interface AdmissionStudent {
   registrationNo?: string;
@@ -99,6 +100,7 @@ function Check({ label, on }: { label: string; on?: boolean }) {
 }
 
 export default function AdmissionFormPrint({ student }: { student?: AdmissionStudent | null }) {
+  const school = useSchoolInfo();
   const s = student ?? {};
   const blank = !student;
   const name = `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim();
@@ -195,7 +197,7 @@ export default function AdmissionFormPrint({ student }: { student?: AdmissionStu
 
       <Box sx={{ border: `1px solid ${GOLD}`, p: "3mm", fontSize: "12px", lineHeight: 1.6, mb: "3mm" }}>
         <strong>Declaration by parent / guardian:</strong> I certify that the information given above is correct. I agree to
-        follow the rules of {SCHOOL.name}, pay the fees on time, and inform the school of any change in contact details. The
+        follow the rules of {school.name}, pay the fees on time, and inform the school of any change in contact details. The
         phone number above will be used to contact me in case of any emergency or complaint.
       </Box>
 
