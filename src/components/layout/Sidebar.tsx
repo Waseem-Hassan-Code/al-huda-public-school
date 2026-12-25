@@ -474,25 +474,28 @@ export default function Sidebar() {
           minHeight: 72,
           cursor: "pointer",
           borderBottom: "1px solid rgba(255,255,255,0.08)",
-          "&:hover .brand-logo": { transform: "rotate(-8deg) scale(1.06)" },
+          // A gentle lift (turning a square makes its edges look jagged)
+          "&:hover .brand-logo": { transform: "translateY(-1px)", boxShadow: "0 8px 20px rgba(0,0,0,0.35)" },
         }}
       >
         {/* A rounded tile with room around the logo, so round and square logos both show whole */}
         <Box
           className="brand-logo"
           sx={{
-            width: 46,
-            height: 46,
-            borderRadius: "14px",
+            width: 44,
+            height: 44,
+            borderRadius: "12px",
             bgcolor: "#fff",
-            p: "5px",
+            p: "4px",
             boxSizing: "border-box",
             overflow: "hidden",
             flexShrink: 0,
             display: "grid",
             placeItems: "center",
-            boxShadow: "0 0 0 2px rgba(255,200,87,0.45), 0 6px 16px rgba(0,0,0,0.3)",
-            transition: "transform .4s cubic-bezier(.2,.8,.2,1)",
+            // One soft shadow, no outline ring: clean edges on the dark menu
+            boxShadow: "0 4px 12px rgba(0,0,0,0.28)",
+            backfaceVisibility: "hidden",
+            transition: "transform .25s ease, box-shadow .25s ease",
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

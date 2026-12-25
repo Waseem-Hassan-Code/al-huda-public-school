@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { MULTI_SCHOOL } from "@/lib/tenant";
 import { getNextSequenceValue } from "@/lib/sequences";
 import { logTransaction } from "@/lib/transaction-log";
 import { getSystemUserId } from "@/lib/system-user";
@@ -9,6 +10,12 @@ import { FeeStatus, FeeType } from "@prisma/client";
 // It generates fee vouchers for all active students
 
 export async function POST(request: NextRequest) {
+  // The online app for every school does not run timed jobs: each school's
+  // desktop app makes its own monthly vouchers, and they arrive here by sync.
+  if (MULTI_SCHOOL) {
+    return NextResponse.json({ success: true, skipped: true, needsGeneration: false, message: "Monthly vouchers are made by the school's desktop app" });
+  }
+
   try {
     // Verify the request is from an authorized source (CRON secret)
     const authHeader = request.headers.get("authorization");
@@ -221,6 +228,12 @@ export async function POST(request: NextRequest) {
 
 // GET endpoint to check CRON job status
 export async function GET() {
+  // The online app for every school does not run timed jobs: each school's
+  // desktop app makes its own monthly vouchers, and they arrive here by sync.
+  if (MULTI_SCHOOL) {
+    return NextResponse.json({ success: true, skipped: true, needsGeneration: false, message: "Monthly vouchers are made by the school's desktop app" });
+  }
+
   try {
     const now = new Date();
     const currentMonth = now.getMonth() + 1;

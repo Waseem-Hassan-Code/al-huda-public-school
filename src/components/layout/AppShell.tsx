@@ -6,9 +6,10 @@
 // on navigation) draws the sidebar and top bar. So the menu keeps its scroll
 // position and open sections, and only the page content changes.
 
-import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box } from "@mui/material";
-import { useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { setSidebarCollapsed } from "@/store/uiSlice";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import LicenseGate from "./LicenseGate";
@@ -40,6 +41,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const show = count > 0;
   const width = sidebarCollapsed ? collapsedDrawerWidth : drawerWidth;
 
+  // Narrow window (a laptop, or the window made smaller): the menu folds to icons
+  // by itself, and opens again when there is room. A choice made with the menu
+  // button stays until the window size crosses the line again.
+  const dispatch = useAppDispatch();
+  const narrowRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const check = () => {
+      const narrow = window.innerWidth < 1200;
+      if (narrowRef.current === narrow) return;
+      narrowRef.current = narrow;
+      dispatch(setSidebarCollapsed(narrow));
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [dispatch]);
+
   // The same elements in the same places whether or not the menu shows, so pages are never rebuilt
   return (
     <ShellContext.Provider value={value}>
@@ -51,7 +69,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             show
               ? {
                   flexGrow: 1,
-                  p: 3,
+                  p: { xs: 2, lg: 3 },
                   pt: 10,
                   ml: sidebarOpen ? 0 : `-${width}px`,
                   width: sidebarOpen ? `calc(100% - ${width}px)` : "100%",
