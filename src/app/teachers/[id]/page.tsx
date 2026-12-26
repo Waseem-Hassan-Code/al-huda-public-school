@@ -6,6 +6,7 @@
 // and gentle animations as the rest of the desktop app.
 
 import { useState, useEffect, useCallback, use } from "react";
+import AppLoginsPanel from "@/components/app/AppLoginsPanel";
 import {
   Alert,
   Avatar,
@@ -633,6 +634,10 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Side */}
           <Grid size={{ xs: 12, lg: 4 }}>
+            {/* Mobile app: the school login email, whether the teacher uses the app */}
+            <Box sx={{ mb: 2.5 }}>
+              <AppLoginsPanel kind="teacher" id={id} />
+            </Box>
             <Card2 title="Contact" icon={<PhoneIcon />} delay={0.1}>
               {(
                 [

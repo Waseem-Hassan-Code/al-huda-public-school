@@ -48,7 +48,8 @@ interface Item {
   id: string;
   role: Role;
   status: Status;
-  user: { id: string; name: string; phone: string; status: string };
+  /** phone is empty for people who signed up with their school email */
+  user: { id: string; name: string; phone: string | null; email?: string | null; status: string };
   claimed: Record<string, string>;
   matched: boolean;
   matchNote: string | null;
@@ -335,7 +336,7 @@ export default function AppAccessPage() {
                         </Box>
                       </Box>
                       <Typography variant="body2" color="text.secondary">
-                        {item.user.phone} · asked {when(item.createdAt)}
+                        {item.user.phone || item.user.email} · asked {when(item.createdAt)}
                       </Typography>
                     </Box>
                   </Box>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
+import AppLoginsPanel from "@/components/app/AppLoginsPanel";
 import { useSession } from "next-auth/react";
 import {
   Box,
@@ -2724,6 +2725,10 @@ export default function StudentProfilePage({
                     <InfoField label="Admission type" icon={<PiAdmissionTypeIcon />} value={student.admissionType} />
                     <InfoField label="Admission date" icon={<PiEventIcon />} value={student.admissionDate ? formatDate(student.admissionDate) : ""} />
                   </InfoSection>
+                </Grid>
+                {/* Mobile app: school login emails, who uses the app, allow / remove access */}
+                <Grid size={{ xs: 12 }}>
+                  <AppLoginsPanel kind="student" id={id} />
                 </Grid>
               </Grid>
             );
