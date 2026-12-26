@@ -61,7 +61,7 @@ import {
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
 import { toast } from "sonner";
-import SmsSetupGuide, { SmsPhoneStatus } from "@/components/messaging/SmsSetupGuide";
+import SmsPhonePanel from "@/components/messaging/SmsPhonePanel";
 import { fifoCompare, isOutstanding, rs, round2, shortPeriodLabel } from "@/lib/fee-utils";
 
 interface Student {
@@ -238,25 +238,8 @@ export default function MessagingPage() {
   const [tabValue, setTabValue] = useState(0);
   const [selectAll, setSelectAll] = useState(false);
 
-  // SMS phone (USB + ADB) status
-  const [phoneStatus, setPhoneStatus] = useState<SmsPhoneStatus | null>(null);
   const [enablingSms, setEnablingSms] = useState(false);
-  const [checkingPhone, setCheckingPhone] = useState(false);
-  const checkPhone = async () => {
-    setCheckingPhone(true);
-    try {
-      const res = await fetch("/api/sms/status");
-      setPhoneStatus(res.ok ? await res.json() : null);
-    } catch {
-      setPhoneStatus(null);
-    } finally {
-      setCheckingPhone(false);
-    }
-  };
-  useEffect(() => {
-    if (messageType === "sms") void checkPhone();
-  }, [messageType]);
-  
+
   // Message history state
   const [messageHistory, setMessageHistory] = useState<MessageHistory[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -520,11 +503,6 @@ export default function MessagingPage() {
 
   // Sends the message to these students' parents (all have a number)
   const sendTo = async (targets: Student[]) => {
-    if (messageType === "sms" && phoneStatus?.connected && !phoneStatus.supportsSilent && targets.length > 1) {
-      toast.error("This phone needs someone to tap Send for every SMS. Select one parent at a time, or use WhatsApp for bulk messages.");
-      return;
-    }
-
     setSending(true);
 
     try {
@@ -558,7 +536,6 @@ export default function MessagingPage() {
         fetchMessageHistory(); // Refresh history
       } else {
         toast.error(data.error || "Failed to send messages");
-        if (data.phoneStatus) setPhoneStatus(data.phoneStatus);
       }
     } catch (error) {
       toast.error("Failed to send messages");
@@ -937,15 +914,13 @@ export default function MessagingPage() {
               </TabPanel>
 
               <TabPanel value={tabValue} index={1}>
-                {/* Phone connected by USB sends the SMS (in-app ADB). Live setup checklist. */}
-                <SmsSetupGuide
-                  status={phoneStatus}
-                  checking={checkingPhone}
-                  onCheck={checkPhone}
-                  smsEnabled={!!settings?.smsEnabled}
-                  enabling={enablingSms}
-                  onEnable={enableSms}
-                />
+                {/* The school's phone (Campusly SMS app) sends the SMS by itself */}
+                {!settings?.smsEnabled && (
+                  <Alert severity="warning" sx={{ mb: 1.5 }} action={<Button onClick={enableSms} disabled={enablingSms}>Turn on SMS</Button>}>
+                    SMS is turned off for this school.
+                  </Alert>
+                )}
+                <SmsPhonePanel onUpdated={fetchMessageHistory} />
               </TabPanel>
 
               {/* Selected Recipients */}
@@ -1174,8 +1149,8 @@ export default function MessagingPage() {
             SMS Settings
           </Typography>
           <Alert severity="info" sx={{ mb: 2 }}>
-            SMS is sent through an Android phone connected to this computer by USB (USB debugging on). No SMS
-            provider account is needed. The phone number below is only shown for reference.
+            SMS is sent by the school&apos;s own phone with the Campusly SMS app (link it on the SMS tab). It works over
+            the internet, with no SMS provider account. The phone number below is only shown for reference.
           </Alert>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>

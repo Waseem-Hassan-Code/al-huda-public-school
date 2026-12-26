@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPhoneStatus, sendSms } from "@/lib/sms-phone";
+import { queueSms, smsStatus } from "@/lib/sms-cloud";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -125,23 +125,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // SMS goes through the USB-connected phone: check it before creating records
+    // SMS goes through the school's phone (Campusly SMS app): one must be linked
     if (type === "SMS") {
-      const phoneStatus = await getPhoneStatus();
-      if (!phoneStatus.connected) {
-        return NextResponse.json(
-          { error: phoneStatus.problem || "SMS phone is not connected", phoneStatus },
-          { status: 503 }
-        );
+      let phones = 0;
+      try {
+        phones = (await smsStatus()).phones.length;
+      } catch (e: any) {
+        return NextResponse.json({ error: e.message || "The SMS service could not be reached" }, { status: 503 });
       }
-      // Android 6+ can't send in the background: each SMS opens the phone's SMS
-      // app and someone taps Send, so sending to many parents at once won't work.
-      if (!phoneStatus.supportsSilent && recipients.length > 1) {
+      if (!phones) {
         return NextResponse.json(
-          {
-            error: `This phone (Android ${phoneStatus.androidVersion}) needs someone to tap Send for every SMS, so bulk SMS isn't possible with it. Send to one parent at a time, or use WhatsApp for bulk messages.`,
-            phoneStatus,
-          },
+          { error: "No SMS phone is linked yet. Link the school's phone under SMS on this page first." },
           { status: 400 }
         );
       }
@@ -209,30 +203,59 @@ export async function POST(request: NextRequest) {
               error: error.message,
             };
           }
-        } else {
-          // SMS through the USB-connected Android phone
-          try {
-            if (!phone) throw new Error("No guardian phone number");
-            const sent = await sendSms(phone, text);
-            await prisma.message.update({
-              where: { id: message.id },
-              data: { status: "SENT", sentAt: new Date(), recipientPhone: sent.to },
-            });
-            return { studentId: recipient.studentId, success: true, note: sent.note, method: sent.method };
-          } catch (error: any) {
-            await prisma.message.update({
-              where: { id: message.id },
-              data: { status: "FAILED", errorMessage: error.message },
-            });
-            return { studentId: recipient.studentId, success: false, error: error.message };
-          }
         }
+        return { studentId: recipient.studentId, success: false, error: "Unknown type" };
     };
 
-    // WhatsApp in parallel; SMS one after another (one phone, one SMS at a time)
+    // WhatsApp in parallel; SMS all queued at once for the school's phone, which sends
+    // them one by one and reports back (the Messaging page shows how they go)
     const results: any[] = [];
+    let queued = 0;
     if (type === "SMS") {
-      for (const recipient of recipients) results.push(await sendOne(recipient));
+      const prepared: { messageId: string; studentId: string; phone: string; text: string; name: string }[] = [];
+      for (const recipient of recipients) {
+        const phone = recipient.guardianPhone || recipient.guardianWhatsapp || recipient.studentPhone || "";
+        const text: string = recipient.personalizedMessage || content;
+        const m = await prisma.message.create({
+          data: {
+            type,
+            content: text,
+            templateName,
+            studentId: recipient.studentId,
+            recipientName: recipient.guardianName,
+            recipientPhone: phone,
+            status: phone ? "PENDING" : "FAILED",
+            errorMessage: phone ? null : "No guardian phone number",
+            sentById: session.user.id,
+          },
+        });
+        if (phone) prepared.push({ messageId: m.id, studentId: recipient.studentId, phone, text, name: recipient.guardianName });
+        else results.push({ studentId: recipient.studentId, success: false, error: "No guardian phone number" });
+      }
+      if (prepared.length) {
+        try {
+          const r = await queueSms(
+            session,
+            prepared.map((p) => ({ to: p.phone, body: p.text, name: p.name, ref: p.messageId }))
+          );
+          queued = r.queued;
+          for (const q of r.results) {
+            const p = prepared.find((x) => x.messageId === q.ref);
+            if (!p) continue;
+            await prisma.message.update({
+              where: { id: p.messageId },
+              data: q.status === "QUEUED" ? { externalId: q.id } : { externalId: q.id, status: "FAILED", errorMessage: q.error || "Not sent" },
+            });
+            results.push({ studentId: p.studentId, success: q.status === "QUEUED", error: q.error });
+          }
+        } catch (e: any) {
+          await prisma.message.updateMany({
+            where: { id: { in: prepared.map((p) => p.messageId) } },
+            data: { status: "FAILED", errorMessage: e.message || "The SMS service could not be reached" },
+          });
+          return NextResponse.json({ error: e.message || "The SMS service could not be reached" }, { status: 503 });
+        }
+      }
     } else {
       results.push(...(await Promise.all(recipients.map(sendOne))));
     }
@@ -255,11 +278,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const openedOnPhone = results.some((r) => r.method === "intent");
     return NextResponse.json({
       message:
-        type === "SMS" && openedOnPhone && failCount === 0
-          ? "SMS app opened on the phone. Tap Send on the phone to deliver it."
+        type === "SMS"
+          ? `${queued} SMS sent to the school phone${failCount ? `, ${failCount} could not be sent (no or wrong number)` : ""}. They go out one by one.`
           : `Sent ${successCount} messages successfully. ${failCount} failed.`,
       results,
     });
