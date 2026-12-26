@@ -123,6 +123,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "app-access": "App Access",
   "app-notices": "App Notices",
   "app-feed": "App Feed",
+  "school-app": "School App",
   "app-network": "Other Schools",
   "app-learning": "App Learning",
   "app-payments": "App Payments",

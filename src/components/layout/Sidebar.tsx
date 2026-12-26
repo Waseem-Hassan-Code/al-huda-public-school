@@ -50,7 +50,6 @@ import {
   Gavel as RulesIcon,
   PhoneIphone as AppAccessIcon,
   Campaign as AppNoticesIcon,
-  DynamicFeed as AppFeedIcon,
   Hub as AppNetworkIcon,
   MenuBook as AppLearningIcon,
   Payments as AppPaymentsIcon,
@@ -210,8 +209,8 @@ export default function Sidebar() {
     { section: "Communication", text: t("common.complaints"), icon: <ReportIcon />, path: "/complaints", permission: Permission.VIEW_COMPLAINTS },
     { text: "Messaging", icon: <MessageIcon />, path: "/messaging", permission: Permission.SEND_MESSAGES },
     { text: "SMS Center", icon: <SmsCenterIcon />, path: "/sms", permission: Permission.SEND_MESSAGES },
-    { text: "App Notices", icon: <AppNoticesIcon />, path: "/app-notices", permission: Permission.SEND_MESSAGES },
-    { text: "App Feed", icon: <AppFeedIcon />, path: "/app-feed", permission: Permission.SEND_MESSAGES },
+    // Notices, calendar and feed of the mobile app, together on one screen
+    { text: "School App", icon: <AppNoticesIcon />, path: "/school-app", permission: Permission.SEND_MESSAGES },
     { text: "Other Schools", icon: <AppNetworkIcon />, path: "/app-network", permission: Permission.SEND_MESSAGES },
     { text: "App Learning", icon: <AppLearningIcon />, path: "/app-learning", permission: Permission.SEND_MESSAGES },
     { text: "App Payments", icon: <AppPaymentsIcon />, path: "/app-payments", permission: Permission.VIEW_FEES },
