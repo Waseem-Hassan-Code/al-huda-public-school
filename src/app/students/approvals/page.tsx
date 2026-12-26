@@ -17,8 +17,9 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material";
-import { Check, Close, Refresh, Visibility } from "@mui/icons-material";
+import { Check, Close, PhoneIphone, Refresh, Visibility } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -77,19 +78,21 @@ export default function ApprovalsPage() {
 
   return (
     <MainLayout>
-      <Box sx={{ mb: 3, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Typography variant="h4" fontWeight="bold">
-          Mobile App Registrations
-        </Typography>
-        <Button startIcon={<Refresh />} onClick={fetchPending} variant="outlined">
-          Refresh
-        </Button>
-      </Box>
+      <PageHeader
+        icon={<PhoneIphone />}
+        title="Mobile App Registrations"
+        subtitle="Students who signed up in the Campusly app, waiting for the school to approve them"
+        actions={
+          <Button startIcon={<Refresh />} onClick={fetchPending} variant="outlined">
+            Refresh
+          </Button>
+        }
+      />
 
       <Paper sx={{ p: 0, overflow: "hidden", borderRadius: 2 }}>
         <TableContainer>
           <Table>
-            <TableHead sx={{ bgcolor: "grey.50" }}>
+            <TableHead>
               <TableRow>
                 <TableCell>Date</TableCell>
                 <TableCell>Student Name</TableCell>

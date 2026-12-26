@@ -37,8 +37,10 @@ import {
   Edit as EditIcon,
   Print as PrintIcon,
   Assessment as AssessmentIcon,
+  Assessment as ResultsIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -325,18 +327,7 @@ export default function ResultsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Results Management
-          </Typography>
-        </Box>
+        <PageHeader icon={<ResultsIcon />} title="Results" subtitle="Students' results by exam: view them, or enter results by hand" />
 
         <Paper sx={{ mb: 3 }}>
           <Tabs

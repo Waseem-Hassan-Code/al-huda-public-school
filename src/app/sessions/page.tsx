@@ -37,9 +37,11 @@ import {
   LockOpen as LockOpenIcon,
   PlayArrow as ActivateIcon,
   TrendingUp as PromoteIcon,
+  EventRepeat as SessionIcon,
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { useAcademicSession, sessionStatus, AcademicSession } from "@/components/providers/AcademicSessionProvider";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
@@ -160,28 +162,25 @@ export default function SessionsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, flexWrap: "wrap", mb: 3 }}>
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Academic Sessions
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              The active session is used for new admissions, fee generation, exams and results.
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            {canPromote && (
-              <Button variant="outlined" startIcon={<PromoteIcon />} onClick={() => router.push("/sessions/promote")}>
-                Promote students
-              </Button>
-            )}
-            {canManage && (
-              <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
-                New session
-              </Button>
-            )}
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<SessionIcon />}
+          title="Academic Sessions"
+          subtitle="The active session is used for new admissions, fee generation, exams and results."
+          actions={
+            <>
+              {canPromote && (
+                <Button variant="outlined" startIcon={<PromoteIcon />} onClick={() => router.push("/sessions/promote")}>
+                  Promote students
+                </Button>
+              )}
+              {canManage && (
+                <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
+                  New session
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {currentSession && (
           <Grid container spacing={2} sx={{ mb: 3 }}>

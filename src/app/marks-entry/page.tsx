@@ -49,6 +49,7 @@ import {
   ArrowForward as ArrowForwardIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 
 interface ClassData {
   id: string;
@@ -464,32 +465,7 @@ export default function MarksEntryPage() {
     <MainLayout>
       <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: "auto" }}>
         {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                borderRadius: 3,
-                background: "linear-gradient(135deg, var(--hero-to) 0%, var(--hero-mid) 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 4px 14px rgba(102, 126, 234, 0.4)",
-              }}
-            >
-              <EditIcon sx={{ color: "white", fontSize: 30 }} />
-            </Box>
-            <Box>
-              <Typography variant="h4" fontWeight="bold" color="text.primary">
-                Enter Marks
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Select exam → class → section → subject to enter marks
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
+        <PageHeader icon={<EditIcon />} title="Enter Marks" subtitle="Select exam → class → section → subject to enter marks" />
 
         {/* Selection Flow */}
         <Paper

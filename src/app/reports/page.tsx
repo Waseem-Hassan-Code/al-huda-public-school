@@ -32,8 +32,10 @@ import {
   Payment as PaymentIcon,
   People as PeopleIcon,
   TrendingUp as TrendingUpIcon,
+  Insights as ReportsIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -526,34 +528,21 @@ export default function ReportsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Reports
-          </Typography>
-          <Box sx={{ display: "flex", gap: 2 }}>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              onClick={() => handleExport("excel")}
-            >
-              Export Excel
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<PrintIcon />}
-              onClick={() => handleExport("pdf")}
-            >
-              Export PDF
-            </Button>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<ReportsIcon />}
+          title="Reports"
+          subtitle="Fee collection, attendance, exams and more: pick a report, then export it"
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => handleExport("excel")}>
+                Export Excel
+              </Button>
+              <Button variant="outlined" startIcon={<PrintIcon />} onClick={() => handleExport("pdf")}>
+                Export PDF
+              </Button>
+            </>
+          }
+        />
 
         {/* Report Selection */}
         <Paper sx={{ p: 2, mb: 3 }}>

@@ -58,11 +58,13 @@ import {
   DragIndicator as DragIcon,
   ArrowUpward as ArrowUpIcon,
   ArrowDownward as ArrowDownIcon,
+  Tune as SettingsIcon,
 } from "@mui/icons-material";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { schoolInfoChanged } from "@/hooks/useSchoolInfo";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 
 interface AcademicYear {
@@ -798,30 +800,17 @@ export default function SettingsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            System Settings
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<SaveIcon />}
-            onClick={handleSaveSettings}
-            disabled={saving}
-          >
-            {saving ? "Saving..." : "Save All Settings"}
-          </Button>
-        </Box>
+        <PageHeader
+          icon={<SettingsIcon />}
+          title="Settings"
+          subtitle="School details, logo, fees, the app and everything else. Changes take effect as soon as they are saved."
+          actions={
+            <Button variant="contained" startIcon={<SaveIcon />} onClick={handleSaveSettings} disabled={saving}>
+              {saving ? "Saving..." : "Save All Settings"}
+            </Button>
+          }
+        />
 
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Changes to settings will take effect immediately after saving.
-        </Alert>
 
         <Alert
           severity="success"

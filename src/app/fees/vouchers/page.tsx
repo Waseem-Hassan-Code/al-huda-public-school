@@ -51,6 +51,7 @@ import {
   OpenInNew as OpenIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import { debounce, formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -599,55 +600,27 @@ export default function FeeVouchersPage() {
       <Box sx={{ p: 3 }}>
         <SessionPlanCleanup onDone={() => window.location.reload()} />
         {/* Header */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar sx={{ bgcolor: "primary.main", width: 48, height: 48 }}>
-              <ReceiptIcon />
-            </Avatar>
-            <Box>
-              <Typography variant="h4" fontWeight="bold">
-                Fee Vouchers
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {periodText}
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Tooltip title="Refresh">
-              <IconButton
-                onClick={() =>
-                  fetchVouchers(
-                    search,
-                    filterClass,
-                    filterSection,
-                    filterStatus
-                  )
-                }
-              >
-                <RefreshIcon />
-              </IconButton>
-            </Tooltip>
-            <QuickReceiveButton onSuccess={refresh} />
-            <Button variant="outlined" onClick={() => setSessionFeeOpen(true)}>
-              Generate session fees
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={handleOpenGenerateDialog}
-            >
-              Generate Vouchers
-            </Button>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<ReceiptIcon />}
+          title="Fee Vouchers"
+          subtitle={periodText}
+          actions={
+            <>
+              <Tooltip title="Refresh">
+                <IconButton onClick={() => fetchVouchers(search, filterClass, filterSection, filterStatus)}>
+                  <RefreshIcon />
+                </IconButton>
+              </Tooltip>
+              <QuickReceiveButton onSuccess={refresh} />
+              <Button variant="outlined" onClick={() => setSessionFeeOpen(true)}>
+                Generate session fees
+              </Button>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenGenerateDialog}>
+                Generate Vouchers
+              </Button>
+            </>
+          }
+        />
 
         {/* Summary Cards */}
         <Grid container spacing={2} sx={{ mb: 3 }}>

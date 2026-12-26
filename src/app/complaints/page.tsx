@@ -31,8 +31,13 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Person as PersonIcon,
+  ReportProblem as ReportProblemIcon,
+  HourglassTop as PendingIcon,
+  Autorenew as ProgressIcon,
+  TaskAlt as ResolvedIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import { debounce, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -324,75 +329,22 @@ export default function ComplaintsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Complaints Management
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setDialogOpen(true)}
-          >
-            New Complaint
-          </Button>
-        </Box>
-
-        {/* Summary Cards */}
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Total Complaints
-                </Typography>
-                <Typography variant="h4">{complaints.length}</Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Pending
-                </Typography>
-                <Typography variant="h4" color="warning.main">
-                  {pendingCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  In Progress
-                </Typography>
-                <Typography variant="h4" color="info.main">
-                  {inProgressCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Resolved
-                </Typography>
-                <Typography variant="h4" color="success.main">
-                  {resolvedCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+        <PageHeader
+          icon={<ReportProblemIcon />}
+          title="Complaints"
+          subtitle="Complaints from parents and staff, and how each was handled"
+          actions={
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
+              New Complaint
+            </Button>
+          }
+          stats={[
+            { label: "Total", value: complaints.length, icon: <ReportProblemIcon /> },
+            { label: "Pending", value: pendingCount, icon: <PendingIcon />, color: "#fde68a" },
+            { label: "In progress", value: inProgressCount, icon: <ProgressIcon />, color: "#93c5fd" },
+            { label: "Resolved", value: resolvedCount, icon: <ResolvedIcon />, color: "#86efac" },
+          ]}
+        />
 
         {/* Filters */}
         <Paper sx={{ p: 2, mb: 3 }}>

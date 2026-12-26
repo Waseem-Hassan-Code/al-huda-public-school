@@ -24,8 +24,9 @@ import {
   CircularProgress,
   Checkbox,
 } from "@mui/material";
-import { Save as SaveIcon, Lock as LockIcon } from "@mui/icons-material";
+import { Save as SaveIcon, Lock as LockIcon , EditNote as EditNoteIcon } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 
 interface Student {
@@ -392,33 +393,23 @@ export default function MarksEntryPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Enter Marks
-          </Typography>
-          {!isReadOnly && (
-            <Button
-              variant="contained"
-              startIcon={<SaveIcon />}
-              onClick={handleSaveMarks}
-              disabled={
-                saving ||
-                students.length === 0 ||
-                !selectedExam ||
-                !selectedSubject
-              }
-            >
-              {saving ? "Saving..." : "Save Marks"}
-            </Button>
-          )}
-        </Box>
+        <PageHeader
+          icon={<EditNoteIcon />}
+          title="Enter Marks"
+          subtitle="Pick the exam, class, section and subject, then enter each student's marks"
+          actions={
+            !isReadOnly && (
+              <Button
+                variant="contained"
+                startIcon={<SaveIcon />}
+                onClick={handleSaveMarks}
+                disabled={saving || students.length === 0 || !selectedExam || !selectedSubject}
+              >
+                {saving ? "Saving..." : "Save Marks"}
+              </Button>
+            )
+          }
+        />
 
         {isReadOnly ? (
           <Alert severity="warning" icon={<LockIcon />} sx={{ mb: 3 }}>

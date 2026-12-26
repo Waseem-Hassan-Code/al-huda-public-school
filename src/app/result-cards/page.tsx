@@ -44,8 +44,10 @@ import {
   Add as AddIcon,
   Visibility as ViewIcon,
   Download as DownloadIcon,
+  Badge as ResultCardIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 
 interface Class {
   id: string;
@@ -255,23 +257,7 @@ export default function ResultCardsPage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Typography
-            variant="h4"
-            fontWeight="bold"
-            sx={{
-              background: "linear-gradient(45deg, var(--hero-from), var(--hero-mid))",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              mb: 1,
-            }}
-          >
-            Result Cards Management
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Generate and manage student result cards for examinations
-          </Typography>
-        </Box>
+        <PageHeader icon={<ResultCardIcon />} title="Result Cards" subtitle="Generate and print student result cards for examinations" />
 
         {/* Filters */}
         <Paper

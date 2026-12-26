@@ -40,10 +40,12 @@ import {
   ShoppingCart as ExpenseIcon,
   Groups as SalaryIcon,
   Savings as NetIcon,
+  AccountBalanceWallet as FinanceIcon,
 } from "@mui/icons-material";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import ExpenseDialog, { ExpenseRecord } from "@/components/finance/ExpenseDialog";
 import { useAcademicSession } from "@/components/providers/AcademicSessionProvider";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -200,26 +202,23 @@ export default function FinancePage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 3 }}>
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Finance
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              School expenses and income (fees collected) for {rangeText}
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} disabled={expenses.length === 0}>
-              Export CSV
-            </Button>
-            {canManage && (
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, expense: null })}>
-                Record expense
+        <PageHeader
+          icon={<FinanceIcon />}
+          title="Finance"
+          subtitle={<>School expenses and income (fees collected) for {rangeText}</>}
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} disabled={expenses.length === 0}>
+                Export CSV
               </Button>
-            )}
-          </Box>
-        </Box>
+              {canManage && (
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, expense: null })}>
+                  Record expense
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Period */}
         <Paper sx={{ p: 1.5, mb: 3, display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>

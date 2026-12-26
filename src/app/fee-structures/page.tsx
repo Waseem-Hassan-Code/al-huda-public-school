@@ -31,8 +31,10 @@ import {
   Search as SearchIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
+  AccountBalance as StructureIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import { debounce, formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
@@ -375,30 +377,21 @@ export default function FeeStructuresPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Fee Structures
-          </Typography>
-          <Box sx={{ display: "flex", gap: 2 }}>
-            <Button variant="outlined" onClick={() => setTypeDialogOpen(true)}>
-              Add Fee Type
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => handleOpenDialog()}
-            >
-              Add Fee Structure
-            </Button>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<StructureIcon />}
+          title="Fee Structures"
+          subtitle="Fee types and how much each class pays"
+          actions={
+            <>
+              <Button variant="outlined" onClick={() => setTypeDialogOpen(true)}>
+                Add Fee Type
+              </Button>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => handleOpenDialog()}>
+                Add Fee Structure
+              </Button>
+            </>
+          }
+        />
 
         {/* Fee Types Summary */}
         <Box sx={{ mb: 3, display: "flex", gap: 2, flexWrap: "wrap" }}>

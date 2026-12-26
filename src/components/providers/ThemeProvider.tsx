@@ -14,9 +14,17 @@ import ThermalPrintPatch from "@/components/print/ThermalPrintPatch";
 // Before the page is drawn in the browser (no flash of the wrong colours)
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-// Soft, even depth for every card and panel
-const SOFT = "0 1px 2px rgba(16,24,40,0.04), 0 6px 20px rgba(16,24,40,0.06)";
-const EDGE = "1px solid rgba(16,24,40,0.07)";
+// Frosted glass for every card and panel: a see-through white over the page's soft
+// colour glows (MainLayout), a bright rim and a soft, even depth
+const SOFT = "0 1px 2px rgba(16,24,40,0.04), 0 10px 30px rgba(16,24,40,0.07), inset 0 1px 0 rgba(255,255,255,0.85)";
+const EDGE = "1px solid rgba(255,255,255,0.72)";
+const GLASS = {
+  backgroundColor: "rgba(255,255,255,0.74)",
+  backdropFilter: "blur(16px) saturate(160%)",
+  WebkitBackdropFilter: "blur(16px) saturate(160%)",
+  border: EDGE,
+  boxShadow: SOFT,
+} as const;
 
 function makeTheme(t: AppTheme) {
   return createTheme({
@@ -75,14 +83,17 @@ function makeTheme(t: AppTheme) {
         root: {
           textTransform: "none",
           fontWeight: 600,
-          borderRadius: 10,
+          borderRadius: 12,
           padding: "8px 16px",
         },
         contained: {
           boxShadow: "none",
+          transition: "transform .15s ease, box-shadow .2s ease, background .2s ease",
           "&:hover": {
-            boxShadow: `0 6px 16px ${alpha(t.primary, 0.28)}`,
+            boxShadow: `0 8px 20px ${alpha(t.primary, 0.28)}`,
+            transform: "translateY(-1px)",
           },
+          "&:active": { transform: "none" },
         },
         outlined: {
           borderColor: alpha(t.primary, 0.35),
@@ -91,11 +102,7 @@ function makeTheme(t: AppTheme) {
     },
     MuiCard: {
       styleOverrides: {
-        root: {
-          borderRadius: 14,
-          boxShadow: SOFT,
-          border: EDGE,
-        },
+        root: { borderRadius: 18, ...GLASS },
       },
     },
     // The sidebar and the top bar sit flush with the window edges: no rounded corners
@@ -112,52 +119,156 @@ function makeTheme(t: AppTheme) {
     MuiPaper: {
       styleOverrides: {
         root: {
-          borderRadius: 14,
+          borderRadius: 18,
         },
-        // Raised panels all look the same: soft shadow and a hairline edge
-        elevation1: { boxShadow: SOFT, border: EDGE },
-        elevation2: { boxShadow: SOFT, border: EDGE },
-        elevation3: { boxShadow: SOFT, border: EDGE },
+        // Panels on the page are glass. Flat ones (elevation 0) too, unless the page
+        // gives them their own colour; the menu, top bar and pop-ups have their own look
+        elevation0: { backgroundColor: "rgba(255,255,255,0.74)", backdropFilter: "blur(16px) saturate(160%)", WebkitBackdropFilter: "blur(16px) saturate(160%)" },
+        elevation1: GLASS,
+        elevation2: GLASS,
+        elevation3: GLASS,
+        outlined: { ...GLASS, borderColor: "rgba(255,255,255,0.72)" },
+      },
+    },
+    // Drop-down lists and menus: brighter glass, rounded items
+    MuiPopover: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 14,
+          backgroundColor: "rgba(255,255,255,0.9)",
+          backdropFilter: "blur(20px) saturate(170%)",
+          WebkitBackdropFilter: "blur(20px) saturate(170%)",
+          border: "1px solid rgba(255,255,255,0.8)",
+          boxShadow: `0 18px 50px ${alpha(t.navFrom, 0.18)}, 0 2px 6px rgba(16,24,40,0.06)`,
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        list: { padding: 6 },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          borderRadius: 9,
+          margin: "1px 0",
+          fontSize: "0.9rem",
+          "&.Mui-selected": { backgroundColor: alpha(t.primary, 0.1), fontWeight: 700 },
+          "&.Mui-selected:hover": { backgroundColor: alpha(t.primary, 0.14) },
+        },
+      },
+    },
+    MuiAutocomplete: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 14,
+          backgroundColor: "rgba(255,255,255,0.92)",
+          backdropFilter: "blur(20px)",
+          boxShadow: `0 18px 50px ${alpha(t.navFrom, 0.18)}`,
+        },
+        option: { borderRadius: 9, margin: "1px 6px" },
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          backgroundColor: alpha(t.navFrom, 0.92),
+          backdropFilter: "blur(8px)",
+          borderRadius: 9,
+          fontSize: "0.78rem",
+          fontWeight: 500,
+          padding: "6px 10px",
+          boxShadow: "0 8px 20px rgba(0,0,0,0.18)",
+        },
+        arrow: { color: alpha(t.navFrom, 0.92) },
       },
     },
     MuiTextField: {
       styleOverrides: {
         root: {
           "& .MuiOutlinedInput-root": {
-            borderRadius: 10,
+            borderRadius: 12,
           },
         },
+      },
+    },
+    // Inputs: soft white over the glass, a ring in the theme colour when focused
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+          backgroundColor: "rgba(255,255,255,0.7)",
+          transition: "box-shadow .2s ease, background-color .2s ease",
+          "& .MuiOutlinedInput-notchedOutline": { borderColor: alpha(t.ink, 0.14), transition: "border-color .2s ease" },
+          "&:hover:not(.Mui-disabled) .MuiOutlinedInput-notchedOutline": { borderColor: alpha(t.primary, 0.45) },
+          "&.Mui-focused": { backgroundColor: "#fff", boxShadow: `0 0 0 4px ${alpha(t.primary, 0.12)}` },
+          "&.Mui-disabled": { backgroundColor: "rgba(241,245,249,0.6)" },
+        },
+      },
+    },
+    // Tables: a frosted header with small capital labels, airy rows that light up on hover
+    MuiTableContainer: {
+      styleOverrides: {
+        root: { borderRadius: 18 },
       },
     },
     MuiTableHead: {
       styleOverrides: {
         root: {
           "& .MuiTableCell-head": {
-            fontWeight: 700,
-            fontSize: "0.8rem",
-            color: t.ink,
-            backgroundColor: alpha(t.primary, 0.045),
+            fontWeight: 800,
+            fontSize: "0.72rem",
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            color: alpha(t.ink, 0.72),
+            backgroundColor: alpha(t.primary, 0.05),
             borderBottom: `1px solid ${alpha(t.primary, 0.12)}`,
+            whiteSpace: "nowrap",
+            paddingTop: 12,
+            paddingBottom: 12,
           },
+          // Sticky headers stay readable over the rows scrolling under them
+          "& .MuiTableCell-stickyHeader": { backgroundColor: "rgba(244,247,253,0.94)", backdropFilter: "blur(10px)" },
         },
       },
     },
     MuiTableCell: {
       styleOverrides: {
         root: { borderColor: "rgba(16,24,40,0.06)" },
+        body: { paddingTop: 12, paddingBottom: 12 },
+        sizeSmall: { paddingTop: 8, paddingBottom: 8 },
       },
     },
     MuiTableRow: {
       styleOverrides: {
-        root: { "&.MuiTableRow-hover:hover": { backgroundColor: alpha(t.primary, 0.035) } },
+        root: {
+          transition: "background-color .15s ease",
+          "&.MuiTableRow-hover:hover": { backgroundColor: alpha(t.primary, 0.045) },
+          "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: alpha(t.primary, 0.08) },
+          "&:last-of-type > .MuiTableCell-body": { borderBottom: 0 },
+        },
+      },
+    },
+    MuiTablePagination: {
+      styleOverrides: {
+        root: { borderTop: "1px solid rgba(16,24,40,0.06)" },
+        selectLabel: { fontSize: "0.82rem" },
+        displayedRows: { fontSize: "0.82rem", fontWeight: 600 },
+      },
+    },
+    MuiSkeleton: {
+      styleOverrides: {
+        root: { borderRadius: 8 },
       },
     },
     MuiChip: {
       styleOverrides: {
         root: {
           fontWeight: 600,
-          borderRadius: 8,
+          borderRadius: 9,
         },
+        outlined: { backgroundColor: "rgba(255,255,255,0.5)" },
       },
     },
     MuiTabs: {
@@ -179,18 +290,16 @@ function makeTheme(t: AppTheme) {
         },
       },
     },
-    MuiLinearProgress: {
-      styleOverrides: {
-        root: { borderRadius: 6 },
-      },
-    },
     // Pop-up windows: rounded, soft shadow, gentle scale-in, blurred backdrop
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 20,
-          boxShadow: `0 24px 70px ${alpha(t.navFrom, 0.3)}`,
-          border: "1px solid rgba(13,42,92,0.06)",
+          borderRadius: 22,
+          backgroundColor: "rgba(255,255,255,0.9)",
+          backdropFilter: "blur(22px) saturate(170%)",
+          WebkitBackdropFilter: "blur(22px) saturate(170%)",
+          boxShadow: `0 30px 80px ${alpha(t.navFrom, 0.3)}`,
+          border: "1px solid rgba(255,255,255,0.8)",
           animation: "dialogIn .28s cubic-bezier(.2,.8,.2,1)",
           "@keyframes dialogIn": {
             from: { opacity: 0, transform: "translateY(12px) scale(.97)" },
@@ -246,7 +355,7 @@ function makeTheme(t: AppTheme) {
         root: {
           padding: "14px 24px",
           gap: 8,
-          backgroundColor: "#f8fafd",
+          backgroundColor: "rgba(248,250,253,0.7)",
           borderTop: "1px solid rgba(13,42,92,0.08)",
           "& .MuiButton-contained": {
             borderRadius: 10,
@@ -261,8 +370,23 @@ function makeTheme(t: AppTheme) {
     MuiAlert: {
       styleOverrides: {
         root: {
-          borderRadius: 12,
+          borderRadius: 14,
+          backdropFilter: "blur(10px)",
+          border: "1px solid rgba(255,255,255,0.6)",
+          alignItems: "center",
         },
+        action: { paddingTop: 0 },
+      },
+    },
+    MuiLinearProgress: {
+      styleOverrides: {
+        root: { borderRadius: 6, height: 6, backgroundColor: alpha(t.primary, 0.1) },
+        bar: { borderRadius: 6 },
+      },
+    },
+    MuiSwitch: {
+      styleOverrides: {
+        track: { borderRadius: 12 },
       },
     },
   },

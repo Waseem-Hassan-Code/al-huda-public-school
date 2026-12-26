@@ -49,6 +49,7 @@ import {
   UploadFile as UploadIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import { debounce, formatName } from "@/lib/utils";
@@ -419,66 +420,33 @@ export default function StudentsPage() {
     <MainLayout>
       <Box sx={{ p: { xs: 2, md: 3 } }}>
         {/* Header */}
-        <Paper
-          elevation={0}
-          sx={{
-            p: { xs: 2.5, md: 3 },
-            mb: 3,
-            borderRadius: 3,
-            color: "white",
-            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)",
-            display: "flex",
-            alignItems: { xs: "flex-start", md: "center" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", md: "row" },
-            gap: 2,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar sx={{ width: 52, height: 52, bgcolor: "rgba(255,255,255,0.15)" }}>
-              <SchoolIcon />
-            </Avatar>
-            <Box>
-              <Typography variant="h4" fontWeight={800}>
-                Students
-              </Typography>
-              <Typography sx={{ opacity: 0.85 }}>
-                {selectedSession ? `Session ${selectedSession.name}` : "All sessions"}
-                {!loading ? ` · ${total.toLocaleString()} student${total === 1 ? "" : "s"}${filtersOn || search ? " match" : ""}` : ""}
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              onClick={() => toast.info("Export feature coming soon")}
-              sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
-            >
-              Export
-            </Button>
-            {canCreateStudent && (
-              <Button
-                variant="outlined"
-                startIcon={<UploadIcon />}
-                onClick={() => router.push("/students/import")}
-                sx={{ color: "white", borderColor: "rgba(255,255,255,0.6)", "&:hover": { borderColor: "white" } }}
-              >
-                Bulk Import
+        <PageHeader
+          icon={<SchoolIcon />}
+          title="Students"
+          subtitle={
+            <>
+              {selectedSession ? `Session ${selectedSession.name}` : "All sessions"}
+              {!loading ? ` · ${total.toLocaleString()} student${total === 1 ? "" : "s"}${filtersOn || search ? " match" : ""}` : ""}
+            </>
+          }
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => toast.info("Export feature coming soon")}>
+                Export
               </Button>
-            )}
-            {canCreateStudent && (
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={() => router.push("/students/admission")}
-                sx={{ bgcolor: "white", color: "#0d2a5c", "&:hover": { bgcolor: "#e8eefb" } }}
-              >
-                New Admission
-              </Button>
-            )}
-          </Box>
-        </Paper>
+              {canCreateStudent && (
+                <Button variant="outlined" startIcon={<UploadIcon />} onClick={() => router.push("/students/import")}>
+                  Bulk Import
+                </Button>
+              )}
+              {canCreateStudent && (
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => router.push("/students/admission")}>
+                  New Admission
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Search and filters */}
         <Paper

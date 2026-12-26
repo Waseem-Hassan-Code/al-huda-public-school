@@ -52,6 +52,7 @@ import {
   Error as ErrorIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 
@@ -314,19 +315,7 @@ export default function FirebaseSyncPage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
-          <Avatar sx={{ bgcolor: "primary.main", width: 48, height: 48 }}>
-            <SyncIcon />
-          </Avatar>
-          <Box>
-            <Typography variant="h4" fontWeight="bold">
-              Firebase Sync
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Manage data synchronization between PostgreSQL and Firebase
-            </Typography>
-          </Box>
-        </Box>
+        <PageHeader icon={<SyncIcon />} title="Firebase Sync" subtitle="Manage data synchronization between PostgreSQL and Firebase" />
 
         {/* Tabs */}
         <Paper sx={{ mb: 3 }}>

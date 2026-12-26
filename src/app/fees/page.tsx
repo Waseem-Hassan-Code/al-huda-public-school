@@ -33,8 +33,10 @@ import {
   FilterList as FilterIcon,
   Download as DownloadIcon,
   Add as AddIcon,
+  Payments as FeesIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import {
@@ -371,35 +373,21 @@ export default function FeesPage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Fee Management
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Manage fee vouchers and collect payments
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Button variant="outlined" startIcon={<DownloadIcon />}>
-              Export
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => setGenerateDialogOpen(true)}
-            >
-              Generate Vouchers
-            </Button>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<FeesIcon />}
+          title="Fee Management"
+          subtitle="Manage fee vouchers and collect payments"
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<DownloadIcon />}>
+                Export
+              </Button>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setGenerateDialogOpen(true)}>
+                Generate Vouchers
+              </Button>
+            </>
+          }
+        />
 
         {/* Tabs */}
         <Paper sx={{ mb: 3 }}>

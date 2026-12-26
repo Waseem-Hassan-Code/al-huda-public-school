@@ -26,8 +26,12 @@ import {
   Add as AddIcon,
   Visibility as ViewIcon,
   Payment as PaymentIcon,
+  AddCircleOutline as CreatedIcon,
+  EditOutlined as UpdatedIcon,
+  DeleteOutline as DeletedIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import { debounce, formatDate } from "@/lib/utils";
 
@@ -345,71 +349,17 @@ export default function LogsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <HistoryIcon color="primary" sx={{ fontSize: 32 }} />
-            <Typography variant="h4" fontWeight="bold">
-              Transaction Logs
-            </Typography>
-          </Box>
-        </Box>
-
-        {/* Summary Cards */}
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Total Logs
-                </Typography>
-                <Typography variant="h4">{logs.length}</Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Created
-                </Typography>
-                <Typography variant="h4" color="success.main">
-                  {createCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Updated
-                </Typography>
-                <Typography variant="h4" color="info.main">
-                  {updateCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Deleted
-                </Typography>
-                <Typography variant="h4" color="error.main">
-                  {deleteCount}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+        <PageHeader
+          icon={<HistoryIcon />}
+          title="Transaction Logs"
+          subtitle="Every change made in the app: who did it and when"
+          stats={[
+            { label: "Total logs", value: logs.length, icon: <HistoryIcon /> },
+            { label: "Created", value: createCount, icon: <CreatedIcon />, color: "#86efac" },
+            { label: "Updated", value: updateCount, icon: <UpdatedIcon />, color: "#93c5fd" },
+            { label: "Deleted", value: deleteCount, icon: <DeletedIcon />, color: "#fca5a5" },
+          ]}
+        />
 
         {/* Filters */}
         <Paper sx={{ p: 2, mb: 3 }}>

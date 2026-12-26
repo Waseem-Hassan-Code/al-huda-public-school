@@ -31,8 +31,11 @@ import {
   Check as PresentIcon,
   Close as AbsentIcon,
   Schedule as LateIcon,
+  EventAvailable as EventAvailableIcon,
+  Groups as GroupsIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { getInitials, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -347,23 +350,22 @@ export default function AttendancePage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Attendance
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Mark daily student attendance
-            </Typography>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<EventAvailableIcon />}
+          title="Attendance"
+          subtitle="Mark daily student attendance"
+          stats={
+            students.length
+              ? [
+                  { label: "Students", value: summary.total, icon: <GroupsIcon /> },
+                  { label: "Present", value: summary.present, icon: <PresentIcon />, color: "#86efac" },
+                  { label: "Absent", value: summary.absent, icon: <AbsentIcon />, color: "#fca5a5" },
+                  { label: "Late", value: summary.late, icon: <LateIcon />, color: "#fde68a" },
+                  { label: "Leave", value: summary.leave + summary.halfDay, icon: <EventAvailableIcon />, color: "#93c5fd" },
+                ]
+              : undefined
+          }
+        />
 
         {/* Filters */}
         <Paper sx={{ p: 3, mb: 3 }}>

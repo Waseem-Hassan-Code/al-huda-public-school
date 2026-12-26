@@ -38,8 +38,12 @@ import {
   Visibility as ViewIcon,
   Print as PrintIcon,
   Payment as PaymentIcon,
+  Payments as PaymentsIcon,
+  Savings as CollectedIcon,
+  Today as TodayIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import SimpleTable, { SimpleColumn } from "@/components/common/SimpleTable";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -546,96 +550,18 @@ export default function PaymentsPage() {
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box>
-            <Typography variant="h4" fontWeight="bold" color="primary.main">
-              Fee Payments
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Receive and manage student fee payments
-            </Typography>
-          </Box>
-          <QuickReceiveButton onSuccess={fetchPayments} />
-        </Box>
-
-        {/* Summary Cards */}
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Total Payments
-                </Typography>
-                <Typography variant="h4" fontWeight="bold">
-                  {payments.length}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Total Collected
-                </Typography>
-                <Typography variant="h5" color="success.main" fontWeight="bold">
-                  {formatCurrency(totalCollected)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Today's Payments
-                </Typography>
-                <Typography variant="h4" fontWeight="bold">
-                  {todayPayments.length}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card
-              sx={{
-                borderRadius: 3,
-                boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-              }}
-            >
-              <CardContent>
-                <Typography color="text.secondary" gutterBottom>
-                  Today's Collection
-                </Typography>
-                <Typography variant="h5" color="primary.main" fontWeight="bold">
-                  {formatCurrency(todayTotal)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+        <PageHeader
+          icon={<PaymentsIcon />}
+          title="Fee Payments"
+          subtitle="Receive and manage student fee payments"
+          actions={<QuickReceiveButton onSuccess={fetchPayments} />}
+          stats={[
+            { label: "Payments", value: payments.length, icon: <PaymentsIcon /> },
+            { label: "Total collected", value: formatCurrency(totalCollected), icon: <CollectedIcon />, color: "#86efac" },
+            { label: "Today", value: todayPayments.length, icon: <TodayIcon />, color: "#93c5fd" },
+            { label: "Collected today", value: formatCurrency(todayTotal), icon: <CollectedIcon />, color: "#fde68a" },
+          ]}
+        />
 
         {/* Payments Table */}
         <Paper sx={{ p: 2, borderRadius: 3 }}>

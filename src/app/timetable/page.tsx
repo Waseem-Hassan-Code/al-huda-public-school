@@ -37,8 +37,10 @@ import {
   Schedule,
   Refresh,
   ContentCopy,
+  Schedule as TimetableIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 
 interface ClassData {
@@ -523,35 +525,21 @@ export default function TimetablePage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            Class Timetable
-          </Typography>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Button
-              variant="outlined"
-              startIcon={<Refresh />}
-              onClick={fetchTimetable}
-            >
-              Refresh
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<ContentCopy />}
-              onClick={handleCopyTimetable}
-              disabled={timetable.length === 0}
-            >
-              Copy Timetable
-            </Button>
-          </Box>
-        </Box>
+        <PageHeader
+          icon={<TimetableIcon />}
+          title="Timetable"
+          subtitle="Each section's weekly periods, subjects and teachers"
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<Refresh />} onClick={fetchTimetable}>
+                Refresh
+              </Button>
+              <Button variant="outlined" startIcon={<ContentCopy />} onClick={handleCopyTimetable} disabled={timetable.length === 0}>
+                Copy Timetable
+              </Button>
+            </>
+          }
+        />
 
         {/* Class/Section Selection */}
         <Paper sx={{ p: 2, mb: 3 }}>

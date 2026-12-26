@@ -26,6 +26,7 @@ import MainLayout from "@/components/layout/MainLayout";
 import LeaveRequestsCard from "@/components/dashboard/LeaveRequestsCard";
 import { formatCurrency } from "@/lib/utils";
 import { BRAND, HERO_BG, colorFor, initials } from "@/components/academics/ui";
+import { enter, pulse } from "@/components/ui/motion";
 
 interface DashboardStats {
   totalStudents: number;
@@ -73,11 +74,15 @@ interface Attendance {
   total: number;
 }
 
+// Glass cards over the page's colour glows
 const card = {
-  borderRadius: "16px",
-  border: 1,
-  borderColor: "divider",
-  boxShadow: "0 1px 2px rgba(16,24,40,.04)",
+  borderRadius: "22px",
+  bgcolor: "rgba(255,255,255,0.72)",
+  backdropFilter: "blur(16px) saturate(160%)",
+  border: "1px solid rgba(255,255,255,0.75)",
+  boxShadow: "0 10px 30px rgba(16,24,40,.07), inset 0 1px 0 rgba(255,255,255,.85)",
+  transition: "box-shadow .25s ease, transform .25s ease",
+  "&:hover": { boxShadow: "0 16px 40px rgba(16,24,40,.10), inset 0 1px 0 rgba(255,255,255,.85)" },
 } as const;
 const greeting = () => {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Karachi" }).format(new Date()));
@@ -149,15 +154,16 @@ export default function DashboardPage() {
     <MainLayout>
       <Box sx={{ p: { xs: 2, md: 3 } }}>
         {/* Greeting */}
-        <Paper elevation={0} sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3, borderRadius: "20px", color: "white", background: HERO_BG, position: "relative", overflow: "hidden" }}>
-          <Box sx={{ position: "absolute", right: -80, top: -90, width: 300, height: 300, borderRadius: "50%", bgcolor: "rgba(255,255,255,.06)" }} />
-          <Box sx={{ position: "absolute", right: 140, bottom: -120, width: 220, height: 220, borderRadius: "50%", bgcolor: "rgba(255,200,87,.08)" }} />
+        <Paper elevation={0} sx={{ ...enter(0), p: { xs: 2.5, md: 3.5 }, mb: 3, borderRadius: "26px", color: "white", background: HERO_BG, position: "relative", overflow: "hidden", border: "none", boxShadow: "0 20px 44px color-mix(in srgb, var(--hero-from) 30%, transparent)" }}>
+          <Box sx={{ position: "absolute", right: -80, top: -110, width: 340, height: 340, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,.18), transparent 70%)" }} />
+          <Box sx={{ position: "absolute", right: 160, bottom: -150, width: 260, height: 260, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,200,87,.16), transparent 70%)" }} />
           <Box sx={{ position: "relative", display: "flex", gap: 3, alignItems: { md: "center" }, justifyContent: "space-between", flexDirection: { xs: "column", md: "row" } }}>
             <Box>
-              <Typography sx={{ opacity: 0.8, display: "flex", alignItems: "center", gap: 0.75, fontSize: 14 }}>
-                <CalendarMonth sx={{ fontSize: 18 }} /> {today}
-              </Typography>
-              <Typography variant="h4" fontWeight={800} sx={{ mt: 0.5 }}>
+              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, fontSize: 13.5, px: 1.25, py: 0.5, borderRadius: "999px", bgcolor: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.2)", backdropFilter: "blur(6px)" }}>
+                <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "#4ade80", animation: `${pulse} 2s infinite` }} />
+                <CalendarMonth sx={{ fontSize: 16, opacity: 0.85 }} /> {today}
+              </Box>
+              <Typography variant="h4" fontWeight={800} sx={{ mt: 1.25, fontSize: { xs: "1.6rem", md: "2rem" }, letterSpacing: "-0.5px" }}>
                 {greeting()}
                 {firstName ? `, ${firstName}` : ""}
               </Typography>
@@ -180,10 +186,11 @@ export default function DashboardPage() {
                   sx={{
                     color: "white",
                     bgcolor: "rgba(255,255,255,.12)",
-                    border: "1px solid rgba(255,255,255,.22)",
-                    borderRadius: "12px",
-                    px: 2,
-                    py: 1,
+                    border: "1px solid rgba(255,255,255,.26)",
+                    borderRadius: "14px",
+                    px: 2.25,
+                    py: 1.1,
+                    "& .MuiButton-startIcon": { bgcolor: "rgba(255,255,255,.16)", borderRadius: "8px", p: 0.4, mr: 1 },
                     fontWeight: 700,
                     textTransform: "none",
                     backdropFilter: "blur(6px)",
@@ -201,6 +208,7 @@ export default function DashboardPage() {
         <Grid container spacing={2.5} sx={{ mb: 3 }}>
           <Kpi
             loading={loading}
+            i={1}
             label="Collected today"
             value={formatCurrency(stats?.todayRevenue ?? 0)}
             sub={`${recentPayments.filter((p) => new Date(p.paymentDate).toDateString() === new Date().toDateString()).length} receipts so far`}
@@ -210,6 +218,7 @@ export default function DashboardPage() {
           />
           <Kpi
             loading={loading}
+            i={2}
             label="This month"
             value={formatCurrency(stats?.monthlyRevenue ?? 0)}
             sub={trend === null ? "Fee collection" : `${trend >= 0 ? "+" : ""}${trend}% from last month`}
@@ -221,6 +230,7 @@ export default function DashboardPage() {
           />
           <Kpi
             loading={loading}
+            i={3}
             label="Dues outstanding"
             value={formatCurrency(stats?.pendingAmount ?? 0)}
             sub={`${stats?.pendingFeeVouchers ?? 0} unpaid vouchers`}
@@ -230,6 +240,7 @@ export default function DashboardPage() {
           />
           <Kpi
             loading={loading}
+            i={4}
             label="Students"
             value={(stats?.activeStudents ?? 0).toLocaleString()}
             sub={stats?.newAdmissions ? `${stats.newAdmissions} new this month` : `${stats?.totalStudents ?? 0} on record`}
@@ -244,7 +255,7 @@ export default function DashboardPage() {
 
         <Grid container spacing={2.5}>
           {/* Collection chart */}
-          <Grid size={{ xs: 12, lg: 8 }}>
+          <Grid size={{ xs: 12, lg: 8 }} sx={enter(5, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
               <Header title="Fee collection" sub="Last 12 months" action={trend !== null ? <TrendChip trend={trend} /> : undefined} />
               <Box sx={{ height: 280, mt: 1 }}>
@@ -275,13 +286,13 @@ export default function DashboardPage() {
           </Grid>
 
           {/* Attendance today */}
-          <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+          <Grid size={{ xs: 12, md: 6, lg: 4 }} sx={enter(6, 70)}>
             <AttendanceCard loading={loading} a={attendance} pct={stats?.attendancePercentage ?? 0} onOpen={() => router.push("/attendance")} />
           </Grid>
 
           {/* Finance this month */}
           {finance && (
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+            <Grid size={{ xs: 12, md: 6, lg: 4 }} sx={enter(7, 70)}>
               <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
                 <Header title="This month's money" sub="Fees in, spending out" onOpen={() => router.push("/finance")} />
                 <Stack spacing={1.75} sx={{ mt: 2 }}>
@@ -317,7 +328,7 @@ export default function DashboardPage() {
           )}
 
           {/* Class strength */}
-          <Grid size={{ xs: 12, md: 6, lg: 8 }}>
+          <Grid size={{ xs: 12, md: 6, lg: 8 }} sx={enter(8, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
               <Header title="Students per class" sub={`${stats?.totalClasses ?? 0} classes, ${stats?.totalSections ?? 0} sections`} onOpen={() => router.push("/classes")} />
               <Box sx={{ height: 240, mt: 1 }}>
@@ -350,7 +361,7 @@ export default function DashboardPage() {
           )}
 
           {/* Recent payments */}
-          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }}>
+          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }} sx={enter(9, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
               <Header title="Latest receipts" sub="Fees received" onOpen={() => router.push("/fees/payments")} />
               <Stack spacing={0.5} sx={{ mt: 1.5 }}>
@@ -376,7 +387,7 @@ export default function DashboardPage() {
           </Grid>
 
           {/* Recent vouchers */}
-          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }}>
+          <Grid size={{ xs: 12, md: 6, lg: finance ? 4 : 6 }} sx={enter(10, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
               <Header title="Latest vouchers" sub="Fee vouchers issued" onOpen={() => router.push("/fees/vouchers")} />
               <Stack spacing={0.5} sx={{ mt: 1.5 }}>
@@ -404,7 +415,7 @@ export default function DashboardPage() {
 
           {/* At a glance (with finance shown, it goes here) */}
           {finance && (
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+            <Grid size={{ xs: 12, md: 6, lg: 4 }} sx={enter(11, 70)}>
               <Glance stats={stats} loading={loading} go={(p) => router.push(p)} />
             </Grid>
           )}
@@ -418,6 +429,7 @@ export default function DashboardPage() {
 
 function Kpi(p: {
   loading: boolean;
+  i: number;
   label: string;
   value: string;
   sub: string;
@@ -428,7 +440,7 @@ function Kpi(p: {
   onClick: () => void;
 }) {
   return (
-    <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+    <Grid size={{ xs: 12, sm: 6, lg: 3 }} sx={enter(p.i, 70)}>
       <ButtonBase
         onClick={p.onClick}
         sx={{
@@ -436,20 +448,21 @@ function Kpi(p: {
           width: "100%",
           display: "block",
           textAlign: "left",
-          p: 2.25,
-          bgcolor: "background.paper",
+          p: 2.5,
           position: "relative",
           overflow: "hidden",
-          transition: "box-shadow .2s, transform .2s",
-          "&:hover": { boxShadow: `0 12px 30px ${alpha(p.color, 0.15)}`, transform: "translateY(-2px)" },
+          "&:hover": { boxShadow: `0 18px 40px ${alpha(p.color, 0.18)}`, transform: "translateY(-3px)", "& .kpi-go": { opacity: 1, transform: "none" } },
         }}
       >
-        <Box sx={{ position: "absolute", right: -24, top: -24, width: 96, height: 96, borderRadius: "50%", bgcolor: alpha(p.color, 0.07) }} />
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1.5 }}>
-          <Avatar sx={{ width: 40, height: 40, borderRadius: "12px", bgcolor: alpha(p.color, 0.12), color: p.color }}>{p.icon}</Avatar>
-          <Typography variant="body2" color="text.secondary" fontWeight={700}>
+        {/* Soft colour glow in the corner and a thin accent along the top */}
+        <Box sx={{ position: "absolute", right: -40, top: -40, width: 140, height: 140, borderRadius: "50%", background: `radial-gradient(circle, ${alpha(p.color, 0.16)}, transparent 70%)` }} />
+        <Box sx={{ position: "absolute", left: 20, right: 20, top: 0, height: 3, borderRadius: "0 0 3px 3px", background: `linear-gradient(90deg, ${alpha(p.color, 0)}, ${p.color}, ${alpha(p.color, 0)})`, opacity: 0.7 }} />
+        <Box sx={{ position: "relative", display: "flex", alignItems: "center", gap: 1.25, mb: 1.75 }}>
+          <Avatar sx={{ width: 42, height: 42, borderRadius: "13px", color: "#fff", background: `linear-gradient(135deg, ${p.color}, ${alpha(p.color, 0.7)})`, boxShadow: `0 8px 18px ${alpha(p.color, 0.3)}` }}>{p.icon}</Avatar>
+          <Typography variant="body2" color="text.secondary" fontWeight={700} sx={{ flex: 1 }}>
             {p.label}
           </Typography>
+          <ArrowForward className="kpi-go" sx={{ fontSize: 18, color: p.color, opacity: 0, transform: "translateX(-4px)", transition: "all .2s" }} />
         </Box>
         {p.loading ? (
           <>
@@ -457,15 +470,15 @@ function Kpi(p: {
             <Skeleton width="50%" />
           </>
         ) : (
-          <>
-            <Typography variant="h5" fontWeight={800} noWrap sx={{ letterSpacing: -0.3 }}>
+          <Box sx={{ position: "relative" }}>
+            <Typography variant="h5" fontWeight={800} noWrap sx={{ letterSpacing: -0.4, fontSize: "1.55rem" }}>
               {p.value}
             </Typography>
             <Typography variant="body2" sx={{ mt: 0.25, color: p.subColor ?? "text.secondary", display: "flex", alignItems: "center", gap: 0.5, fontWeight: p.subColor ? 700 : 400 }} noWrap>
               {p.subIcon}
               {p.sub}
             </Typography>
-          </>
+          </Box>
         )}
       </ButtonBase>
     </Grid>
@@ -476,7 +489,7 @@ function Header({ title, sub, onOpen, action }: { title: string; sub?: string; o
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography fontWeight={800} sx={{ fontSize: 17 }}>
+        <Typography fontWeight={800} sx={{ fontSize: 17, letterSpacing: "-0.2px" }}>
           {title}
         </Typography>
         {sub && (
@@ -487,7 +500,7 @@ function Header({ title, sub, onOpen, action }: { title: string; sub?: string; o
       </Box>
       {action}
       {onOpen && (
-        <Button size="small" endIcon={<ArrowForward sx={{ fontSize: 16 }} />} onClick={onOpen} sx={{ borderRadius: "10px", textTransform: "none", fontWeight: 700 }}>
+        <Button size="small" endIcon={<ArrowForward sx={{ fontSize: 16 }} />} onClick={onOpen} sx={{ borderRadius: "10px", textTransform: "none", fontWeight: 700, bgcolor: "rgba(26,79,176,.06)", px: 1.5, "&:hover": { bgcolor: "rgba(26,79,176,.12)" } }}>
           Open
         </Button>
       )}
@@ -622,7 +635,7 @@ function Glance({ stats, loading, go }: { stats: DashboardStats | null; loading:
           <Grid key={i.label} size={6}>
             <ButtonBase
               onClick={() => go(i.path)}
-              sx={{ width: "100%", display: "block", textAlign: "left", p: 1.5, borderRadius: "14px", bgcolor: alpha(i.color, 0.06), "&:hover": { bgcolor: alpha(i.color, 0.11) } }}
+              sx={{ width: "100%", display: "block", textAlign: "left", p: 1.5, borderRadius: "16px", bgcolor: alpha(i.color, 0.07), border: `1px solid ${alpha(i.color, 0.1)}`, transition: "all .2s", "&:hover": { bgcolor: alpha(i.color, 0.12), transform: "translateY(-2px)" } }}
             >
               <Avatar sx={{ width: 34, height: 34, borderRadius: "10px", bgcolor: alpha(i.color, 0.14), color: i.color, mb: 1 }}>{i.icon}</Avatar>
               {loading ? <Skeleton width={40} height={30} /> : <Typography variant="h6" fontWeight={800} lineHeight={1.2}>{i.value}</Typography>}
@@ -640,7 +653,7 @@ function Glance({ stats, loading, go }: { stats: DashboardStats | null; loading:
 
 function Row(p: { avatar: string; color: string; title: string; sub: string; right: React.ReactNode; onClick?: () => void }) {
   return (
-    <ButtonBase onClick={p.onClick} sx={{ width: "100%", display: "flex", alignItems: "center", gap: 1.5, p: 1, borderRadius: "12px", textAlign: "left", "&:hover": { bgcolor: "action.hover" } }}>
+    <ButtonBase onClick={p.onClick} sx={{ width: "100%", display: "flex", alignItems: "center", gap: 1.5, p: 1.1, borderRadius: "14px", textAlign: "left", transition: "background .15s, transform .15s", "&:hover": { bgcolor: "rgba(255,255,255,.85)", transform: "translateX(2px)", boxShadow: "0 4px 14px rgba(16,24,40,.06)" } }}>
       <Avatar sx={{ width: 36, height: 36, fontSize: 13, fontWeight: 700, bgcolor: alpha(p.color, 0.14), color: p.color }}>{p.avatar || "?"}</Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2" fontWeight={700} noWrap>

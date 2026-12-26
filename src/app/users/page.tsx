@@ -56,8 +56,10 @@ import {
   ExpandMore,
   ExpandLess,
   Check,
+  ManageAccounts as UsersIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import UserAvatar from "@/components/common/UserAvatar";
 import ImageUpload from "@/components/common/ImageUpload";
 import { formatDate } from "@/lib/utils";
@@ -429,25 +431,16 @@ export default function UsersPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Typography variant="h4" fontWeight="bold">
-            User Management
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={() => handleOpenDialog()}
-          >
-            Add User
-          </Button>
-        </Box>
+        <PageHeader
+          icon={<UsersIcon />}
+          title="Users"
+          subtitle="Staff who can sign in, their roles and what each may do"
+          actions={
+            <Button variant="contained" startIcon={<Add />} onClick={() => handleOpenDialog()}>
+              Add User
+            </Button>
+          }
+        />
 
         {/* Filters */}
         <Paper sx={{ p: 2, mb: 3 }}>

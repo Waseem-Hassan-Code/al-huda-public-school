@@ -49,10 +49,12 @@ import {
   Cancel,
   PendingActions,
   ReceiptLong,
+  AccountBalanceWallet as SalaryIcon,
 } from "@mui/icons-material";
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -432,34 +434,21 @@ export default function SalaryPage() {
             transition: "opacity 0.2s ease-in-out",
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              mb: 3,
-            }}
-          >
-            <Typography variant="h4" fontWeight="bold">
-              Salary Management
-            </Typography>
-            <Box sx={{ display: "flex", gap: 1 }}>
-              <Button
-                variant="outlined"
-                startIcon={<Payment />}
-                onClick={() => setGenerateDialogOpen(true)}
-              >
-                Generate Salaries
-              </Button>
-              <Button
-                variant="contained"
-                startIcon={<Add />}
-                onClick={() => handleOpenDialog()}
-              >
-                Add Salary
-              </Button>
-            </Box>
-          </Box>
+          <PageHeader
+            icon={<SalaryIcon />}
+            title="Salaries"
+            subtitle="Monthly salaries for teachers and staff: generate, pay and print slips"
+            actions={
+              <>
+                <Button variant="outlined" startIcon={<Payment />} onClick={() => setGenerateDialogOpen(true)}>
+                  Generate Salaries
+                </Button>
+                <Button variant="contained" startIcon={<Add />} onClick={() => handleOpenDialog()}>
+                  Add Salary
+                </Button>
+              </>
+            }
+          />
 
           {/* Summary Cards */}
           <Grid container spacing={3} sx={{ mb: 3 }}>

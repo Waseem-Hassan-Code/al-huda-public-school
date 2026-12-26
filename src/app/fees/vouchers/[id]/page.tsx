@@ -19,6 +19,7 @@ import {
   CardContent,
   CircularProgress,
   Alert,
+  IconButton,
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
@@ -31,6 +32,7 @@ import {
 } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import ReceivePaymentDialog from "@/components/dialogs/ReceivePaymentDialog";
 import VoucherSlip from "@/components/fees/VoucherSlip";
@@ -184,49 +186,30 @@ export default function VoucherDetailPage({
     <MainLayout>
       <Box sx={{ p: 3 }}>
         {/* Header */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Button startIcon={<ArrowBackIcon />} onClick={() => router.back()}>
-              Back
-            </Button>
-            <Typography variant="h4" fontWeight="bold">
-              Fee Voucher Details
-            </Typography>
-          </Box>
-          <Box sx={{ display: "flex", gap: 2 }}>
-            <Button
-              variant="outlined"
-              startIcon={<PrintIcon />}
-              onClick={handlePrint}
-            >
-              Print
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<PersonIcon />}
-              onClick={() => router.push(`/students/${voucher.student.id}`)}
-            >
-              Student
-            </Button>
-            {(voucher.balanceDue > 0 || (voucher.arrears?.total ?? 0) > 0) && (
-              <Button
-                variant="contained"
-                color="success"
-                startIcon={<PaymentIcon />}
-                onClick={() => setReceiveOpen(true)}
-              >
-                Receive Payment
+        <PageHeader
+          icon={
+            <IconButton onClick={() => router.back()} sx={{ color: "#fff", p: 0.5 }} aria-label="Back">
+              <ArrowBackIcon />
+            </IconButton>
+          }
+          title={`Fee voucher ${voucher.voucherNo}`}
+          subtitle={`${voucher.student.firstName} ${voucher.student.lastName}`}
+          actions={
+            <>
+              <Button variant="outlined" startIcon={<PrintIcon />} onClick={handlePrint}>
+                Print
               </Button>
-            )}
-          </Box>
-        </Box>
+              <Button variant="outlined" startIcon={<PersonIcon />} onClick={() => router.push(`/students/${voucher.student.id}`)}>
+                Student
+              </Button>
+              {(voucher.balanceDue > 0 || (voucher.arrears?.total ?? 0) > 0) && (
+                <Button variant="contained" startIcon={<PaymentIcon />} onClick={() => setReceiveOpen(true)}>
+                  Receive Payment
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {/* Voucher Info Card */}
         <Paper sx={{ p: 3, mb: 3 }}>

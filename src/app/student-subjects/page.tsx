@@ -47,8 +47,10 @@ import {
   Refresh,
   Download,
   Upload,
+  MenuBook as SubjectsIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { toast } from "sonner";
 
 interface ClassData {
@@ -340,13 +342,11 @@ export default function StudentSubjectsPage() {
   return (
     <MainLayout>
       <Box sx={{ p: 3 }}>
-        <Typography variant="h4" fontWeight="bold" gutterBottom>
-          Student Subject Assignment
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Assign optional/elective subjects to students. Compulsory subjects are
-          automatically assigned to all students.
-        </Typography>
+        <PageHeader
+          icon={<SubjectsIcon />}
+          title="Student Subjects"
+          subtitle="Assign optional and elective subjects to students. Compulsory subjects are assigned to everyone automatically."
+        />
 
         {/* Filters */}
         <Paper sx={{ p: 2, mb: 3 }}>

@@ -44,9 +44,11 @@ import {
   Search as SearchIcon,
   Schedule as ClockIcon,
   School as ClassIcon,
+  School as ExamsIcon,
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
+import PageHeader from "@/components/layout/PageHeader";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Permission } from "@/lib/permissions";
 import NewExamWizard, { EXAM_TYPES } from "@/components/exams/NewExamWizard";
@@ -213,88 +215,68 @@ export default function ExamsPage() {
     <MainLayout>
       <Box sx={{ maxWidth: 1400, mx: "auto" }}>
         {/* Header */}
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} justifyContent="space-between" sx={{ mb: 3 }}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            {group && (
-              <IconButton onClick={() => setOpenKey(null)} sx={{ border: 1, borderColor: "divider" }}>
+        <PageHeader
+          icon={
+            group ? (
+              <IconButton onClick={() => setOpenKey(null)} sx={{ color: "#fff", p: 0.5 }} aria-label="Back to exams">
                 <BackIcon />
               </IconButton>
-            )}
-            <Box>
-              <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: -0.5 }}>
-                {group ? group.name : "Examinations"}
-              </Typography>
-              <Typography color="text.secondary" variant="body2">
-                {group
-                  ? `${typeLabel(group.examType)}, ${group.exams.length} class${group.exams.length === 1 ? "" : "es"}, ${range(group.firstPaper, group.lastPaper)}`
-                  : "Create exams for many classes at once, share the date sheet, collect marks and publish results."}
-              </Typography>
-            </Box>
-          </Stack>
-          <Stack direction="row" spacing={1.25} alignItems="center">
-            {!group && (
-              <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => v && setMode(v)}>
-                <ToggleButton value="exams">Exams</ToggleButton>
-                <ToggleButton value="session">Session results</ToggleButton>
-              </ToggleButtonGroup>
-            )}
-            <Button component={Link} href="/exams/rules" startIcon={<RulesIcon />} color="inherit" sx={{ borderRadius: 2.5 }}>
-              Result rules
-            </Button>
-            {group && (canEdit || canDelete) && (
-              <IconButton onClick={(e) => setMenu(e.currentTarget)} sx={{ border: 1, borderColor: "divider" }}>
-                <MoreIcon />
-              </IconButton>
-            )}
-            {!group && canCreate && mode === "exams" && (
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setWizard(true)} sx={{ borderRadius: 2.5, px: 2.5 }}>
-                New exam
+            ) : (
+              <ExamsIcon />
+            )
+          }
+          title={group ? group.name : "Examinations"}
+          subtitle={
+            group
+              ? `${typeLabel(group.examType)}, ${group.exams.length} class${group.exams.length === 1 ? "" : "es"}, ${range(group.firstPaper, group.lastPaper)}`
+              : "Create exams for many classes at once, share the date sheet, collect marks and publish results."
+          }
+          actions={
+            <>
+              {!group && (
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={mode}
+                  onChange={(_, v) => v && setMode(v)}
+                  sx={{ bgcolor: "rgba(255,255,255,.1)", borderRadius: "12px", "& .MuiToggleButton-root": { color: "rgba(255,255,255,.85)", border: 0, px: 1.75, fontWeight: 700 }, "& .Mui-selected": { bgcolor: "rgba(255,255,255,.95) !important", color: "var(--hero-from) !important", borderRadius: "10px" } }}
+                >
+                  <ToggleButton value="exams">Exams</ToggleButton>
+                  <ToggleButton value="session">Session results</ToggleButton>
+                </ToggleButtonGroup>
+              )}
+              <Button component={Link} href="/exams/rules" startIcon={<RulesIcon />} variant="outlined">
+                Result rules
               </Button>
-            )}
-          </Stack>
-        </Stack>
+              {group && (canEdit || canDelete) && (
+                <IconButton onClick={(e) => setMenu(e.currentTarget)}>
+                  <MoreIcon />
+                </IconButton>
+              )}
+              {!group && canCreate && mode === "exams" && (
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => setWizard(true)}>
+                  New exam
+                </Button>
+              )}
+            </>
+          }
+          stats={
+            !group && mode === "exams"
+              ? (
+                  [
+                    ["UPCOMING", "Upcoming", <CalendarIcon key="a" />, "#93c5fd"],
+                    ["IN_PROGRESS", "Marking", <MarksIcon key="b" />, "#fde68a"],
+                    ["MARKED", "Ready to publish", <DoneIcon key="c" />, "#c4b5fd"],
+                    ["PUBLISHED", "Published", <PublishIcon key="d" />, "#86efac"],
+                  ] as const
+                ).map(([k, label, icon, color]) => ({ label, value: counts[k], icon, color, active: filter === k, onClick: () => setFilter(filter === k ? "all" : k) }))
+              : undefined
+          }
+        />
 
         {/* ===== List of exams ===== */}
         {!group && mode === "exams" && (
           <>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: 1.5, mb: 2.5 }}>
-              {(
-                [
-                  ["UPCOMING", "Upcoming", <CalendarIcon key="a" />, theme.palette.info.main],
-                  ["IN_PROGRESS", "Marking", <MarksIcon key="b" />, theme.palette.warning.main],
-                  ["MARKED", "Ready to publish", <DoneIcon key="c" />, theme.palette.primary.main],
-                  ["PUBLISHED", "Published", <PublishIcon key="d" />, theme.palette.success.main],
-                ] as const
-              ).map(([k, label, icon, color]) => (
-                <Box
-                  key={k}
-                  onClick={() => setFilter(filter === k ? "all" : k)}
-                  sx={{
-                    p: 2,
-                    borderRadius: 3.5,
-                    cursor: "pointer",
-                    border: 1.5,
-                    borderColor: filter === k ? color : "divider",
-                    bgcolor: filter === k ? alpha(color, 0.06) : "background.paper",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1.5,
-                    transition: "all .15s",
-                  }}
-                >
-                  <Box sx={{ width: 42, height: 42, borderRadius: 2.5, display: "grid", placeItems: "center", bgcolor: alpha(color, 0.12), color }}>{icon}</Box>
-                  <Box>
-                    <Typography variant="h5" fontWeight={800} lineHeight={1.1}>
-                      {counts[k]}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {label}
-                    </Typography>
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-
             <TextField
               size="small"
               placeholder="Search exam or class"

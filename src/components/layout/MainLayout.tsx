@@ -146,7 +146,23 @@ export default function MainLayout({ children }: MainLayoutProps) {
           minHeight: "100vh",
         }}
       >
-        {page}
+        {/* Soft colour glows in the theme's colours behind the page: the glass cards blur them */}
+        <Box
+          aria-hidden
+          sx={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 0,
+            pointerEvents: "none",
+            "@media print": { display: "none" },
+            background: [
+              "radial-gradient(38% 42% at 18% 22%, color-mix(in srgb, var(--hero-to) 20%, transparent), transparent 70%)",
+              "radial-gradient(34% 40% at 88% 30%, color-mix(in srgb, var(--hero-mid) 14%, transparent), transparent 70%)",
+              "radial-gradient(40% 40% at 60% 92%, color-mix(in srgb, var(--accent-2, #22c55e) 12%, transparent), transparent 70%)",
+            ].join(", "),
+          }}
+        />
+        <Box sx={{ position: "relative", zIndex: 1 }}>{page}</Box>
       </Box>
     </Box>
   );
