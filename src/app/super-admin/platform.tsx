@@ -518,7 +518,9 @@ export function ActivityTab({ act }: { act: Act }) {
     <Box>
       <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
         <TextField size="small" placeholder="Search activity" value={q} onChange={(e) => setQ(e.target.value)} sx={{ flex: "1 1 260px", maxWidth: 360 }} />
-        <Box sx={{ flex: 1 }} />
+        <Box sx={{ flex: 1, alignSelf: "center", px: 1 }}>
+          <Typography variant="caption" color="text.secondary">Kept for 15 days; older entries are deleted automatically.</Typography>
+        </Box>
         <IconButton onClick={() => void load()}>
           <RefreshIcon />
         </IconButton>
