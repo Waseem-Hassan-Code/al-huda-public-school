@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { actorOf } from "@/lib/campusly-actor";
-import { smsCall, smsStatus, syncSmsStatuses } from "@/lib/sms-cloud";
+import { queueSms, smsCall, smsStatus, syncSmsStatuses } from "@/lib/sms-cloud";
 
 async function guard() {
   const session = await getServerSession(authOptions);
@@ -40,14 +40,23 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/sms-phone { action: "pair-code" | "retry" | "cancel" | "remove" | "limit", id?, ids?, all?, dailyLimit? }
+// POST /api/sms-phone { action: "pair-code" | "retry" | "cancel" | "remove" | "limit" | "send", id?, ids?, all?, dailyLimit?, numbers?, body? }
 export async function POST(request: NextRequest) {
   const g = await guard();
   if (g.error) return g.error;
-  const b = (await request.json().catch(() => ({}))) as { action?: string; id?: string; ids?: string[]; all?: boolean; dailyLimit?: number };
+  const b = (await request.json().catch(() => ({}))) as { action?: string; id?: string; ids?: string[]; all?: boolean; dailyLimit?: number; numbers?: string[]; body?: string };
   const ids = Array.isArray(b.ids) ? b.ids.filter((x) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 2000) : undefined;
   try {
     switch (b.action) {
+      // Typed numbers (no student): the SMS Center keeps the record
+      case "send": {
+        const text = String(b.body ?? "").trim();
+        const numbers = [...new Set((Array.isArray(b.numbers) ? b.numbers : []).map((n) => String(n).replace(/\D/g, "")).filter((n) => /^03\d{9}$/.test(n)))].slice(0, 50);
+        if (!numbers.length) return NextResponse.json({ error: "Enter a mobile number (03XX-XXXXXXX)" }, { status: 400 });
+        if (!text) return NextResponse.json({ error: "Write the message first" }, { status: 400 });
+        if (text.length > 1000) return NextResponse.json({ error: "The message is too long" }, { status: 400 });
+        return NextResponse.json(await queueSms(g.session!, numbers.map((to) => ({ to, body: text }))));
+      }
       case "pair-code":
         return NextResponse.json(await smsCall("/pair-code", { method: "POST", body: actorOf(g.session!) }));
       case "retry":

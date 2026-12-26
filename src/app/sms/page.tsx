@@ -2,17 +2,14 @@
 // SMS Center: the school's SMS phone and every SMS it sends. SMS wait safely on the
 // Campusly server while the phone is offline and go out when it is back; a failure
 // for a temporary reason (no signal...) is retried by itself, and anything that
-// still failed can be sent again here.
+// still failed can be sent again here. "Send SMS" writes to any typed number.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Checkbox,
-  Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -32,6 +29,7 @@ import {
   CheckCircle as SentIcon,
   CloudOff as OfflineIcon,
   ErrorOutline as FailedIcon,
+  Groups as ParentsIcon,
   HourglassTop as WaitingIcon,
   Refresh as RetryIcon,
   Search as SearchIcon,
@@ -44,6 +42,9 @@ import MainLayout from "@/components/layout/MainLayout";
 import AppServiceError from "@/components/AppServiceError";
 import PhoneCard from "@/components/sms/PhoneCard";
 import SmsSetupDialog from "@/components/sms/SmsSetupDialog";
+import QuickSmsDialog from "@/components/sms/QuickSmsDialog";
+import CountUp from "@/components/ui/CountUp";
+import { enter, lift, pulse, skeleton } from "@/components/ui/motion";
 import { ago, pkNumber, smsApi, smsState, when, type SmsItem, type SmsList, type SmsStatus } from "@/components/sms/sms-data";
 
 type Filter = "ALL" | "WAITING" | "SENT" | "FAILED" | "CANCELLED";
@@ -54,43 +55,82 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "FAILED", label: "Failed" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
+const IN_FILTER: Record<Filter, SmsItem["status"][] | null> = {
+  ALL: null,
+  WAITING: ["QUEUED", "SENDING"],
+  SENT: ["SENT", "DELIVERED"],
+  FAILED: ["FAILED"],
+  CANCELLED: ["CANCELLED"],
+};
 
-function Stat({ label, value, icon, color, onClick, active }: { label: string; value: number | string; icon: React.ReactNode; color: string; onClick?: () => void; active?: boolean }) {
+function Stat({ label, value, icon, color, onClick, active, delay }: { label: string; value: number; icon: React.ReactNode; color: string; onClick?: () => void; active?: boolean; delay: number }) {
   return (
     <Box
       onClick={onClick}
       sx={{
+        ...enter(delay, 70),
         px: 2,
         py: 1.5,
+        height: 84,
         borderRadius: "16px",
-        bgcolor: active ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.12)",
-        border: "1px solid rgba(255,255,255,0.2)",
-        minWidth: 118,
+        bgcolor: active ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.11)",
+        border: "1px solid",
+        borderColor: active ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)",
+        backdropFilter: "blur(6px)",
         cursor: onClick ? "pointer" : "default",
-        transition: "background .2s",
-        "&:hover": onClick ? { bgcolor: "rgba(255,255,255,0.2)" } : undefined,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        transition: "background .2s, border-color .2s, transform .2s",
+        "&:hover": onClick ? { bgcolor: "rgba(255,255,255,0.2)", transform: "translateY(-2px)" } : undefined,
       }}
     >
-      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ opacity: 0.9 }}>
+      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ opacity: 0.92 }}>
         <Box sx={{ color, display: "flex", "& svg": { fontSize: 17 } }}>{icon}</Box>
-        <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.8px" }}>{label.toUpperCase()}</Typography>
+        <Typography noWrap sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.8px" }}>
+          {label.toUpperCase()}
+        </Typography>
       </Stack>
-      <Typography sx={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, mt: 0.25 }}>{value}</Typography>
+      <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
+        <CountUp value={value} />
+      </Typography>
     </Box>
   );
 }
 
-// An older Campusly server answers with a bare array; never let that break the page
-function asList(d: unknown): SmsList {
+/**
+ * The list as the page uses it. An older Campusly server answers with a bare array
+ * and ignores the filter and search: they are applied here instead.
+ */
+function asList(d: unknown, filter: Filter = "ALL", search = ""): SmsList & { legacy?: boolean } {
   const o = (d ?? {}) as Partial<SmsList>;
-  const items = Array.isArray(d) ? (d as SmsItem[]) : Array.isArray(o.items) ? o.items : [];
-  return { ...(o as SmsList), items, more: Boolean(o.more), week: { waiting: 0, sent: 0, delivered: 0, failed: 0, cancelled: 0, ...(o.week ?? {}) } };
+  let items = Array.isArray(d) ? (d as SmsItem[]) : Array.isArray(o.items) ? o.items : [];
+  const legacy = Array.isArray(d);
+  if (legacy) {
+    const want = IN_FILTER[filter];
+    const q = search.toLowerCase();
+    items = items.filter(
+      (m) => (!want || want.includes(m.status)) && (!q || `${m.name ?? ""} ${m.to} ${m.body}`.toLowerCase().includes(q))
+    );
+  }
+  return { ...(o as SmsList), items, more: Boolean(o.more), legacy, week: { waiting: 0, sent: 0, delivered: 0, failed: 0, cancelled: 0, ...(o.week ?? {}) } };
 }
+
+const RowSkeleton = () => (
+  <Box sx={{ px: 2.5, py: 2, display: "flex", gap: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+    <Box sx={{ ...skeleton, width: 18, height: 18, borderRadius: "5px" }} />
+    <Box sx={{ flex: 1 }}>
+      <Box sx={{ ...skeleton, width: "38%", height: 14, mb: 1 }} />
+      <Box sx={{ ...skeleton, width: "82%", height: 12, mb: 0.75 }} />
+      <Box sx={{ ...skeleton, width: "26%", height: 10 }} />
+    </Box>
+  </Box>
+);
 
 export default function SmsCenter() {
   const router = useRouter();
   const [status, setStatus] = useState<SmsStatus | null>(null);
-  const [list, setList] = useState<SmsList | null>(null);
+  const [list, setList] = useState<(SmsList & { legacy?: boolean }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [q, setQ] = useState("");
@@ -99,6 +139,7 @@ export default function SmsCenter() {
   const [busy, setBusy] = useState(false);
   const [setup, setSetup] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const loadStatus = useCallback(async () => {
@@ -112,7 +153,7 @@ export default function SmsCenter() {
   const loadList = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ list: "1", status: filter, limit: "50", ...(search ? { q: search } : {}) });
-      setList(asList(await smsApi<unknown>(undefined, `?${qs}`)));
+      setList(asList(await smsApi<unknown>(undefined, `?${qs}`), filter, search));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -156,7 +197,7 @@ export default function SmsCenter() {
     setLoadingMore(true);
     try {
       const qs = new URLSearchParams({ list: "1", status: filter, limit: "50", before: list.items[list.items.length - 1].createdAt, ...(search ? { q: search } : {}) });
-      const next = asList(await smsApi<unknown>(undefined, `?${qs}`));
+      const next = asList(await smsApi<unknown>(undefined, `?${qs}`), filter, search);
       setList({ ...next, items: [...list.items, ...next.items] });
     } finally {
       setLoadingMore(false);
@@ -168,6 +209,13 @@ export default function SmsCenter() {
   const lastSeen = phones.map((p) => p.lastSeenAt).filter(Boolean).sort().pop() ?? null;
   const waiting = (status?.waiting ?? 0) + (status?.sending ?? 0);
   const items = list?.items ?? [];
+  // Counts from the phone's status (right with any server version): waiting now, and today
+  const today = status?.today ?? {};
+  const counts = {
+    waiting: waiting,
+    sent: (today.SENT ?? 0) + (today.DELIVERED ?? 0),
+    failed: today.FAILED ?? 0,
+  };
   const chosen = items.filter((m) => selected.has(m.id));
   const canRetry = chosen.filter((m) => m.status === "FAILED" || m.status === "CANCELLED");
   const canCancel = chosen.filter((m) => m.status === "QUEUED");
@@ -185,20 +233,34 @@ export default function SmsCenter() {
   return (
     <MainLayout>
       <Box sx={{ p: { xs: 2, md: 3 } }}>
-        {/* Banner */}
-        <Paper elevation={0} sx={{ p: { xs: 2.5, md: 3 }, mb: 3, borderRadius: "24px", color: "white", background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)", boxShadow: "0 18px 40px rgba(13,42,92,0.2)" }}>
-          <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5} alignItems={{ lg: "center" }}>
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
-              <Avatar sx={{ width: 56, height: 56, bgcolor: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
+        {/* Banner: title, three numbers, actions, each in its own column */}
+        <Paper
+          elevation={0}
+          sx={{
+            ...enter(0),
+            position: "relative",
+            overflow: "hidden",
+            p: { xs: 2.5, md: 3 },
+            mb: 3,
+            borderRadius: "24px",
+            color: "white",
+            background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%)",
+            boxShadow: "0 18px 40px rgba(13,42,92,0.2)",
+            "&::after": { content: '""', position: "absolute", right: -80, top: -120, width: 320, height: 320, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,.16), transparent 70%)", pointerEvents: "none" },
+          }}
+        >
+          <Box sx={{ position: "relative", display: "grid", gap: 2.5, alignItems: "center", gridTemplateColumns: { xs: "1fr", md: "minmax(0,1fr) auto", xl: "minmax(240px,1fr) auto auto" } }}>
+            <Stack direction="row" spacing={2} alignItems="center" sx={{ minWidth: 0, gridColumn: { md: "1 / -1", xl: "auto" } }}>
+              <Box sx={{ width: 56, height: 56, flexShrink: 0, borderRadius: "16px", display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
                 <SmsIcon />
-              </Avatar>
+              </Box>
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-0.4px" }}>SMS Center</Typography>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ opacity: 0.9 }}>
+                <Typography sx={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-0.4px", lineHeight: 1.2 }}>SMS Center</Typography>
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ opacity: 0.92, mt: 0.5 }}>
                   {phones.length ? (
                     <>
-                      <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: anyOnline ? "#4ade80" : "#f87171", boxShadow: anyOnline ? "0 0 0 4px rgba(74,222,128,0.25)" : "none" }} />
-                      <Typography sx={{ fontSize: 14 }}>
+                      <Box sx={{ width: 9, height: 9, flexShrink: 0, borderRadius: "50%", bgcolor: anyOnline ? "#4ade80" : "#f87171", animation: anyOnline ? `${pulse} 2s infinite` : "none" }} />
+                      <Typography noWrap sx={{ fontSize: 14 }}>
                         {anyOnline ? `${phones.find((p) => p.online)?.name} is connected` : `Phone offline · seen ${ago(lastSeen)}`}
                       </Typography>
                     </>
@@ -208,25 +270,25 @@ export default function SmsCenter() {
                 </Stack>
               </Box>
             </Stack>
-            <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
-              <Stat label="Waiting" value={list?.week.waiting ?? "-"} icon={<WaitingIcon />} color="#93c5fd" onClick={() => setFilter("WAITING")} active={filter === "WAITING"} />
-              <Stat label="Sent · 7 days" value={list?.week.sent ?? "-"} icon={<SentIcon />} color="#86efac" onClick={() => setFilter("SENT")} active={filter === "SENT"} />
-              <Stat label="Failed · 7 days" value={list?.week.failed ?? "-"} icon={<FailedIcon />} color="#fca5a5" onClick={() => setFilter("FAILED")} active={filter === "FAILED"} />
-            </Stack>
-            <Stack direction={{ xs: "row", lg: "column" }} spacing={1}>
-              <Button variant="contained" startIcon={<ComposeIcon />} onClick={() => router.push("/messaging")} sx={{ bgcolor: "white", color: "#0d2a5c", fontWeight: 800, borderRadius: "12px", "&:hover": { bgcolor: "#eef2ff" } }}>
-                Write SMS
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(118px, 1fr))", gap: 1.25 }}>
+              <Stat delay={1} label="Waiting" value={counts.waiting} icon={<WaitingIcon />} color="#93c5fd" onClick={() => setFilter("WAITING")} active={filter === "WAITING"} />
+              <Stat delay={2} label="Sent today" value={counts.sent} icon={<SentIcon />} color="#86efac" onClick={() => setFilter("SENT")} active={filter === "SENT"} />
+              <Stat delay={3} label="Failed today" value={counts.failed} icon={<FailedIcon />} color="#fca5a5" onClick={() => setFilter("FAILED")} active={filter === "FAILED"} />
+            </Box>
+            <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr 1fr", xl: "1fr" }, minWidth: { xl: 190 }, gridColumn: { md: "1 / -1", xl: "auto" } }}>
+              <Button variant="contained" startIcon={<ComposeIcon />} onClick={() => setQuick(true)} sx={{ height: 40, bgcolor: "white", color: "#0d2a5c", fontWeight: 800, borderRadius: "12px", boxShadow: "none", "&:hover": { bgcolor: "#eef2ff", boxShadow: "none" } }}>
+                Send SMS
               </Button>
-              <Button startIcon={<LinkIcon />} onClick={() => setSetup(true)} sx={{ color: "white", border: "1px solid rgba(255,255,255,0.35)", borderRadius: "12px", fontWeight: 700 }}>
-                {phones.length ? "Link a phone" : "Set up phone"}
+              <Button startIcon={<ParentsIcon />} onClick={() => router.push("/messaging")} sx={{ height: 40, color: "white", border: "1px solid rgba(255,255,255,0.35)", borderRadius: "12px", fontWeight: 700, "&:hover": { bgcolor: "rgba(255,255,255,.1)" } }}>
+                Message parents
               </Button>
-            </Stack>
-          </Stack>
+            </Box>
+          </Box>
         </Paper>
 
         {error && <AppServiceError error={error} onRetry={() => void Promise.all([loadStatus(), loadList()])} />}
         {banner && (
-          <Alert severity={banner.tone} icon={!anyOnline && phones.length ? <OfflineIcon /> : banner.tone === "info" && status?.retrying ? <RetryIcon /> : undefined} sx={{ mb: 2.5, borderRadius: "14px" }} action={!phones.length ? <Button onClick={() => setSetup(true)}>Set up</Button> : undefined}>
+          <Alert severity={banner.tone} icon={!anyOnline && phones.length ? <OfflineIcon /> : banner.tone === "info" && status?.retrying ? <RetryIcon /> : undefined} sx={{ ...enter(1), mb: 2.5, borderRadius: "14px" }} action={!phones.length ? <Button onClick={() => setSetup(true)}>Set up</Button> : undefined}>
             {banner.text}
           </Alert>
         )}
@@ -234,33 +296,60 @@ export default function SmsCenter() {
         <Grid container spacing={2.5}>
           {/* Messages */}
           <Grid size={{ xs: 12, lg: 8 }}>
-            <Paper elevation={0} sx={{ borderRadius: "20px", border: "1px solid rgba(13,42,92,0.08)", overflow: "hidden" }}>
-              <Box sx={{ p: 2, display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center", borderBottom: "1px solid", borderColor: "divider" }}>
-                {FILTERS.map((f) => {
-                  const on = filter === f.key;
-                  const n = f.key === "WAITING" ? list?.week.waiting : f.key === "FAILED" ? list?.week.failed : undefined;
-                  return (
-                    <Chip
-                      key={f.key}
-                      label={n ? `${f.label} (${n})` : f.label}
-                      onClick={() => setFilter(f.key)}
-                      sx={{ fontWeight: 700, bgcolor: on ? "#1a4a9c" : "transparent", color: on ? "white" : "#334155", border: "1px solid", borderColor: on ? "#1a4a9c" : "rgba(13,42,92,0.14)", "&:hover": { bgcolor: on ? "#1a4a9c" : "#f3f6fb" } }}
-                    />
-                  );
-                })}
+            <Paper elevation={0} sx={{ ...enter(2), borderRadius: "20px", border: "1px solid rgba(13,42,92,0.08)", overflow: "hidden", boxShadow: "0 6px 24px rgba(13,42,92,.05)" }}>
+              <Box sx={{ p: 2, display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center", borderBottom: "1px solid", borderColor: "divider" }}>
+                {/* Segmented filter */}
+                <Box sx={{ display: "flex", p: 0.5, borderRadius: "12px", bgcolor: "#f1f5fb", gap: 0.25, flexWrap: "wrap" }}>
+                  {FILTERS.map((f) => {
+                    const on = filter === f.key;
+                    const n = f.key === "WAITING" ? counts.waiting : f.key === "FAILED" && !list?.legacy ? list?.week.failed : undefined;
+                    return (
+                      <Box
+                        key={f.key}
+                        component="button"
+                        onClick={() => setFilter(f.key)}
+                        sx={{
+                          border: 0,
+                          cursor: "pointer",
+                          px: 1.5,
+                          height: 32,
+                          borderRadius: "9px",
+                          fontWeight: 700,
+                          fontSize: 13,
+                          fontFamily: "inherit",
+                          color: on ? "#0d2a5c" : "#64748b",
+                          bgcolor: on ? "white" : "transparent",
+                          boxShadow: on ? "0 2px 8px rgba(13,42,92,.12)" : "none",
+                          transition: "all .2s",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 0.75,
+                          "&:hover": { color: "#0d2a5c" },
+                        }}
+                      >
+                        {f.label}
+                        {!!n && (
+                          <Box component="span" sx={{ px: 0.75, minWidth: 20, height: 18, borderRadius: "9px", fontSize: 11, lineHeight: "18px", textAlign: "center", bgcolor: f.key === "FAILED" ? "#fee2e2" : "#dbeafe", color: f.key === "FAILED" ? "#b91c1c" : "#1d4ed8" }}>
+                            {n}
+                          </Box>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Box>
                 <Box sx={{ flex: 1 }} />
                 <TextField
                   size="small"
                   placeholder="Search name, number or text"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  sx={{ minWidth: 240, "& .MuiOutlinedInput-root": { borderRadius: "12px" } }}
+                  sx={{ minWidth: 240, "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "#fbfcfe" } }}
                   InputProps={{ startAdornment: (<InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>) }}
                 />
               </Box>
 
               {/* Actions on the selected SMS, or on all */}
-              <Box sx={{ px: 2, py: 1, display: "flex", gap: 1, alignItems: "center", bgcolor: selected.size ? "#eff6ff" : "#fafbfd", borderBottom: "1px solid", borderColor: "divider", minHeight: 52 }}>
+              <Box sx={{ px: 2, py: 1, display: "flex", gap: 1, alignItems: "center", bgcolor: selected.size ? "#eff6ff" : "#fafbfd", borderBottom: "1px solid", borderColor: "divider", minHeight: 52, transition: "background .2s" }}>
                 <Checkbox size="small" checked={allChecked} indeterminate={!allChecked && selected.size > 0} onChange={() => setSelected(allChecked ? new Set() : new Set(items.map((m) => m.id)))} />
                 {selected.size ? (
                   <>
@@ -281,7 +370,7 @@ export default function SmsCenter() {
                       {status?.retrying ? `${status.retrying} retrying by themselves` : "Newest first"}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
-                    {(list?.week.failed ?? 0) > 0 && (
+                    {counts.failed > 0 && (
                       <Button size="small" startIcon={<RetryIcon />} disabled={busy} onClick={() => void act({ action: "retry", all: true }, "{n} failed SMS sent again")}>
                         Send all failed again
                       </Button>
@@ -296,20 +385,44 @@ export default function SmsCenter() {
               </Box>
 
               {!list ? (
-                <Box sx={{ py: 8, textAlign: "center" }}>
-                  <CircularProgress />
-                </Box>
+                [0, 1, 2, 3, 4].map((i) => <RowSkeleton key={i} />)
               ) : items.length === 0 ? (
-                <Box sx={{ py: 8, textAlign: "center", color: "text.secondary" }}>
-                  <SmsIcon sx={{ fontSize: 46, color: "#cbd5e1" }} />
-                  <Typography fontWeight={700}>{search ? "Nothing matches the search" : filter === "ALL" ? "No SMS yet" : "Nothing here"}</Typography>
+                <Box sx={{ ...enter(0), py: 8, textAlign: "center", color: "text.secondary" }}>
+                  <Box sx={{ width: 72, height: 72, mx: "auto", mb: 1.5, borderRadius: "22px", display: "grid", placeItems: "center", bgcolor: "#f1f5fb" }}>
+                    <SmsIcon sx={{ fontSize: 34, color: "#94a3b8" }} />
+                  </Box>
+                  <Typography fontWeight={800} color="text.primary">
+                    {search ? "Nothing matches the search" : filter === "ALL" ? "No SMS yet" : "Nothing here"}
+                  </Typography>
+                  {filter === "ALL" && !search && (
+                    <Button startIcon={<ComposeIcon />} onClick={() => setQuick(true)} sx={{ mt: 1.5, borderRadius: "12px" }}>
+                      Send the first SMS
+                    </Button>
+                  )}
                 </Box>
               ) : (
-                items.map((m: SmsItem) => {
+                items.map((m: SmsItem, i) => {
                   const st = smsState(m);
                   const checked = selected.has(m.id);
                   return (
-                    <Box key={m.id} sx={{ px: 2, py: 1.5, display: "flex", gap: 1.25, alignItems: "flex-start", borderBottom: "1px solid", borderColor: "divider", bgcolor: checked ? "#f5f9ff" : "white", "&:hover": { bgcolor: checked ? "#f0f6ff" : "#fafbfd" } }}>
+                    <Box
+                      key={m.id}
+                      sx={{
+                        ...enter(i, 25),
+                        px: 2,
+                        py: 1.5,
+                        display: "flex",
+                        gap: 1.25,
+                        alignItems: "flex-start",
+                        borderBottom: "1px solid",
+                        borderColor: "divider",
+                        borderLeft: "3px solid",
+                        borderLeftColor: checked ? "primary.main" : "transparent",
+                        bgcolor: checked ? "#f5f9ff" : "white",
+                        transition: "background .15s, border-color .15s",
+                        "&:hover": { bgcolor: checked ? "#f0f6ff" : "#fafbfd" },
+                      }}
+                    >
                       <Checkbox
                         size="small"
                         checked={checked}
@@ -325,17 +438,20 @@ export default function SmsCenter() {
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                           <Typography fontWeight={800}>{m.name || pkNumber(m.to)}</Typography>
                           {m.name && (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
                               {pkNumber(m.to)}
                             </Typography>
                           )}
-                          <Chip size="small" label={st.label} sx={{ fontWeight: 800, color: st.color, bgcolor: st.bg, height: 22 }} />
+                          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6, px: 1, height: 22, borderRadius: "11px", fontSize: 12, fontWeight: 800, color: st.color, bgcolor: st.bg }}>
+                            <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: st.color }} />
+                            {st.label}
+                          </Box>
                         </Stack>
                         <Typography variant="body2" sx={{ mt: 0.4, color: "#334155", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                           {m.body}
                         </Typography>
                         <Typography variant="caption" color={m.status === "FAILED" ? "error" : "text.secondary"} component="div" sx={{ mt: 0.25 }}>
-                          {[st.detail, `by ${m.createdByName}`].filter(Boolean).join(" · ")}
+                          {[st.detail, m.createdByName ? `by ${m.createdByName}` : null].filter(Boolean).join(" · ")}
                         </Typography>
                       </Box>
                       <Stack alignItems="flex-end" spacing={0.5}>
@@ -363,7 +479,7 @@ export default function SmsCenter() {
               )}
               {list?.more && (
                 <Box sx={{ p: 1.5, textAlign: "center" }}>
-                  <Button onClick={() => void more()} disabled={loadingMore}>
+                  <Button onClick={() => void more()} disabled={loadingMore} sx={{ borderRadius: "12px" }}>
                     {loadingMore ? "Loading..." : "Show older"}
                   </Button>
                 </Box>
@@ -373,16 +489,20 @@ export default function SmsCenter() {
 
           {/* Phones and how it works */}
           <Grid size={{ xs: 12, lg: 4 }}>
-            <Stack spacing={2}>
-              <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: "1px", color: "text.secondary" }}>SMS PHONE{phones.length > 1 ? "S" : ""}</Typography>
+            <Stack spacing={2} sx={enter(3)}>
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: "1px", color: "text.secondary" }}>SMS PHONE{phones.length > 1 ? "S" : ""}</Typography>
+                {phones.length > 0 && (
+                  <Button size="small" startIcon={<LinkIcon />} onClick={() => setSetup(true)} sx={{ borderRadius: "10px" }}>
+                    Link a phone
+                  </Button>
+                )}
+              </Stack>
               {phones.length ? (
                 phones.map((p) => (
-                  <PhoneCard
-                    key={p.id}
-                    p={p}
-                    onRemove={() => setRemoving(p.id)}
-                    onLimit={(n) => void act({ action: "limit", id: p.id, dailyLimit: n }, `Daily limit set to ${n}`)}
-                  />
+                  <Box key={p.id} sx={{ borderRadius: "18px", ...lift }}>
+                    <PhoneCard p={p} onRemove={() => setRemoving(p.id)} onLimit={(n) => void act({ action: "limit", id: p.id, dailyLimit: n }, `Daily limit set to ${n}`)} />
+                  </Box>
                 ))
               ) : (
                 <Paper elevation={0} sx={{ p: 3, borderRadius: "18px", border: "1.5px dashed rgba(13,42,92,0.18)", textAlign: "center" }}>
@@ -420,6 +540,7 @@ export default function SmsCenter() {
           </Grid>
         </Grid>
 
+        <QuickSmsDialog open={quick} onClose={() => setQuick(false)} onSent={() => void Promise.all([loadStatus(), loadList()])} />
         <SmsSetupDialog open={setup} onClose={() => setSetup(false)} phonesBefore={phones.length} phonesNow={phones.length} />
 
         <Dialog open={!!removing} onClose={() => setRemoving(null)} maxWidth="xs" fullWidth>
