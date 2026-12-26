@@ -80,6 +80,13 @@ function Stat({ label, value, icon, color, onClick, active }: { label: string; v
   );
 }
 
+// An older Campusly server answers with a bare array; never let that break the page
+function asList(d: unknown): SmsList {
+  const o = (d ?? {}) as Partial<SmsList>;
+  const items = Array.isArray(d) ? (d as SmsItem[]) : Array.isArray(o.items) ? o.items : [];
+  return { ...(o as SmsList), items, more: Boolean(o.more), week: { waiting: 0, sent: 0, delivered: 0, failed: 0, cancelled: 0, ...(o.week ?? {}) } };
+}
+
 export default function SmsCenter() {
   const router = useRouter();
   const [status, setStatus] = useState<SmsStatus | null>(null);
@@ -105,7 +112,7 @@ export default function SmsCenter() {
   const loadList = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ list: "1", status: filter, limit: "50", ...(search ? { q: search } : {}) });
-      setList(await smsApi<SmsList>(undefined, `?${qs}`));
+      setList(asList(await smsApi<unknown>(undefined, `?${qs}`)));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -149,7 +156,7 @@ export default function SmsCenter() {
     setLoadingMore(true);
     try {
       const qs = new URLSearchParams({ list: "1", status: filter, limit: "50", before: list.items[list.items.length - 1].createdAt, ...(search ? { q: search } : {}) });
-      const next = await smsApi<SmsList>(undefined, `?${qs}`);
+      const next = asList(await smsApi<unknown>(undefined, `?${qs}`));
       setList({ ...next, items: [...list.items, ...next.items] });
     } finally {
       setLoadingMore(false);
