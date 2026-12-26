@@ -36,6 +36,7 @@ import {
   Send as ComposeIcon,
   Sms as SmsIcon,
   WifiTethering as LiveIcon,
+  SettingsBackupRestore as RestoreIcon,
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
@@ -140,6 +141,7 @@ export default function SmsCenter() {
   const [setup, setSetup] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
+  const [restoring, setRestoring] = useState<{ id: string; name: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const loadStatus = useCallback(async () => {
@@ -501,7 +503,7 @@ export default function SmsCenter() {
               {phones.length ? (
                 phones.map((p) => (
                   <Box key={p.id} sx={{ borderRadius: "18px", ...lift }}>
-                    <PhoneCard p={p} onRemove={() => setRemoving(p.id)} onLimit={(n) => void act({ action: "limit", id: p.id, dailyLimit: n }, `Daily limit set to ${n}`)} />
+                    <PhoneCard p={p} onRemove={() => setRemoving(p.id)} onLimit={(n) => void act({ action: "limit", id: p.id, dailyLimit: n }, `Daily limit set to ${n}`)} onAnswered={() => void loadStatus()} />
                   </Box>
                 ))
               ) : (
@@ -516,6 +518,29 @@ export default function SmsCenter() {
                   <Button variant="contained" startIcon={<LinkIcon />} onClick={() => setSetup(true)} sx={{ borderRadius: "12px" }}>
                     Set up the SMS phone
                   </Button>
+                </Paper>
+              )}
+              {/* Removed lately: link the same phone again with its history */}
+              {(status?.removed?.length ?? 0) > 0 && (
+                <Paper elevation={0} sx={{ p: 2, borderRadius: "18px" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: "1px", color: "text.secondary", mb: 1 }}>REMOVED LATELY</Typography>
+                  <Stack spacing={1}>
+                    {status!.removed!.map((r) => (
+                      <Stack key={r.id} direction="row" alignItems="center" spacing={1.25} sx={{ p: 1, borderRadius: "12px", bgcolor: "rgba(241,245,249,.7)" }}>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography fontWeight={700} noWrap>
+                            {r.name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" noWrap component="div">
+                            {[r.model, `removed ${ago(r.removedAt)}`].filter(Boolean).join(" · ")}
+                          </Typography>
+                        </Box>
+                        <Button size="small" startIcon={<RestoreIcon />} onClick={() => setRestoring({ id: r.id, name: r.name })} sx={{ borderRadius: "10px", fontWeight: 800 }}>
+                          Restore
+                        </Button>
+                      </Stack>
+                    ))}
+                  </Stack>
                 </Paper>
               )}
               <Paper elevation={0} sx={{ p: 2.25, borderRadius: "18px", bgcolor: "#f6f8fc", border: "1px solid rgba(13,42,92,0.06)" }}>
@@ -542,12 +567,20 @@ export default function SmsCenter() {
 
         <QuickSmsDialog open={quick} onClose={() => setQuick(false)} onSent={() => void Promise.all([loadStatus(), loadList()])} />
         <SmsSetupDialog open={setup} onClose={() => setSetup(false)} phonesBefore={phones.length} phonesNow={phones.length} />
+        <SmsSetupDialog
+          open={!!restoring}
+          restore={restoring}
+          onClose={() => setRestoring(null)}
+          phonesBefore={phones.length}
+          phonesNow={phones.length}
+          linkedIds={phones.map((p) => p.id)}
+        />
 
         <Dialog open={!!removing} onClose={() => setRemoving(null)} maxWidth="xs" fullWidth>
           <DialogTitle>Remove this phone?</DialogTitle>
           <DialogContent>
             <Typography variant="body2" color="text.secondary">
-              It stops sending the school&apos;s SMS straight away. SMS it had not sent go back to waiting for another phone.
+              It stops sending the school&apos;s SMS straight away. SMS it had not sent go back to waiting for another phone. You can restore it later under &quot;Removed lately&quot;, with its history.
             </Typography>
           </DialogContent>
           <DialogActions>

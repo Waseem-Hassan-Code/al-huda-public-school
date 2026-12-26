@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/sms-phone { action: "pair-code" | "retry" | "cancel" | "remove" | "limit" | "send", id?, ids?, all?, dailyLimit?, numbers?, body? }
+// POST /api/sms-phone { action: "pair-code" | "ping" | "retry" | "cancel" | "remove" | "limit" | "send", id?, ids?, all?, dailyLimit?, numbers?, body? }
 export async function POST(request: NextRequest) {
   const g = await guard();
   if (g.error) return g.error;
@@ -57,8 +57,15 @@ export async function POST(request: NextRequest) {
         if (text.length > 1000) return NextResponse.json({ error: "The message is too long" }, { status: 400 });
         return NextResponse.json(await queueSms(g.session!, numbers.map((to) => ({ to, body: text }))));
       }
+      // b.id: restore that (removed or re-installed) phone instead of adding another
       case "pair-code":
-        return NextResponse.json(await smsCall("/pair-code", { method: "POST", body: actorOf(g.session!) }));
+        return NextResponse.json(
+          await smsCall("/pair-code", { method: "POST", body: { ...actorOf(g.session!), ...(/^[0-9a-f-]{36}$/i.test(b.id ?? "") ? { restorePhoneId: b.id } : {}) } })
+        );
+      // Ask the phone to answer now
+      case "ping":
+        if (!/^[0-9a-f-]{36}$/i.test(b.id ?? "")) break;
+        return NextResponse.json(await smsCall(`/phones/${b.id}/ping`, { method: "POST", body: {} }));
       case "retry":
         return NextResponse.json(await smsCall("/retry", { method: "POST", body: b.all ? { all: true } : { ids } }));
       case "cancel":

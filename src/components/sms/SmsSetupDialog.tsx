@@ -43,7 +43,23 @@ function Step({ n, title, sub, children }: { n: number; title: string; sub: stri
   );
 }
 
-export default function SmsSetupDialog({ open, onClose, phonesBefore, phonesNow }: { open: boolean; onClose: () => void; phonesBefore: number; phonesNow: number }) {
+export default function SmsSetupDialog({
+  open,
+  onClose,
+  phonesBefore,
+  phonesNow,
+  restore,
+  linkedIds,
+}: {
+  open: boolean;
+  onClose: () => void;
+  phonesBefore: number;
+  phonesNow: number;
+  /** Restore this removed (or re-installed) phone: same phone, same history */
+  restore?: { id: string; name: string } | null;
+  /** Phones linked now (closes by itself when the restored one is back) */
+  linkedIds?: string[];
+}) {
   const [app, setApp] = useState<AppInfo | null>(null);
   const [pair, setPair] = useState<Pair | null>(null);
   const [download, setDownload] = useState<Download | null>(null);
@@ -52,11 +68,11 @@ export default function SmsSetupDialog({ open, onClose, phonesBefore, phonesNow 
 
   const newCode = useCallback(async () => {
     try {
-      setPair(await smsApi<Pair>({ action: "pair-code" }));
+      setPair(await smsApi<Pair>({ action: "pair-code", ...(restore ? { id: restore.id } : {}) }));
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, []);
+  }, [restore]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,15 +88,16 @@ export default function SmsSetupDialog({ open, onClose, phonesBefore, phonesNow 
       })
       .catch(() => setCanDownload(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, restore?.id]);
 
-  // Linked: close by itself
+  // Linked (or the restored phone is back): close by itself
+  const restoredBack = !!restore && !!linkedIds?.includes(restore.id);
   useEffect(() => {
-    if (open && phonesNow > before.current) {
-      toast.success("Phone linked. SMS now go out from it automatically.");
+    if (open && (phonesNow > before.current || restoredBack)) {
+      toast.success(restore ? `${restore.name} is back, with its history. SMS go out from it again.` : "Phone linked. SMS now go out from it automatically.");
       onClose();
     }
-  }, [open, phonesNow, onClose]);
+  }, [open, phonesNow, restoredBack, restore, onClose]);
 
   // A new code before the old one runs out
   useEffect(() => {
@@ -110,8 +127,12 @@ export default function SmsSetupDialog({ open, onClose, phonesBefore, phonesNow 
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: "26px", overflow: "hidden" } }}>
       <Box sx={{ px: 3, py: 2.5, color: "white", background: "linear-gradient(120deg, var(--hero-from) 0%, var(--hero-mid) 60%, var(--hero-to) 100%)", display: "flex", alignItems: "center" }}>
         <Box sx={{ flex: 1 }}>
-          <Typography sx={{ fontSize: 22, fontWeight: 800 }}>Set up the school&apos;s SMS phone</Typography>
-          <Typography sx={{ opacity: 0.85, fontSize: 14 }}>Use the Android phone with the school&apos;s SIM. Two quick steps, about a minute.</Typography>
+          <Typography sx={{ fontSize: 22, fontWeight: 800 }}>{restore ? `Restore ${restore.name}` : "Set up the school\u2019s SMS phone"}</Typography>
+          <Typography sx={{ opacity: 0.85, fontSize: 14 }}>
+            {restore
+              ? "Link it again with this code: it comes back as the same phone, with its history and daily limit."
+              : "Use the Android phone with the school\u2019s SIM. Two quick steps, about a minute."}
+          </Typography>
         </Box>
         <IconButton onClick={onClose} sx={{ color: "white" }}>
           <CloseIcon />
@@ -188,7 +209,13 @@ export default function SmsSetupDialog({ open, onClose, phonesBefore, phonesNow 
               </Box>
             ) : (
               <>
-                {pair.qrSvg ? <Qr svg={pair.qrSvg} /> : null}
+                {pair.qrSvg ? (
+                  <Qr svg={pair.qrSvg} />
+                ) : (
+                  <Alert severity="warning" sx={{ borderRadius: "12px", textAlign: "left" }}>
+                    No QR code: the Campusly server on the school&apos;s PC needs updating (run update-production). Until then, type this code into the phone:
+                  </Alert>
+                )}
                 <Box sx={{ display: "flex", gap: 0.75 }}>
                   {pair.code.split("").map((d, i) => (
                     <Box key={i} sx={{ width: 36, height: 44, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "white", border: "1px solid", borderColor: "divider", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 22, fontWeight: 800 }}>
