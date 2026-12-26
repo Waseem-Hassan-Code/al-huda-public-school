@@ -65,7 +65,7 @@ import { hasPermission, Permission } from "@/lib/permissions";
 import { useAppAccessRequests } from "./useAppAccessRequests";
 import AppVersion from "./AppVersion";
 import { useLeaveRequests } from "./useLeaveRequests";
-import { EventBusy as LeaveRequestsIcon } from "@mui/icons-material";
+import { EventBusy as LeaveRequestsIcon, Sms as SmsCenterIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
 
 const drawerWidth = 280;
@@ -209,6 +209,7 @@ export default function Sidebar() {
     { text: "Finance", icon: <AccountBalanceWalletIcon />, path: "/finance", permission: Permission.VIEW_FINANCE },
     { section: "Communication", text: t("common.complaints"), icon: <ReportIcon />, path: "/complaints", permission: Permission.VIEW_COMPLAINTS },
     { text: "Messaging", icon: <MessageIcon />, path: "/messaging", permission: Permission.SEND_MESSAGES },
+    { text: "SMS Center", icon: <SmsCenterIcon />, path: "/sms", permission: Permission.SEND_MESSAGES },
     { text: "App Notices", icon: <AppNoticesIcon />, path: "/app-notices", permission: Permission.SEND_MESSAGES },
     { text: "App Feed", icon: <AppFeedIcon />, path: "/app-feed", permission: Permission.SEND_MESSAGES },
     { text: "Other Schools", icon: <AppNetworkIcon />, path: "/app-network", permission: Permission.SEND_MESSAGES },

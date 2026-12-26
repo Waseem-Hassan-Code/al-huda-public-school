@@ -21,7 +21,18 @@ export async function GET(request: NextRequest) {
   if (g.error) return g.error;
   try {
     // ?app=1: the Campusly SMS app to install (version, download link, QR code)
-    if (request.nextUrl.searchParams.get("app")) return NextResponse.json(await smsCall("/app"));
+    const sp = request.nextUrl.searchParams;
+    if (sp.get("app")) return NextResponse.json(await smsCall("/app"));
+    // ?list=1&status=FAILED&q=ali&before=<time>: the SMS Center's list
+    if (sp.get("list")) {
+      const qs = new URLSearchParams();
+      for (const k of ["status", "q", "before", "limit"]) {
+        const v = sp.get(k);
+        if (v) qs.set(k, v.slice(0, 60));
+      }
+      await syncSmsStatuses().catch(() => 0);
+      return NextResponse.json(await smsCall(`/messages?${qs}`));
+    }
     const [status, updated] = await Promise.all([smsStatus(), syncSmsStatuses().catch(() => 0)]);
     return NextResponse.json({ ...status, updated });
   } catch (e) {
@@ -29,17 +40,20 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/sms-phone { action: "pair-code" | "cancel" | "remove" | "limit", id?, dailyLimit? }
+// POST /api/sms-phone { action: "pair-code" | "retry" | "cancel" | "remove" | "limit", id?, ids?, all?, dailyLimit? }
 export async function POST(request: NextRequest) {
   const g = await guard();
   if (g.error) return g.error;
-  const b = (await request.json().catch(() => ({}))) as { action?: string; id?: string; dailyLimit?: number };
+  const b = (await request.json().catch(() => ({}))) as { action?: string; id?: string; ids?: string[]; all?: boolean; dailyLimit?: number };
+  const ids = Array.isArray(b.ids) ? b.ids.filter((x) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 2000) : undefined;
   try {
     switch (b.action) {
       case "pair-code":
         return NextResponse.json(await smsCall("/pair-code", { method: "POST", body: actorOf(g.session!) }));
+      case "retry":
+        return NextResponse.json(await smsCall("/retry", { method: "POST", body: b.all ? { all: true } : { ids } }));
       case "cancel":
-        return NextResponse.json(await smsCall("/cancel", { method: "POST", body: {} }));
+        return NextResponse.json(await smsCall("/cancel", { method: "POST", body: ids?.length ? { ids } : { all: true } }));
       case "remove":
         if (!/^[0-9a-f-]{36}$/i.test(b.id ?? "")) break;
         return NextResponse.json(await smsCall(`/phones/${b.id}/remove`, { method: "POST", body: {} }));
