@@ -6,7 +6,7 @@
 // and gentle animations as the rest of the desktop app.
 
 import { useState, useEffect, useCallback, use } from "react";
-import AppLoginsPanel from "@/components/app/AppLoginsPanel";
+import AppControlPanel from "@/components/app/AppControlPanel";
 import {
   Alert,
   Avatar,
@@ -263,7 +263,7 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
       color: "#ea580c",
     },
   ];
-  const TABS = ["Overview", `Classes & subjects · ${subjects.length}`, `Salary · ${salaries.length}`];
+  const TABS = ["Overview", `Classes & subjects · ${subjects.length}`, `Salary · ${salaries.length}`, "App control"];
 
   return (
     <MainLayout>
@@ -522,6 +522,8 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
                 </Card2>
               )}
 
+              {tab === 3 && <AppControlPanel kind="teacher" id={id} name={fullName} stacked />}
+
               {tab === 2 && (
                 <>
                   <Card2 title="Salary structure" icon={<PaymentsIcon />}>
@@ -634,10 +636,6 @@ export default function TeacherDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Side */}
           <Grid size={{ xs: 12, lg: 4 }}>
-            {/* Mobile app: the school login email, whether the teacher uses the app */}
-            <Box sx={{ mb: 2.5 }}>
-              <AppLoginsPanel kind="teacher" id={id} />
-            </Box>
             <Card2 title="Contact" icon={<PhoneIcon />} delay={0.1}>
               {(
                 [

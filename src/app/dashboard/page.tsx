@@ -23,6 +23,7 @@ import {
 } from "@mui/icons-material";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTip, XAxis, YAxis } from "recharts";
 import MainLayout from "@/components/layout/MainLayout";
+import LeaveRequestsCard from "@/components/dashboard/LeaveRequestsCard";
 import { formatCurrency } from "@/lib/utils";
 import { BRAND, HERO_BG, colorFor, initials } from "@/components/academics/ui";
 
@@ -237,6 +238,9 @@ export default function DashboardPage() {
             onClick={() => router.push("/students")}
           />
         </Grid>
+
+        {/* Leave requests waiting (students and teachers), red badges */}
+        <LeaveRequestsCard card={card} />
 
         <Grid container spacing={2.5}>
           {/* Collection chart */}

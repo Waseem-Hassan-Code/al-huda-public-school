@@ -63,6 +63,8 @@ import { useAppSelector, useAppDispatch } from "@/store";
 import { toggleExpandedMenu } from "@/store/uiSlice";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { useAppAccessRequests } from "./useAppAccessRequests";
+import { useLeaveRequests } from "./useLeaveRequests";
+import { EventBusy as LeaveRequestsIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
 
 const drawerWidth = 280;
@@ -121,6 +123,7 @@ export default function Sidebar() {
   const { t } = useTranslation("common");
   const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector((state) => state.ui as UIState);
   const { user } = useAppSelector((state) => state.auth as AuthState);
+  const leaveRequests = useLeaveRequests(!!user?.role && hasPermission(user.role, Permission.VIEW_STUDENTS, user.permissions));
   const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
   const [animate] = React.useState(() => !introPlayed);
   // A new logo uploaded in Settings shows here at once
@@ -214,6 +217,7 @@ export default function Sidebar() {
     { section: "Administration", text: t("common.reports"), icon: <AssessmentIcon />, path: "/reports", permission: Permission.VIEW_REPORTS },
     { text: t("common.users"), icon: <ManageAccountsIcon />, path: "/users", permission: Permission.VIEW_USERS },
     { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT, badge: accessRequests.length },
+    { text: "Leave Requests", icon: <LeaveRequestsIcon />, path: "/leave-requests", permission: Permission.VIEW_STUDENTS, badge: leaveRequests?.total ?? 0 },
     { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
     {
       text: t("common.settings"),

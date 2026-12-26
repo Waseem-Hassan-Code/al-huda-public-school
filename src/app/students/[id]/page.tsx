@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
-import AppLoginsPanel from "@/components/app/AppLoginsPanel";
+import AppControlPanel from "@/components/app/AppControlPanel";
+import { PhonelinkSetup as AppControlTabIcon } from "@mui/icons-material";
 import { useSession } from "next-auth/react";
 import {
   Box,
@@ -2113,6 +2114,7 @@ export default function StudentProfilePage({
               icon={<FamilyRestroom sx={{ fontSize: 18 }} />}
               iconPosition="start"
             />
+            <Tab label="App control" icon={<AppControlTabIcon sx={{ fontSize: 18 }} />} iconPosition="start" />
           </Tabs>
         </Paper>
 
@@ -2726,10 +2728,6 @@ export default function StudentProfilePage({
                     <InfoField label="Admission date" icon={<PiEventIcon />} value={student.admissionDate ? formatDate(student.admissionDate) : ""} />
                   </InfoSection>
                 </Grid>
-                {/* Mobile app: school login emails, who uses the app, allow / remove access */}
-                <Grid size={{ xs: 12 }}>
-                  <AppLoginsPanel kind="student" id={id} />
-                </Grid>
               </Grid>
             );
           })()}
@@ -2905,6 +2903,11 @@ export default function StudentProfilePage({
               </Grid>
             );
           })()}
+        </TabPanel>
+
+        {/* App control: app emails and access, messages and alerts to their phones */}
+        <TabPanel value={tabValue} index={7}>
+          <AppControlPanel kind="student" id={id} name={`${student.firstName} ${student.lastName ?? ""}`.trim()} />
         </TabPanel>
 
         {/* Receive Payment Dialog */}
