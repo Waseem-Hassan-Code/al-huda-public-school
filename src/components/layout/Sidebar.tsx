@@ -63,6 +63,7 @@ import { useAppSelector, useAppDispatch } from "@/store";
 import { toggleExpandedMenu } from "@/store/uiSlice";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { useAppAccessRequests } from "./useAppAccessRequests";
+import AppVersion from "./AppVersion";
 import { useLeaveRequests } from "./useLeaveRequests";
 import { EventBusy as LeaveRequestsIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
@@ -613,6 +614,8 @@ export default function Sidebar() {
             </>
           )}
         </Box>
+        {/* Desktop app: its version and updates (nothing in the web app) */}
+        <AppVersion collapsed={sidebarCollapsed} />
       </Box>
     </Drawer>
   );
