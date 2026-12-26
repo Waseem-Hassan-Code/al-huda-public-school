@@ -13,12 +13,15 @@ async function guard() {
 }
 const fail = (e: unknown) => NextResponse.json({ error: (e as Error).message }, { status: (e as { status?: number }).status ?? 502 });
 
+// GET /api/sms-phone?app=1 - the Campusly SMS app to install on the phone
 // GET /api/sms-phone - the school's SMS phone(s), what is waiting, today's counts;
 // also updates this app's SMS records with what the phone reported
-export async function GET() {
+export async function GET(request: NextRequest) {
   const g = await guard();
   if (g.error) return g.error;
   try {
+    // ?app=1: the Campusly SMS app to install (version, download link, QR code)
+    if (request.nextUrl.searchParams.get("app")) return NextResponse.json(await smsCall("/app"));
     const [status, updated] = await Promise.all([smsStatus(), syncSmsStatuses().catch(() => 0)]);
     return NextResponse.json({ ...status, updated });
   } catch (e) {
