@@ -41,6 +41,11 @@ interface Letter {
   messages: number;
   unread: boolean;
   createdAt: string;
+  lastBy: Kind;
+  /** When the family last opened it */
+  otherReadAt: string | null;
+  /** Older than the server's 30 days: kept only here, read only */
+  gone: boolean;
 }
 interface Message {
   id: string;
@@ -67,6 +72,15 @@ const initials = (n: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("");
 
+/** Where it stands, from the school's side */
+function statusOf(l: Letter): { label: string; color: string; bg: string } {
+  if (l.gone) return { label: "Kept here only", color: "#475569", bg: "#f1f5f9" };
+  if (l.status === "CLOSED") return { label: "Closed", color: "#475569", bg: "#f1f5f9" };
+  if (l.lastBy === "FAMILY") return l.unread ? { label: "New", color: "#b91c1c", bg: "#fee2e2" } : { label: "Waiting for answer", color: "#b45309", bg: "#fef3c7" };
+  const seen = !!l.otherReadAt && l.otherReadAt >= l.lastMessageAt;
+  return seen ? { label: `Seen by ${l.fromRole === "PARENT" ? "parent" : "student"} ✓✓`, color: "#0369a1", bg: "#e0f2fe" } : { label: "Answered ✓", color: "#15803d", bg: "#dcfce7" };
+}
+
 const KIND: Record<Kind, { label: string; bg: string; color: string }> = {
   FAMILY: { label: "", bg: "#dcfce7", color: "#15803d" },
   TEACHER: { label: "Teacher", bg: "#e0eaff", color: "#1a4a9c" },
@@ -87,6 +101,7 @@ export default function ApplicationsPage() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState<"" | "reply" | "close">("");
+  const [offline, setOffline] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -98,6 +113,7 @@ export default function ApplicationsPage() {
       if (!res.ok) throw new Error(data.error || "Could not load applications");
       setItems(data.items);
       setCounts(data.counts);
+      setOffline(data.offline ?? null);
     } catch (e) {
       setError((e as Error).message);
       setItems([]);
@@ -119,7 +135,7 @@ export default function ApplicationsPage() {
       if (!res.ok) throw new Error(data.error || "Could not open it");
       setThread(data);
       // Opening it marks it read
-      setItems((list) => list.map((l) => (l.id === id ? { ...l, unread: false } : l)));
+      setItems((list) => list.map((l) => (l.id === id ? { ...l, ...data.letter, unread: false } : l)));
       refreshApplications();
     } catch (e) {
       toast.error((e as Error).message);
@@ -203,6 +219,13 @@ export default function ApplicationsPage() {
         </Box>
 
         {error && <AppServiceError error={error} onRetry={load} />}
+        {offline && !error && (
+          <Paper sx={{ p: 1.5, mb: 2, borderRadius: "14px", bgcolor: "#fffbeb", border: "1px solid #fde68a" }}>
+            <Typography variant="body2" sx={{ color: "#92400e" }}>
+              Showing the applications kept in this school&apos;s records. New ones arrive when the Campusly server can be reached again.
+            </Typography>
+          </Paper>
+        )}
 
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "minmax(320px, 400px) 1fr" }, alignItems: "start" }}>
           {/* List */}
@@ -260,6 +283,13 @@ export default function ApplicationsPage() {
                       <Typography variant="body2" color="text.secondary" noWrap>
                         {i.preview}
                       </Typography>
+                      <Box sx={{ display: "flex", gap: 0.75, mt: 0.75 }}>
+                        {(() => {
+                          const st = statusOf(i);
+                          return <Box sx={{ px: 1, py: 0.2, borderRadius: "999px", fontSize: 11.5, fontWeight: 800, color: st.color, bgcolor: st.bg }}>{st.label}</Box>;
+                        })()}
+                        <Box sx={{ px: 1, py: 0.2, borderRadius: "999px", fontSize: 11.5, fontWeight: 700, color: "text.secondary", bgcolor: "rgba(13,42,92,0.05)" }}>{i.messages} {i.messages === 1 ? "message" : "messages"}</Box>
+                      </Box>
                     </Box>
                   </Box>
                 );
@@ -295,7 +325,7 @@ export default function ApplicationsPage() {
                       <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, opacity: 0.75 }}>SUBJECT</Typography>
                       <Typography sx={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.3px", lineHeight: 1.25 }}>{l.subject}</Typography>
                     </Box>
-                    {canAnswer && officeOwns && (
+                    {canAnswer && officeOwns && !l.gone && (
                       <Button
                         size="small"
                         variant="contained"
@@ -312,7 +342,7 @@ export default function ApplicationsPage() {
                     {[
                       { icon: <ChildIcon sx={{ fontSize: 15 }} />, t: `${l.studentName}${l.classLabel ? `, ${l.classLabel}` : ""}` },
                       { icon: l.toKind === "OFFICE" ? <OfficeIcon sx={{ fontSize: 15 }} /> : <TeacherIcon sx={{ fontSize: 15 }} />, t: `To ${l.toName}` },
-                      { icon: null, t: l.status === "OPEN" ? "Open" : "Closed" },
+                      { icon: null, t: statusOf(l).label },
                     ].map((c) => (
                       <Box key={c.t} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, px: 1.25, py: 0.4, borderRadius: "999px", bgcolor: "rgba(255,255,255,0.16)", fontSize: 12.5, fontWeight: 700 }}>
                         {c.icon}
@@ -345,13 +375,22 @@ export default function ApplicationsPage() {
                           {i === 0 && <Chip size="small" label="Application" sx={{ fontWeight: 800, fontSize: 11, bgcolor: "rgba(26,79,176,0.1)", color: "var(--hero-mid)" }} />}
                         </Box>
                         <Typography sx={{ whiteSpace: "pre-wrap", lineHeight: 1.6, fontSize: 14.5 }}>{m.body}</Typography>
+                        {m.authorKind !== "FAMILY" && (
+                          <Typography sx={{ mt: 1, fontSize: 12, fontWeight: 700, textAlign: "right", color: l.otherReadAt && l.otherReadAt >= m.createdAt ? "#0369a1" : "text.secondary" }}>
+                            {l.otherReadAt && l.otherReadAt >= m.createdAt ? `✓✓ Seen by the ${l.fromRole === "PARENT" ? "parent" : "student"}` : "✓ Delivered"}
+                          </Typography>
+                        )}
                       </Paper>
                     );
                   })}
                 </Box>
 
                 {/* Reply */}
-                {canAnswer && officeOwns ? (
+                {l.gone ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, borderTop: "1px solid rgba(13,42,92,0.08)" }}>
+                    Older than 30 days: the Campusly server no longer has it, so it is kept only in this school&apos;s records and cannot be answered. The family can write a new application.
+                  </Typography>
+                ) : canAnswer && officeOwns ? (
                   <Box sx={{ p: 2, borderTop: "1px solid rgba(13,42,92,0.08)" }}>
                     <TextField
                       fullWidth

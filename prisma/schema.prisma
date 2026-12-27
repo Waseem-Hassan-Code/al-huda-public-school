@@ -1370,3 +1370,52 @@ model CertificateDesign {
 
   @@map("certificate_designs")
 }
+
+// ============================================
+// APPLICATIONS (from the Campusly app)
+// ============================================
+
+/// The school's own copy of applications parents and students write in the Campusly
+/// app. The Campusly server deletes them after 30 days; this copy stays.
+model LetterArchive {
+  /// Same id as on the Campusly server
+  id              String    @id
+  subject         String
+  status          String
+  studentName     String
+  classLabel      String?
+  fromName        String
+  fromRole        String
+  toKind          String
+  toName          String
+  lastBy          String
+  lastMessageAt   DateTime
+  familyReadAt    DateTime?
+  staffReadAt     DateTime?
+  closedByName    String?
+  createdAt       DateTime
+  /// The server's change time, to ask only for what changed since
+  serverUpdatedAt DateTime
+  /// The server no longer has it (older than its 30 days): read only
+  goneFromServer  Boolean   @default(false)
+
+  messages LetterArchiveMessage[]
+
+  @@index([toKind, status, lastMessageAt])
+  @@index([serverUpdatedAt])
+  @@map("letter_archive")
+}
+
+model LetterArchiveMessage {
+  id         String        @id
+  letterId   String
+  letter     LetterArchive @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  /// FAMILY | TEACHER | OFFICE
+  authorKind String
+  authorName String
+  body       String
+  createdAt  DateTime
+
+  @@index([letterId, createdAt])
+  @@map("letter_archive_messages")
+}
