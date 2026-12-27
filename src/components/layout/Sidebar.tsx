@@ -64,6 +64,7 @@ import { useAppAccessRequests } from "./useAppAccessRequests";
 import AppVersion from "./AppVersion";
 import { useLeaveRequests } from "./useLeaveRequests";
 import { useApplications } from "./useApplications";
+import { useNavBadges } from "./useNavBadges";
 import { EventBusy as LeaveRequestsIcon, MarkEmailUnread as ApplicationsIcon, Sms as SmsCenterIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
 
@@ -80,6 +81,13 @@ const pulse = keyframes`
   0%   { box-shadow: 0 0 0 0 rgba(76, 217, 100, 0.7); }
   70%  { box-shadow: 0 0 0 6px rgba(76, 217, 100, 0); }
   100% { box-shadow: 0 0 0 0 rgba(76, 217, 100, 0); }
+`;
+
+// A red count that gently glows, so something new is easy to spot
+const badgeGlow = keyframes`
+  0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+  70%  { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
 `;
 
 // Menu items slide in once per page load, not on every navigation
@@ -126,6 +134,8 @@ export default function Sidebar() {
   const leaveRequests = useLeaveRequests(!!user?.role && hasPermission(user.role, Permission.VIEW_STUDENTS, user.permissions));
   const applications = useApplications(!!user?.role && hasPermission(user.role, Permission.VIEW_STUDENTS, user.permissions));
   const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
+  // Everything else new or waiting (students who signed up, complaints, posts to approve, receipts, app payments)
+  const nav = useNavBadges(user?.id, pathname ?? "");
   const [animate] = React.useState(() => !introPlayed);
   // A new logo uploaded in Settings shows here at once
   const [logoVersion, setLogoVersion] = React.useState(0);
@@ -231,7 +241,7 @@ export default function Sidebar() {
 
   const filterMenuItems = (items: MenuItem[]): MenuItem[] =>
     items
-      .map((item) => (item.children ? { ...item, children: filterMenuItems(item.children) } : item))
+      .map((item) => (item.children ? { ...item, children: filterMenuItems(item.children) } : item.path && item.badge === undefined ? { ...item, badge: nav[item.path] ?? 0 } : item))
       .filter((item) => (item.children ? item.children.length > 0 : allowed(item)));
 
   // Section headings move to the first visible item of each group
@@ -298,11 +308,41 @@ export default function Sidebar() {
     "& svg": { fontSize: depth ? 19 : 22 },
   });
 
+  // Red count: beside the name, or on the icon's corner when the menu is narrow
+  const countBadge = (n: number) =>
+    n > 0 ? (
+      <Box
+        component="span"
+        sx={{
+          ml: sidebarCollapsed ? 0 : 1,
+          position: sidebarCollapsed ? "absolute" : "static",
+          top: 6,
+          right: 8,
+          minWidth: 20,
+          height: 20,
+          px: 0.75,
+          borderRadius: "10px",
+          bgcolor: "#ef4444",
+          color: "#fff",
+          fontSize: 11.5,
+          fontWeight: 800,
+          display: "grid",
+          placeItems: "center",
+          flexShrink: 0,
+          animation: `${badgeGlow} 2.4s ease-out infinite`,
+        }}
+      >
+        {n > 99 ? "99+" : n}
+      </Box>
+    ) : null;
+
   const renderMenuItem = (item: MenuItem, depth = 0): React.ReactNode => {
     const hasChildren = !!item.children?.length;
     const isActive = isPathActive(item.path);
     const hasActiveChild = hasChildren && item.children!.some((c) => isPathActive(c.path));
     const isOpen = expandedMenus[item.text] ?? hasActiveChild ?? false;
+    // A closed group shows the total of what is new inside it
+    const inside = hasChildren ? item.children!.reduce((sum, c) => sum + (c.badge ?? 0), 0) : 0;
 
     const heading =
       depth === 0 && item.section ? (
@@ -350,6 +390,7 @@ export default function Sidebar() {
                       primary={item.text}
                       primaryTypographyProps={{ fontSize: "0.92rem", fontWeight: hasActiveChild ? 600 : 500 }}
                     />
+                    {!isOpen && countBadge(inside)}
                     <ExpandMore
                       sx={{
                         fontSize: 20,
@@ -360,6 +401,7 @@ export default function Sidebar() {
                     />
                   </>
                 )}
+                {sidebarCollapsed && countBadge(inside)}
               </ListItemButton>
             </Tooltip>
           </ListItem>
@@ -410,30 +452,7 @@ export default function Sidebar() {
                   }}
                 />
               )}
-              {!!item.badge && (
-                <Box
-                  component="span"
-                  sx={{
-                    ml: sidebarCollapsed ? 0 : 1,
-                    position: sidebarCollapsed ? "absolute" : "static",
-                    top: 6,
-                    right: 8,
-                    minWidth: 20,
-                    height: 20,
-                    px: 0.75,
-                    borderRadius: "10px",
-                    bgcolor: "#ef4444",
-                    color: "#fff",
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    display: "grid",
-                    placeItems: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.badge > 99 ? "99+" : item.badge}
-                </Box>
-              )}
+              {countBadge(item.badge ?? 0)}
             </ListItemButton>
           </Tooltip>
         </ListItem>
