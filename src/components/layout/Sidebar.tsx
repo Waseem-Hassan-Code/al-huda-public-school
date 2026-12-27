@@ -64,7 +64,8 @@ import { hasPermission, Permission } from "@/lib/permissions";
 import { useAppAccessRequests } from "./useAppAccessRequests";
 import AppVersion from "./AppVersion";
 import { useLeaveRequests } from "./useLeaveRequests";
-import { EventBusy as LeaveRequestsIcon, Sms as SmsCenterIcon } from "@mui/icons-material";
+import { useApplications } from "./useApplications";
+import { EventBusy as LeaveRequestsIcon, MarkEmailUnread as ApplicationsIcon, Sms as SmsCenterIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
 
 const drawerWidth = 280;
@@ -124,6 +125,7 @@ export default function Sidebar() {
   const { sidebarOpen, sidebarCollapsed, expandedMenus } = useAppSelector((state) => state.ui as UIState);
   const { user } = useAppSelector((state) => state.auth as AuthState);
   const leaveRequests = useLeaveRequests(!!user?.role && hasPermission(user.role, Permission.VIEW_STUDENTS, user.permissions));
+  const applications = useApplications(!!user?.role && hasPermission(user.role, Permission.VIEW_STUDENTS, user.permissions));
   const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
   const [animate] = React.useState(() => !introPlayed);
   // A new logo uploaded in Settings shows here at once
@@ -207,6 +209,8 @@ export default function Sidebar() {
     },
     { text: "Finance", icon: <AccountBalanceWalletIcon />, path: "/finance", permission: Permission.VIEW_FINANCE },
     { section: "Communication", text: t("common.complaints"), icon: <ReportIcon />, path: "/complaints", permission: Permission.VIEW_COMPLAINTS },
+    // Parents and students write from the mobile app; the office answers here
+    { text: "Applications", icon: <ApplicationsIcon />, path: "/applications", permission: Permission.VIEW_STUDENTS, badge: applications },
     { text: "Messaging", icon: <MessageIcon />, path: "/messaging", permission: Permission.SEND_MESSAGES },
     { text: "SMS Center", icon: <SmsCenterIcon />, path: "/sms", permission: Permission.SEND_MESSAGES },
     // Notices, calendar and feed of the mobile app, together on one screen
