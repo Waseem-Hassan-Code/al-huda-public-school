@@ -40,7 +40,6 @@ import {
   Assessment as AssessmentIcon,
   AccountBalance as AccountBalanceIcon,
   Message as MessageIcon,
-  Sync as SyncIcon,
   CalendarMonth as CalendarMonthIcon,
   AccountBalanceWallet as AccountBalanceWalletIcon,
   Logout as LogoutIcon,
@@ -224,15 +223,7 @@ export default function Sidebar() {
     { text: "App Access", icon: <AppAccessIcon />, path: "/app-access", permission: Permission.UPDATE_STUDENT, badge: accessRequests.length },
     { text: "Leave Requests", icon: <LeaveRequestsIcon />, path: "/leave-requests", permission: Permission.VIEW_STUDENTS, badge: leaveRequests?.total ?? 0 },
     { text: "Transaction Logs", icon: <HistoryIcon />, path: "/logs", permission: Permission.VIEW_LOGS },
-    {
-      text: t("common.settings"),
-      icon: <SettingsIcon />,
-      permission: Permission.VIEW_SETTINGS,
-      children: [
-        { text: "General Settings", icon: <SettingsIcon />, path: "/settings", permission: Permission.VIEW_SETTINGS },
-        { text: "Firebase Sync", icon: <SyncIcon />, path: "/settings/firebase-sync", permission: Permission.VIEW_SETTINGS },
-      ],
-    },
+    { text: t("common.settings"), icon: <SettingsIcon />, path: "/settings", permission: Permission.VIEW_SETTINGS },
   ];
 
   const allowed = (item: MenuItem) =>

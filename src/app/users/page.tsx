@@ -1,6 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+// Users: staff who sign in to the school's web and desktop app. A new user's
+// sign-in email is made from their name and department (no typing, no typos);
+// the password can be made too, and both are shown once to pass on.
+
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   Box,
@@ -9,36 +13,17 @@ import {
   Button,
   TextField,
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   IconButton,
-  Chip,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Grid,
   InputAdornment,
   CircularProgress,
   Tooltip,
-  Avatar,
   Switch,
-  FormControlLabel,
-  Checkbox,
-  Divider,
-  FormGroup,
-  Collapse,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemIcon,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
+  Chip,
+  Skeleton,
+  Pagination,
+  Alert,
 } from "@mui/material";
 import {
   Add,
@@ -46,23 +31,31 @@ import {
   Delete,
   Search,
   Close,
-  Person,
   Security,
-  FilterList,
   Refresh,
   Visibility,
   VisibilityOff,
-  Key,
-  ExpandMore,
-  ExpandLess,
-  Check,
   ManageAccounts as UsersIcon,
+  AutoAwesome as GenerateIcon,
+  ContentCopy as CopyIcon,
+  Badge as BadgeIcon,
+  Key as KeyIcon,
+  AdminPanelSettings,
+  School,
+  AccountBalanceWallet,
+  SupportAgent,
+  Tune,
+  CheckCircle,
+  PersonOff,
+  Login as LoginIcon,
+  Apartment,
+  Phone as PhoneIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
 import PageHeader from "@/components/layout/PageHeader";
 import UserAvatar from "@/components/common/UserAvatar";
 import ImageUpload from "@/components/common/ImageUpload";
-import { formatDate } from "@/lib/utils";
+import { DEPARTMENTS } from "@/lib/staff-email";
 import { toast } from "sonner";
 
 interface User {
@@ -78,279 +71,184 @@ interface User {
   permissions: { permission: string }[];
 }
 
-// Helper function to parse name into firstName/lastName
 const parseUserName = (name: string) => {
-  const parts = name.trim().split(" ");
-  if (parts.length >= 2) {
-    return {
-      firstName: parts[0],
-      lastName: parts.slice(1).join(" "),
-    };
-  }
-  return {
-    firstName: name,
-    lastName: "",
-  };
+  const parts = name.trim().split(/\s+/);
+  return parts.length >= 2 ? { firstName: parts[0], lastName: parts.slice(1).join(" ") } : { firstName: name.trim(), lastName: "" };
 };
 
-const ROLES = ["ADMIN", "TEACHER", "ACCOUNTANT", "RECEPTIONIST"];
-
-const ALL_PERMISSIONS = [
-  // Student permissions
-  {
-    category: "Students",
-    permissions: [
-      "students:view",
-      "students:create",
-      "students:edit",
-      "students:delete",
-      "students:export",
-    ],
-  },
-  // Teachers permissions
-  {
-    category: "Teachers",
-    permissions: [
-      "teachers:view",
-      "teachers:create",
-      "teachers:edit",
-      "teachers:delete",
-    ],
-  },
-  // Classes permissions
-  {
-    category: "Classes",
-    permissions: [
-      "classes:view",
-      "classes:create",
-      "classes:edit",
-      "classes:delete",
-    ],
-  },
-  // Fees permissions
-  {
-    category: "Fees",
-    permissions: [
-      "fees:view",
-      "fees:create",
-      "fees:collect",
-      "fees:edit",
-      "fees:delete",
-      "fees:generate",
-    ],
-  },
-  // Attendance permissions
-  {
-    category: "Attendance",
-    permissions: ["attendance:view", "attendance:mark", "attendance:edit"],
-  },
-  // Exams permissions
-  {
-    category: "Exams",
-    permissions: [
-      "exams:view",
-      "exams:create",
-      "exams:edit",
-      "exams:delete",
-      "results:view",
-      "results:enter",
-    ],
-  },
-  // Salary permissions
-  {
-    category: "Salary",
-    permissions: ["salary:view", "salary:create", "salary:edit", "salary:pay"],
-  },
-  // Reports permissions
-  { category: "Reports", permissions: ["reports:view", "reports:export"] },
-  // Settings permissions
-  {
-    category: "Settings",
-    permissions: [
-      "settings:view",
-      "settings:edit",
-      "users:view",
-      "users:create",
-      "users:edit",
-      "users:delete",
-    ],
-  },
+/** Roles a user can be given here, with what each means */
+const ROLES: { value: string; label: string; detail: string; icon: React.ReactNode; color: string }[] = [
+  { value: "ADMIN", label: "Admin", detail: "Everything, including users and settings", icon: <AdminPanelSettings />, color: "#dc2626" },
+  { value: "TEACHER", label: "Teacher", detail: "Classes, attendance, marks", icon: <School />, color: "#1a4fb0" },
+  { value: "ACCOUNTANT", label: "Accountant", detail: "Fees, payments, salaries", icon: <AccountBalanceWallet />, color: "#059669" },
+  { value: "RECEPTIONIST", label: "Receptionist", detail: "Students, enquiries, front desk", icon: <SupportAgent />, color: "#0891b2" },
+  { value: "", label: "Custom", detail: "Only the permissions you tick", icon: <Tune />, color: "#7c3aed" },
 ];
+const roleMeta = (r: string) =>
+  ROLES.find((x) => x.value === r) ?? { value: r, label: r.charAt(0) + r.slice(1).toLowerCase().replace(/_/g, " "), detail: "", icon: <BadgeIcon />, color: "#475569" };
+
+const ago = (iso: string | null) => {
+  if (!iso) return "Never";
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 30 * 86400) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+};
+
+/** 12 characters: letters and digits that are not easy to confuse, plus one symbol */
+function makePassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const pick = (n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => chars[x % chars.length]).join("");
+  return `${pick(5)}-${pick(6)}`;
+}
+
+const copy = (text: string, what: string) => {
+  void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`));
+};
+
+const EMPTY = { email: "", password: "", firstName: "", lastName: "", phone: "", role: "TEACHER", isActive: true, avatar: "", department: "" };
 
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
+  const [form, setForm] = useState(EMPTY);
+  const [touched, setTouched] = useState(false);
 
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-    firstName: "",
-    lastName: "",
-    phone: "",
-    role: "TEACHER",
-    isActive: true,
-    avatar: "",
-  });
+  // Email from the department
+  const [deptOpen, setDeptOpen] = useState(false);
+  const [dept, setDept] = useState("");
+  const [customDept, setCustomDept] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [editEmail, setEditEmail] = useState(false);
 
-  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
+  // Shown once after creating a user
+  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(null);
+
+  // Search waits for typing to pause
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQuery(search.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
         page: page.toString(),
-        limit: "10",
-        ...(search && { search }),
+        limit: "12",
+        ...(query && { search: query }),
         ...(roleFilter && { role: roleFilter }),
         ...(statusFilter && { status: statusFilter }),
       });
-
       const res = await fetch(`/api/users?${params}`);
       const data = await res.json();
-
       if (res.ok) {
         setUsers(data.data || []);
         setTotalPages(data.pagination?.totalPages || 1);
-      } else {
-        toast.error(data.error || "Failed to fetch users");
-      }
-    } catch (error) {
-      toast.error("Failed to fetch users");
+        setTotal(data.pagination?.total ?? (data.data || []).length);
+      } else toast.error(data.error || "Could not load users");
+    } catch {
+      toast.error("Could not load users");
     } finally {
       setLoading(false);
     }
-  }, [page, search, roleFilter, statusFilter]);
+  }, [page, query, roleFilter, statusFilter]);
 
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
 
-  const handleOpenDialog = (user?: User) => {
+  const stats = useMemo(
+    () => ({
+      active: users.filter((u) => u.isActive).length,
+      admins: users.filter((u) => u.role === "ADMIN" || u.role === "SUPER_ADMIN").length,
+      never: users.filter((u) => !u.lastLogin).length,
+    }),
+    [users]
+  );
+
+  const openDialog = (user?: User) => {
+    setTouched(false);
+    setShowPassword(false);
+    setEditEmail(false);
     if (user) {
       const { firstName, lastName } = parseUserName(user.name);
       setSelectedUser(user);
-      setFormData({
-        email: user.email,
-        password: "",
-        firstName,
-        lastName,
-        phone: user.phone || "",
-        role: user.role,
-        isActive: user.isActive,
-        avatar: user.avatar || "",
-      });
+      setForm({ ...EMPTY, email: user.email, firstName, lastName, phone: user.phone || "", role: user.role, isActive: user.isActive, avatar: user.avatar || "" });
     } else {
       setSelectedUser(null);
-      setFormData({
-        email: "",
-        password: "",
-        firstName: "",
-        lastName: "",
-        phone: "",
-        role: "",
-        isActive: true,
-        avatar: "",
-      });
+      setForm(EMPTY);
     }
     setDialogOpen(true);
   };
 
+  const nameReady = form.firstName.trim().length > 0 && form.lastName.trim().length > 0;
+
+  const generateEmail = async () => {
+    const department = dept === "__other" ? customDept.trim() : dept;
+    if (!department) return;
+    setGenerating(true);
+    try {
+      const qs = new URLSearchParams({ first: form.firstName, last: form.lastName, department, ...(selectedUser ? { except: selectedUser.id } : {}) });
+      const res = await fetch(`/api/users/generate-email?${qs}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not make the email");
+      setForm((f) => ({ ...f, email: data.email, department }));
+      setDeptOpen(false);
+      setEditEmail(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const errors = {
+    firstName: !form.firstName.trim() ? "Enter the first name" : form.firstName.length > 40 ? "Too long" : "",
+    lastName: !form.lastName.trim() ? "Enter the last name" : form.lastName.length > 40 ? "Too long" : "",
+    email: !form.email ? "Generate the sign-in email" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? "Not a valid email" : "",
+    password: !selectedUser && !form.password ? "Set a password" : form.password && form.password.length < 8 ? "At least 8 characters" : "",
+    phone: form.phone && !/^[0-9+\-\s()]{7,20}$/.test(form.phone) ? "Digits only, e.g. 0300 1234567" : "",
+  };
+  const valid = !Object.values(errors).some(Boolean);
+
   const handleSave = async () => {
-    if (!formData.email || !formData.firstName || !formData.lastName) {
-      toast.error("Please fill all required fields");
-      return;
-    }
-
-    if (!selectedUser && !formData.password) {
-      toast.error("Password is required for new users");
-      return;
-    }
-
+    setTouched(true);
+    if (!valid) return;
     setSaving(true);
     try {
       const url = selectedUser ? `/api/users/${selectedUser.id}` : "/api/users";
-      const method = selectedUser ? "PUT" : "POST";
-
-      const body = { ...formData };
-      if (selectedUser && !formData.password) {
-        delete (body as Record<string, unknown>).password;
-      }
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
+      const { department: _d, ...rest } = form;
+      const body: Record<string, unknown> = { ...rest, firstName: form.firstName.trim(), lastName: form.lastName.trim(), phone: form.phone.trim() };
+      if (selectedUser && !form.password) delete body.password;
+      const res = await fetch(url, { method: selectedUser ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
-
-      if (res.ok) {
-        toast.success(
-          selectedUser
-            ? "User updated successfully"
-            : "User created successfully"
-        );
-        setDialogOpen(false);
-        setSelectedUser(null);
-        fetchUsers();
-      } else {
-        toast.error(data.error || "Failed to save user");
-      }
-    } catch (error) {
-      toast.error("Failed to save user");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleOpenPermissionsDialog = async (user: User) => {
-    setSelectedUser(user);
-    try {
-      const res = await fetch(`/api/users/${user.id}/permissions`);
-      const data = await res.json();
-      if (res.ok) {
-        setSelectedPermissions(data.permissions || []);
-      }
-    } catch (error) {
-      console.error("Failed to fetch permissions");
-    }
-    setPermissionsDialogOpen(true);
-  };
-
-  const handleSavePermissions = async () => {
-    if (!selectedUser) return;
-
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/users/${selectedUser.id}/permissions`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ permissions: selectedPermissions }),
-      });
-
-      if (res.ok) {
-        toast.success("Permissions updated successfully");
-        setPermissionsDialogOpen(false);
-        fetchUsers();
-      } else {
-        const data = await res.json();
-        toast.error(data.error || "Failed to update permissions");
-      }
-    } catch (error) {
-      toast.error("Failed to update permissions");
+      if (!res.ok) throw new Error(data.error || "Could not save the user");
+      setDialogOpen(false);
+      if (!selectedUser) setCreated({ name: `${form.firstName} ${form.lastName}`.trim(), email: form.email, password: form.password });
+      else toast.success(`${form.firstName} is updated`);
+      setSelectedUser(null);
+      fetchUsers();
+    } catch (e) {
+      toast.error((e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -358,619 +256,589 @@ export default function UsersPage() {
 
   const handleDelete = async () => {
     if (!selectedUser) return;
-
     setSaving(true);
     try {
-      const res = await fetch(`/api/users/${selectedUser.id}`, {
-        method: "DELETE",
-      });
-
-      if (res.ok) {
-        toast.success("User deleted successfully");
-        setDeleteDialogOpen(false);
-        setSelectedUser(null);
-        fetchUsers();
-      } else {
-        const data = await res.json();
-        toast.error(data.error || "Failed to delete user");
-      }
-    } catch (error) {
-      toast.error("Failed to delete user");
+      const res = await fetch(`/api/users/${selectedUser.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json()).error || "Could not delete the user");
+      toast.success(`${selectedUser.name} is deleted`);
+      setDeleteOpen(false);
+      setSelectedUser(null);
+      fetchUsers();
+    } catch (e) {
+      toast.error((e as Error).message);
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleCategory = (category: string) => {
-    setExpandedCategories((prev) =>
-      prev.includes(category)
-        ? prev.filter((c) => c !== category)
-        : [...prev, category]
-    );
-  };
-
-  const togglePermission = (permission: string) => {
-    setSelectedPermissions((prev) =>
-      prev.includes(permission)
-        ? prev.filter((p) => p !== permission)
-        : [...prev, permission]
-    );
-  };
-
-  const toggleCategoryPermissions = (permissions: string[]) => {
-    const allSelected = permissions.every((p) =>
-      selectedPermissions.includes(p)
-    );
-    if (allSelected) {
-      setSelectedPermissions((prev) =>
-        prev.filter((p) => !permissions.includes(p))
-      );
-    } else {
-      setSelectedPermissions((prev) => [
-        ...prev,
-        ...permissions.filter((p) => !prev.includes(p)),
-      ]);
-    }
-  };
-
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case "ADMIN":
-        return "error";
-      case "TEACHER":
-        return "primary";
-      case "ACCOUNTANT":
-        return "success";
-      case "RECEPTIONIST":
-        return "info";
-      default:
-        return "default";
-    }
-  };
+  const show = (k: keyof typeof errors) => (touched ? errors[k] : "") || undefined;
 
   return (
     <MainLayout>
-      <Box sx={{ p: 3 }}>
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
         <PageHeader
           icon={<UsersIcon />}
           title="Users"
-          subtitle="Staff who can sign in, their roles and what each may do"
+          subtitle="Staff who sign in to the school app, their roles and what each may do"
+          stats={[
+            { label: "Users", value: total, icon: <UsersIcon /> },
+            { label: "Active on this page", value: stats.active, icon: <CheckCircle />, color: "#86efac" },
+            { label: "Admins", value: stats.admins, icon: <AdminPanelSettings />, color: "#fca5a5" },
+            { label: "Never signed in", value: stats.never, icon: <PersonOff />, color: "#fde68a" },
+          ]}
+          loading={loading && !users.length}
           actions={
-            <Button variant="contained" startIcon={<Add />} onClick={() => handleOpenDialog()}>
-              Add User
+            <Button variant="contained" startIcon={<Add />} onClick={() => openDialog()}>
+              Add user
             </Button>
           }
         />
 
-        {/* Filters */}
-        <Paper sx={{ p: 2, mb: 3 }}>
-          <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                fullWidth
+        {/* Search and filters */}
+        <Paper sx={{ p: 1.5, mb: 2, borderRadius: "18px", display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>
+          <TextField
+            size="small"
+            placeholder="Search name or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ flex: "1 1 260px", maxWidth: 420 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: search ? (
+                <InputAdornment position="end">
+                  <IconButton size="small" onClick={() => setSearch("")}>
+                    <Close fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ) : undefined,
+            }}
+          />
+          <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+            {[{ value: "", label: "All roles" }, ...ROLES.filter((r) => r.value)].map((r) => (
+              <Chip
+                key={r.value || "all"}
+                label={r.label}
+                onClick={() => {
+                  setRoleFilter(r.value);
+                  setPage(1);
+                }}
+                variant={roleFilter === r.value ? "filled" : "outlined"}
+                color={roleFilter === r.value ? "primary" : "default"}
+                sx={{ fontWeight: 700 }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ display: "flex", gap: 0.75 }}>
+            {[
+              ["", "Any status"],
+              ["active", "Active"],
+              ["inactive", "Inactive"],
+            ].map(([v, l]) => (
+              <Chip
+                key={l}
                 size="small"
-                placeholder="Search by name or email..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                label={l}
+                onClick={() => {
+                  setStatusFilter(v);
+                  setPage(1);
+                }}
+                variant={statusFilter === v ? "filled" : "outlined"}
+                sx={{ fontWeight: 700 }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ flex: 1 }} />
+          <Tooltip title="Refresh">
+            <IconButton onClick={fetchUsers}>
+              <Refresh />
+            </IconButton>
+          </Tooltip>
+        </Paper>
+
+        {/* Users */}
+        <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
+          <Box sx={{ display: { xs: "none", md: "grid" }, gridTemplateColumns: "minmax(220px,1.4fr) minmax(220px,1.6fr) 140px 130px 120px 128px", px: 2.5, py: 1.25, bgcolor: "rgba(13,42,92,0.04)" }}>
+            {["User", "Sign-in email", "Role", "Permissions", "Last signed in", ""].map((h) => (
+              <Typography key={h} sx={{ fontSize: 11.5, fontWeight: 800, letterSpacing: "0.06em", color: "text.secondary", textTransform: "uppercase" }}>
+                {h}
+              </Typography>
+            ))}
+          </Box>
+          {loading ? (
+            [0, 1, 2, 3].map((i) => (
+              <Box key={i} sx={{ display: "flex", gap: 2, alignItems: "center", px: 2.5, py: 1.75, borderTop: i ? "1px solid rgba(13,42,92,0.06)" : 0 }}>
+                <Skeleton variant="circular" width={40} height={40} />
+                <Box sx={{ flex: 1 }}>
+                  <Skeleton width="30%" />
+                  <Skeleton width="50%" />
+                </Box>
+              </Box>
+            ))
+          ) : users.length === 0 ? (
+            <Box sx={{ textAlign: "center", py: 7 }}>
+              <UsersIcon sx={{ fontSize: 48, color: "#cbd5e1" }} />
+              <Typography fontWeight={800}>No users found</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {query || roleFilter || statusFilter ? "Try another search or filter." : "Add the first staff member who should sign in."}
+              </Typography>
+            </Box>
+          ) : (
+            users.map((u, i) => {
+              const r = roleMeta(u.role);
+              return (
+                <Box
+                  key={u.id}
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "1fr auto", md: "minmax(220px,1.4fr) minmax(220px,1.6fr) 140px 130px 120px 128px" },
+                    gap: { xs: 1, md: 0 },
+                    alignItems: "center",
+                    px: 2.5,
+                    py: 1.5,
+                    borderTop: i ? "1px solid rgba(13,42,92,0.06)" : 0,
+                    opacity: u.isActive ? 1 : 0.6,
+                    transition: "background .15s",
+                    "&:hover": { bgcolor: "rgba(26,79,176,0.03)" },
+                  }}
+                >
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+                    <UserAvatar src={u.avatar} name={u.name} size="sm" showBadge badgeColor={u.isActive ? "success" : "default"} />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography fontWeight={800} noWrap title={u.name}>
+                        {u.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap component="div">
+                        {u.isActive ? (u.phone ?? "Active") : "Inactive: cannot sign in"}
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 0.5, minWidth: 0, pr: 2 }}>
+                    <Tooltip title={u.email}>
+                      <Typography noWrap sx={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5, color: "#334155", minWidth: 0 }}>
+                        {u.email}
+                      </Typography>
+                    </Tooltip>
+                    <IconButton size="small" onClick={() => copy(u.email, "Email")} sx={{ opacity: 0.6 }}>
+                      <CopyIcon sx={{ fontSize: 15 }} />
+                    </IconButton>
+                  </Box>
+                  <Box sx={{ display: { xs: "none", md: "block" } }}>
+                    <Chip
+                      size="small"
+                      icon={<Box sx={{ display: "flex", color: `${r.color} !important`, "& svg": { fontSize: 16 } }}>{r.icon}</Box>}
+                      label={r.label}
+                      sx={{ fontWeight: 800, bgcolor: `${r.color}14`, color: r.color }}
+                    />
+                  </Box>
+                  <Box sx={{ display: { xs: "none", md: "block" } }}>
+                    <Chip
+                      size="small"
+                      icon={<Security sx={{ fontSize: 15 }} />}
+                      label={u.permissions?.length ? `${u.permissions.length} custom` : "From role"}
+                      variant="outlined"
+                      onClick={() => router.push(`/users/${u.id}/permissions`)}
+                      sx={{ fontWeight: 700 }}
+                    />
+                  </Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", md: "block" } }}>
+                    {ago(u.lastLogin)}
+                  </Typography>
+                  <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25 }}>
+                    <Tooltip title="Permissions">
+                      <IconButton size="small" onClick={() => router.push(`/users/${u.id}/permissions`)}>
+                        <Security fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Edit">
+                      <IconButton size="small" onClick={() => openDialog(u)}>
+                        <Edit fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Delete">
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setDeleteOpen(true);
+                        }}
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                </Box>
+              );
+            })
+          )}
+        </Paper>
+
+        {totalPages > 1 && (
+          <Box sx={{ display: "flex", justifyContent: "center", mt: 2.5 }}>
+            <Pagination count={totalPages} page={page} onChange={(_, p) => setPage(p)} color="primary" shape="rounded" />
+          </Box>
+        )}
+
+        {/* Add / edit */}
+        <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: "24px", overflow: "hidden" } }}>
+          <Box sx={{ px: 3, pt: 3, pb: 2.5, color: "#fff", background: "linear-gradient(120deg, var(--hero-from), var(--hero-mid) 60%, var(--hero-to))", position: "relative" }}>
+            <IconButton onClick={() => setDialogOpen(false)} sx={{ position: "absolute", top: 12, right: 12, color: "rgba(255,255,255,0.85)" }}>
+              <Close />
+            </IconButton>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              {/* Its own caption does not fit the banner: the line on the right says it instead */}
+              <Box sx={{ flexShrink: 0, "& > * > .MuiTypography-caption, & .MuiTypography-caption": { display: "none" } }}>
+                <ImageUpload value={form.avatar} onChange={(url) => setForm({ ...form, avatar: url || "" })} type="user" name={`${form.firstName} ${form.lastName}`.trim() || undefined} size={76} />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", opacity: 0.75 }}>{selectedUser ? "EDIT USER" : "NEW USER"}</Typography>
+                <Typography sx={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2, wordBreak: "break-word" }}>
+                  {`${form.firstName} ${form.lastName}`.trim() || "Who is this?"}
+                </Typography>
+                <Typography sx={{ fontSize: 13, opacity: 0.8 }}>Click the photo to add one</Typography>
+              </Box>
+            </Box>
+          </Box>
+
+          <DialogContent sx={{ px: 3, py: 2.5 }}>
+            <SectionLabel icon={<BadgeIcon fontSize="small" />} text="Name" />
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, mb: 2.5 }}>
+              <TextField
+                label="First name"
+                value={form.firstName}
+                onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                inputProps={{ maxLength: 40 }}
+                error={!!show("firstName")}
+                helperText={show("firstName")}
+                autoFocus={!selectedUser}
+                fullWidth
+              />
+              <TextField
+                label="Last name"
+                value={form.lastName}
+                onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                inputProps={{ maxLength: 40 }}
+                error={!!show("lastName")}
+                helperText={show("lastName")}
+                fullWidth
+              />
+            </Box>
+
+            <SectionLabel icon={<LoginIcon fontSize="small" />} text="Signing in" />
+            {/* The email: generated from name and department */}
+            {form.email && !editEmail ? (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 1.5, mb: 2, borderRadius: "14px", border: "1.5px solid rgba(26,79,176,0.25)", bgcolor: "rgba(26,79,176,0.04)" }}>
+                <Box sx={{ width: 36, height: 36, borderRadius: "11px", display: "grid", placeItems: "center", bgcolor: "rgba(26,79,176,0.1)", color: "var(--hero-mid)", flexShrink: 0 }}>
+                  <Apartment fontSize="small" />
+                </Box>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                    Sign-in email{form.department ? ` · ${form.department}` : ""}
+                  </Typography>
+                  <Typography sx={{ fontFamily: "ui-monospace, monospace", fontSize: 13.5, fontWeight: 700, wordBreak: "break-all", lineHeight: 1.35 }}>{form.email}</Typography>
+                </Box>
+                <Tooltip title="Copy">
+                  <IconButton size="small" onClick={() => copy(form.email, "Email")}>
+                    <CopyIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                <Button size="small" onClick={() => setDeptOpen(true)} disabled={!nameReady} sx={{ fontWeight: 700, flexShrink: 0 }}>
+                  Change
+                </Button>
+              </Box>
+            ) : editEmail ? (
+              <TextField
+                label="Sign-in email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value.trim() })}
+                fullWidth
+                sx={{ mb: 2 }}
+                error={!!show("email")}
+                helperText={show("email") ?? "Typed by hand. Better: generate it from the department."}
                 InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Button size="small" onClick={() => setEditEmail(false)}>
+                        Done
+                      </Button>
                     </InputAdornment>
                   ),
                 }}
               />
-            </Grid>
-            <Grid size={{ xs: 6, md: 2 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Role</InputLabel>
-                <Select
-                  value={roleFilter}
-                  label="Role"
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                >
-                  <MenuItem value="">All Roles</MenuItem>
-                  {ROLES.map((role) => (
-                    <MenuItem key={role} value={role}>
-                      {role}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 6, md: 2 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Status</InputLabel>
-                <Select
-                  value={statusFilter}
-                  label="Status"
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <MenuItem value="">All Status</MenuItem>
-                  <MenuItem value="active">Active</MenuItem>
-                  <MenuItem value="inactive">Inactive</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Box sx={{ display: "flex", gap: 1 }}>
+            ) : (
+              <Box sx={{ mb: 2 }}>
                 <Button
+                  fullWidth
                   variant="outlined"
-                  startIcon={<FilterList />}
-                  onClick={() => {
-                    setSearch("");
-                    setRoleFilter("");
-                    setStatusFilter("");
-                  }}
+                  startIcon={<GenerateIcon />}
+                  onClick={() => setDeptOpen(true)}
+                  disabled={!nameReady}
+                  sx={{ py: 1.5, borderRadius: "14px", borderStyle: "dashed", borderWidth: 1.5, fontWeight: 800, justifyContent: "flex-start", "&:hover": { borderStyle: "dashed", borderWidth: 1.5 } }}
                 >
-                  Clear
+                  Generate the sign-in email
                 </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<Refresh />}
-                  onClick={fetchUsers}
-                >
-                  Refresh
-                </Button>
+                <Typography variant="caption" color={show("email") ? "error" : "text.secondary"} component="div" sx={{ mt: 0.75, ml: 0.5 }}>
+                  {!nameReady ? "Enter the name first; the email is made from the name and the department." : (show("email") ?? "Made from the name and the department, so no one types it wrong.")}
+                </Typography>
               </Box>
-            </Grid>
-          </Grid>
-        </Paper>
+            )}
 
-        {/* Users Table */}
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress />
-          </Box>
-        ) : users.length === 0 ? (
-          <Paper sx={{ p: 4, textAlign: "center" }}>
-            <Typography color="text.secondary">No users found</Typography>
-          </Paper>
-        ) : (
-          <TableContainer component={Paper}>
-            <Table>
-              <TableHead>
-                <TableRow sx={{ bgcolor: "grey.100" }}>
-                  <TableCell>User</TableCell>
-                  <TableCell>Email</TableCell>
-                  <TableCell>Role</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Permissions</TableCell>
-                  <TableCell>Last Login</TableCell>
-                  <TableCell align="center">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {users.map((user) => (
-                  <TableRow key={user.id} hover>
-                    <TableCell>
-                      <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1.5 }}
-                      >
-                        <UserAvatar
-                          src={user.avatar}
-                          name={user.name}
-                          size="sm"
-                          showBadge
-                          badgeColor={user.isActive ? "success" : "default"}
-                        />
-                        <Box>
-                          <Typography variant="body2" fontWeight="medium">
-                            {user.name}
-                          </Typography>
-                          {user.phone && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              {user.phone}
-                            </Typography>
-                          )}
-                        </Box>
-                      </Box>
-                    </TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>
-                      <Chip
-                        label={user.role}
-                        size="small"
-                        color={
-                          getRoleColor(user.role) as
-                            | "error"
-                            | "primary"
-                            | "success"
-                            | "info"
-                            | "default"
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={user.isActive ? "Active" : "Inactive"}
-                        size="small"
-                        color={user.isActive ? "success" : "default"}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Tooltip title="Click to manage permissions">
-                        <Chip
-                          icon={<Security />}
-                          label={
-                            user.permissions?.length
-                              ? `${user.permissions.length} permissions`
-                              : "No permissions"
-                          }
-                          size="small"
-                          color={
-                            user.permissions?.length ? "primary" : "warning"
-                          }
-                          variant={
-                            user.permissions?.length ? "filled" : "outlined"
-                          }
-                          onClick={() =>
-                            router.push(`/users/${user.id}/permissions`)
-                          }
-                          sx={{ cursor: "pointer" }}
-                        />
-                      </Tooltip>
-                    </TableCell>
-                    <TableCell>
-                      {user.lastLogin ? formatDate(user.lastLogin) : "Never"}
-                    </TableCell>
-                    <TableCell align="center">
-                      <Box
-                        sx={{
-                          display: "flex",
-                          justifyContent: "center",
-                          gap: 0.5,
+            <TextField
+              label={selectedUser ? "New password (leave empty to keep the current one)" : "Password"}
+              type={showPassword ? "text" : "password"}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              fullWidth
+              error={!!show("password")}
+              helperText={show("password") ?? "At least 8 characters. Make one and pass it on; they can change it later."}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Tooltip title="Make a strong password">
+                      <IconButton
+                        onClick={() => {
+                          setForm({ ...form, password: makePassword() });
+                          setShowPassword(true);
                         }}
                       >
-                        <Tooltip title="Manage Permissions">
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            onClick={() =>
-                              router.push(`/users/${user.id}/permissions`)
-                            }
-                          >
-                            <Security />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Edit">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleOpenDialog(user)}
-                          >
-                            <Edit />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Delete">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => {
-                              setSelectedUser(user);
-                              setDeleteDialogOpen(true);
-                            }}
-                          >
-                            <Delete />
-                          </IconButton>
-                        </Tooltip>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <Box
-            sx={{ display: "flex", justifyContent: "center", mt: 3, gap: 1 }}
-          >
-            <Button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </Button>
-            <Box sx={{ display: "flex", alignItems: "center", px: 2 }}>
-              Page {page} of {totalPages}
-            </Box>
-            <Button
-              disabled={page === totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </Box>
-        )}
-
-        {/* Add/Edit Dialog */}
-        <Dialog
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>
-            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-              {selectedUser ? "Edit User" : "Add New User"}
-              <IconButton onClick={() => setDialogOpen(false)}>
-                <Close />
-              </IconButton>
-            </Box>
-          </DialogTitle>
-          <DialogContent dividers>
-            <Grid container spacing={2} sx={{ mt: 1 }}>
-              {/* Avatar Upload */}
-              <Grid size={{ xs: 12 }}>
-                <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
-                  <ImageUpload
-                    value={formData.avatar}
-                    onChange={(url) =>
-                      setFormData({ ...formData, avatar: url || "" })
-                    }
-                    type="user"
-                    name={
-                      `${formData.firstName} ${formData.lastName}`.trim() ||
-                      undefined
-                    }
-                    size={100}
-                  />
-                </Box>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
-                  label="First Name"
-                  value={formData.firstName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, firstName: e.target.value })
-                  }
-                  required
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
-                  label="Last Name"
-                  value={formData.lastName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, lastName: e.target.value })
-                  }
-                  required
-                />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <TextField
-                  fullWidth
-                  label="Email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  required
-                />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <TextField
-                  fullWidth
-                  label={
-                    selectedUser
-                      ? "New Password (leave blank to keep current)"
-                      : "Password"
-                  }
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  required={!selectedUser}
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          onClick={() => setShowPassword(!showPassword)}
-                          edge="end"
-                        >
-                          {showPassword ? <VisibilityOff /> : <Visibility />}
+                        <KeyIcon />
+                      </IconButton>
+                    </Tooltip>
+                    {form.password ? (
+                      <Tooltip title="Copy">
+                        <IconButton onClick={() => copy(form.password, "Password")}>
+                          <CopyIcon fontSize="small" />
                         </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
-                  label="Phone"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <FormControl fullWidth>
-                  <InputLabel>Role (Optional)</InputLabel>
-                  <Select
-                    value={formData.role}
-                    label="Role (Optional)"
-                    onChange={(e) =>
-                      setFormData({ ...formData, role: e.target.value })
-                    }
-                  >
-                    <MenuItem value="">
-                      <em>No Role - Custom Permissions</em>
-                    </MenuItem>
-                    {ROLES.map((role) => (
-                      <MenuItem key={role} value={role}>
-                        {role}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={formData.isActive}
-                      onChange={(e) =>
-                        setFormData({ ...formData, isActive: e.target.checked })
-                      }
-                    />
-                  }
-                  label="Active"
-                />
-              </Grid>
-            </Grid>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button variant="contained" onClick={handleSave} disabled={saving}>
-              {saving ? <CircularProgress size={24} /> : "Save"}
-            </Button>
-          </DialogActions>
-        </Dialog>
+                      </Tooltip>
+                    ) : null}
+                    <IconButton onClick={() => setShowPassword(!showPassword)} edge="end">
+                      {showPassword ? <VisibilityOff /> : <Visibility />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ mb: 2.5 }}
+            />
 
-        {/* Permissions Dialog */}
-        <Dialog
-          open={permissionsDialogOpen}
-          onClose={() => setPermissionsDialogOpen(false)}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>
-            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-              <Box>
-                Manage Permissions
-                {selectedUser && (
-                  <Typography variant="body2" color="text.secondary">
-                    {selectedUser.name} ({selectedUser.role})
-                  </Typography>
-                )}
-              </Box>
-              <IconButton onClick={() => setPermissionsDialogOpen(false)}>
-                <Close />
-              </IconButton>
-            </Box>
-          </DialogTitle>
-          <DialogContent dividers sx={{ maxHeight: 400 }}>
-            <List>
-              {ALL_PERMISSIONS.map((category) => {
-                const isExpanded = expandedCategories.includes(
-                  category.category
-                );
-                const selectedCount = category.permissions.filter((p) =>
-                  selectedPermissions.includes(p)
-                ).length;
-                const allSelected =
-                  selectedCount === category.permissions.length;
-
+            <SectionLabel icon={<Security fontSize="small" />} text="Role" />
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1, mb: 2.5 }}>
+              {ROLES.map((r) => {
+                const on = form.role === r.value;
                 return (
-                  <Box key={category.category}>
-                    <ListItem
-                      onClick={() => toggleCategory(category.category)}
-                      sx={{
-                        cursor: "pointer",
-                        bgcolor: "grey.50",
-                        "&:hover": { bgcolor: "grey.100" },
-                      }}
-                    >
-                      <ListItemIcon sx={{ minWidth: 36 }}>
-                        <Checkbox
-                          checked={allSelected}
-                          indeterminate={selectedCount > 0 && !allSelected}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleCategoryPermissions(category.permissions);
-                          }}
-                        />
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={category.category}
-                        secondary={`${selectedCount}/${category.permissions.length} selected`}
-                      />
-                      {isExpanded ? <ExpandLess /> : <ExpandMore />}
-                    </ListItem>
-                    <Collapse in={isExpanded}>
-                      <List disablePadding>
-                        {category.permissions.map((permission) => (
-                          <ListItem
-                            key={permission}
-                            sx={{ pl: 4 }}
-                            onClick={() => togglePermission(permission)}
-                            dense
-                          >
-                            <ListItemIcon sx={{ minWidth: 36 }}>
-                              <Checkbox
-                                checked={selectedPermissions.includes(
-                                  permission
-                                )}
-                                size="small"
-                              />
-                            </ListItemIcon>
-                            <ListItemText
-                              primary={permission}
-                              primaryTypographyProps={{ variant: "body2" }}
-                            />
-                          </ListItem>
-                        ))}
-                      </List>
-                    </Collapse>
-                    <Divider />
+                  <Box
+                    key={r.value || "custom"}
+                    onClick={() => setForm({ ...form, role: r.value })}
+                    sx={{
+                      display: "flex",
+                      gap: 1.25,
+                      alignItems: "center",
+                      p: 1.25,
+                      borderRadius: "14px",
+                      cursor: "pointer",
+                      border: "1.5px solid",
+                      borderColor: on ? r.color : "rgba(13,42,92,0.1)",
+                      bgcolor: on ? `${r.color}0d` : "transparent",
+                      transition: "all .15s",
+                      "&:hover": { borderColor: r.color },
+                    }}
+                  >
+                    <Box sx={{ width: 34, height: 34, borderRadius: "10px", display: "grid", placeItems: "center", color: on ? "#fff" : r.color, bgcolor: on ? r.color : `${r.color}14`, flexShrink: 0, "& svg": { fontSize: 19 } }}>{r.icon}</Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography fontWeight={800} fontSize={14}>
+                        {r.label}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.3 }}>
+                        {r.detail}
+                      </Typography>
+                    </Box>
                   </Box>
                 );
               })}
-            </List>
-          </DialogContent>
-          <DialogActions>
-            <Box sx={{ flex: 1, pl: 2 }}>
-              <Typography variant="body2" color="text.secondary">
-                {selectedPermissions.length} permissions selected
-              </Typography>
             </Box>
-            <Button onClick={() => setPermissionsDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="contained"
-              onClick={handleSavePermissions}
-              disabled={saving}
-            >
-              {saving ? <CircularProgress size={24} /> : "Save Permissions"}
+
+            <SectionLabel icon={<PhoneIcon fontSize="small" />} text="More" />
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr auto" }, gap: 2, alignItems: "center" }}>
+              <TextField
+                label="Phone (optional)"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="0300 1234567"
+                inputProps={{ maxLength: 20, inputMode: "tel" }}
+                error={!!show("phone")}
+                helperText={show("phone")}
+                fullWidth
+              />
+              <Box
+                onClick={() => setForm({ ...form, isActive: !form.isActive })}
+                sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 0.75, borderRadius: "14px", border: "1px solid rgba(13,42,92,0.1)", cursor: "pointer" }}
+              >
+                <Switch checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} onClick={(e) => e.stopPropagation()} />
+                <Box>
+                  <Typography fontWeight={800} fontSize={14}>
+                    {form.isActive ? "Active" : "Inactive"}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {form.isActive ? "Can sign in" : "Cannot sign in"}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+            {touched && !valid && (
+              <Alert severity="warning" sx={{ mt: 2, borderRadius: "12px" }}>
+                Some details are missing; they are marked in red above.
+              </Alert>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, borderTop: "1px solid rgba(13,42,92,0.08)" }}>
+            {form.email && !editEmail && (
+              <Button size="small" onClick={() => setEditEmail(true)} sx={{ mr: "auto", color: "text.secondary" }}>
+                Type the email instead
+              </Button>
+            )}
+            <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button variant="contained" onClick={handleSave} disabled={saving} sx={{ minWidth: 120, borderRadius: "12px", fontWeight: 800 }}>
+              {saving ? <CircularProgress size={22} color="inherit" /> : selectedUser ? "Save changes" : "Create user"}
             </Button>
           </DialogActions>
         </Dialog>
 
-        {/* Delete Dialog */}
-        <Dialog
-          open={deleteDialogOpen}
-          onClose={() => setDeleteDialogOpen(false)}
-        >
-          <DialogTitle>Confirm Delete</DialogTitle>
-          <DialogContent>
-            <Typography>
-              Are you sure you want to delete user{" "}
-              <strong>{selectedUser?.name}</strong>? This action cannot be
-              undone.
+        {/* Department, for the email */}
+        <Dialog open={deptOpen} onClose={() => setDeptOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: "22px" } }}>
+          <Box sx={{ p: 3, pb: 1 }}>
+            <Typography sx={{ fontSize: 20, fontWeight: 900 }}>Which department?</Typography>
+            <Typography variant="body2" color="text.secondary">
+              The email shows where {form.firstName || "they"} work{form.firstName ? "s" : ""}.
             </Typography>
+          </Box>
+          <DialogContent sx={{ pt: 1 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
+              {[...DEPARTMENTS, { name: "__other", detail: "Type its name" }].map((d) => {
+                const on = dept === d.name;
+                return (
+                  <Box
+                    key={d.name}
+                    onClick={() => setDept(d.name)}
+                    sx={{ p: 1.25, borderRadius: "12px", cursor: "pointer", border: "1.5px solid", borderColor: on ? "var(--hero-mid)" : "rgba(13,42,92,0.1)", bgcolor: on ? "rgba(26,79,176,0.06)" : "transparent", transition: "all .15s" }}
+                  >
+                    <Typography fontWeight={800} fontSize={14}>
+                      {d.name === "__other" ? "Other" : d.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.25, display: "block" }}>
+                      {d.detail}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+            {dept === "__other" && (
+              <TextField fullWidth autoFocus size="small" label="Department" value={customDept} onChange={(e) => setCustomDept(e.target.value)} inputProps={{ maxLength: 30 }} sx={{ mt: 1.5 }} />
+            )}
+            {(dept && dept !== "__other") || customDept.trim() ? (
+              <Box sx={{ mt: 2, p: 1.5, borderRadius: "12px", bgcolor: "#f6f8fc" }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                  It will look like
+                </Typography>
+                <Typography sx={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5, wordBreak: "break-all" }}>
+                  {[form.firstName, form.lastName]
+                    .join(" ")
+                    .toLowerCase()
+                    .replace(/[^a-z0-9\s]/g, "")
+                    .trim()
+                    .split(/\s+/)
+                    .join(".")}
+                  @…user.at.
+                  {(dept === "__other" ? customDept : dept)
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, "")}
+                  .campusly.app
+                </Typography>
+              </Box>
+            ) : null}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button onClick={() => setDeptOpen(false)}>Cancel</Button>
             <Button
               variant="contained"
-              color="error"
-              onClick={handleDelete}
-              disabled={saving}
+              startIcon={generating ? <CircularProgress size={16} color="inherit" /> : <GenerateIcon />}
+              disabled={generating || !dept || (dept === "__other" && !customDept.trim())}
+              onClick={generateEmail}
+              sx={{ borderRadius: "12px", fontWeight: 800 }}
             >
-              {saving ? <CircularProgress size={24} /> : "Delete"}
+              Generate email
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* The new login, shown once */}
+        <Dialog open={!!created} onClose={() => setCreated(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: "22px" } }}>
+          <Box sx={{ p: 3, textAlign: "center" }}>
+            <Box sx={{ width: 56, height: 56, mx: "auto", borderRadius: "18px", display: "grid", placeItems: "center", bgcolor: "#dcfce7", color: "#15803d", mb: 1.5 }}>
+              <CheckCircle />
+            </Box>
+            <Typography sx={{ fontSize: 20, fontWeight: 900 }}>{created?.name} can sign in</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Give them these details. The password is not shown again.
+            </Typography>
+          </Box>
+          <DialogContent sx={{ pt: 0 }}>
+            {created &&
+              [
+                ["Email", created.email],
+                ["Password", created.password],
+              ].map(([k, v]) => (
+                <Box key={k} sx={{ display: "flex", alignItems: "center", gap: 1, p: 1.5, mb: 1, borderRadius: "12px", bgcolor: "#f6f8fc" }}>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                      {k}
+                    </Typography>
+                    <Typography sx={{ fontFamily: "ui-monospace, monospace", fontWeight: 700, fontSize: 13.5, wordBreak: "break-all" }}>{v}</Typography>
+                  </Box>
+                  <IconButton size="small" onClick={() => copy(v, k)}>
+                    <CopyIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              ))}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button onClick={() => created && copy(`Sign in to the school app\nEmail: ${created.email}\nPassword: ${created.password}`, "Login")} startIcon={<CopyIcon />}>
+              Copy both
+            </Button>
+            <Button variant="contained" onClick={() => setCreated(null)} sx={{ borderRadius: "12px", fontWeight: 800 }}>
+              Done
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Delete */}
+        <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: "22px" } }}>
+          <Box sx={{ p: 3 }}>
+            <Typography sx={{ fontSize: 20, fontWeight: 900 }}>Delete {selectedUser?.name}?</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              They can no longer sign in, and this cannot be undone. To stop them only for a while, edit them and switch them to Inactive instead.
+            </Typography>
+          </Box>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button variant="contained" color="error" onClick={handleDelete} disabled={saving} sx={{ borderRadius: "12px", fontWeight: 800 }}>
+              {saving ? <CircularProgress size={22} color="inherit" /> : "Delete"}
             </Button>
           </DialogActions>
         </Dialog>
       </Box>
     </MainLayout>
+  );
+}
+
+function SectionLabel({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 1.25, color: "text.secondary" }}>
+      {icon}
+      <Typography sx={{ fontSize: 11.5, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase" }}>{text}</Typography>
+    </Box>
   );
 }

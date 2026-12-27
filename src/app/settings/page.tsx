@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import SchoolLogoCard from "@/components/settings/SchoolLogoCard";
+import { SETTINGS_ITEMS, SettingsMenu, SettingsOverview, type SettingsSection } from "@/components/settings/SettingsNav";
 
 import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
@@ -409,6 +410,24 @@ export default function SettingsPage() {
 
   // Academic Year state
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
+
+  // One section at a time (?section=fees in the address, so the back button works)
+  const [section, setSectionState] = useState<SettingsSection | null>(null);
+  useEffect(() => {
+    const k = new URLSearchParams(window.location.search).get("section") as SettingsSection | null;
+    if (k && SETTINGS_ITEMS.some((i) => i.key === k)) setSectionState(k);
+    const onPop = () => setSectionState((new URLSearchParams(window.location.search).get("section") as SettingsSection | null) || null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openSection = (k: SettingsSection | null) => {
+    setSectionState(k);
+    const u = new URL(window.location.href);
+    if (k) u.searchParams.set("section", k);
+    else u.searchParams.delete("section");
+    window.history.pushState(null, "", u);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [loadingAcademicYears, setLoadingAcademicYears] = useState(true);
   const [academicYearDialogOpen, setAcademicYearDialogOpen] = useState(false);
   const [selectedAcademicYear, setSelectedAcademicYear] =
@@ -812,26 +831,42 @@ export default function SettingsPage() {
         />
 
 
-        <Alert
-          severity="success"
-          icon={<SchoolIcon />}
-          sx={{ mb: 3 }}
-          action={
-            <Button component={Link} color="inherit" size="small" href="/students/import">
-              Open import
-            </Button>
-          }
-        >
-          <strong>Bulk import students:</strong> download the Excel template, fill in your students (classes, fee plan,
-          previous balance) and upload it to add them all at once.
-        </Alert>
 
+
+        {section === null ? (
+          <SettingsOverview
+            onOpen={openSection}
+            summaries={{
+              school: schoolSettings.name || undefined,
+              fees: `Vouchers on day ${feeSettings.voucherGenerationDay}, due on day ${feeSettings.voucherDueDay}`,
+              attendance: `${attendanceSettings.workingDays.length} working days, ${attendanceSettings.schoolStartTime} to ${attendanceSettings.schoolEndTime}`,
+              timetable: `${timetableSettings.periodsPerDay} periods of ${timetableSettings.periodDuration} min`,
+              notifications: [notificationSettings.sendFeeReminders && "Fee reminders", notificationSettings.sendAttendanceAlerts && "Attendance alerts", notificationSettings.sendResultNotifications && "Results"].filter(Boolean).join(", ") || "All off",
+              sessions: academicYears.find((y) => y.isCurrent)?.name ? `Current: ${academicYears.find((y) => y.isCurrent)!.name}` : `${academicYears.length} sessions`,
+            }}
+          />
+        ) : (
+        <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", md: "240px 1fr" }, alignItems: "start" }}>
+          <SettingsMenu section={section} onOpen={openSection} onHome={() => openSection(null)} />
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2, color: "text.secondary", fontSize: 14 }}>
+              <Box component="span" onClick={() => openSection(null)} sx={{ cursor: "pointer", "&:hover": { color: "primary.main" } }}>
+                Settings
+              </Box>
+              <span>›</span>
+              <span>{SETTINGS_ITEMS.find((i) => i.key === section)?.group}</span>
+              <span>›</span>
+              <Box component="span" sx={{ color: "text.primary", fontWeight: 800 }}>
+                {SETTINGS_ITEMS.find((i) => i.key === section)?.title}
+              </Box>
+            </Box>
         <Grid container spacing={3}>
+          {section === "school" && ( <>
           <Grid size={{ xs: 12 }}>
             <SchoolLogoCard />
           </Grid>
           {/* School Information */}
-          <Grid size={{ xs: 12, lg: 6 }}>
+          <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
                 avatar={<SchoolIcon color="primary" />}
@@ -994,9 +1029,11 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Fee Settings */}
-          <Grid size={{ xs: 12, lg: 6 }}>
+          {section === "fees" && ( <>
+          <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
                 avatar={<PaymentIcon color="primary" />}
@@ -1113,9 +1150,11 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Attendance Settings */}
-          <Grid size={{ xs: 12, lg: 6 }}>
+          {section === "attendance" && ( <>
+          <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
                 avatar={<ScheduleIcon color="primary" />}
@@ -1212,8 +1251,10 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Timetable Settings */}
+          {section === "timetable" && ( <>
           <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
@@ -1534,9 +1575,11 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Notification Settings */}
-          <Grid size={{ xs: 12, lg: 6 }}>
+          {section === "notifications" && ( <>
+          <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
                 avatar={<NotificationsIcon color="primary" />}
@@ -1635,8 +1678,10 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Academic Sessions */}
+          {section === "sessions" && ( <>
           <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader
@@ -1771,8 +1816,25 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </Grid>
+          </>)}
 
           {/* Danger Zone */}
+          {section === "data" && ( <>
+          <Grid size={{ xs: 12 }}>
+        <Alert
+          severity="success"
+          icon={<SchoolIcon />}
+          sx={{ mb: 3 }}
+          action={
+            <Button component={Link} color="inherit" size="small" href="/students/import">
+              Open import
+            </Button>
+          }
+        >
+          <strong>Bulk import students:</strong> download the Excel template, fill in your students (classes, fee plan,
+          previous balance) and upload it to add them all at once.
+        </Alert>
+          </Grid>
           {(session?.user?.role === "ADMIN" ||
             session?.user?.role === "SUPER_ADMIN") && (
             <Grid size={{ xs: 12 }}>
@@ -1821,7 +1883,11 @@ export default function SettingsPage() {
               </Card>
             </Grid>
           )}
+          </>)}
         </Grid>
+          </Box>
+        </Box>
+        )}
 
         {/* Academic Year Dialog */}
         <LocalizationProvider dateAdapter={AdapterDateFns}>

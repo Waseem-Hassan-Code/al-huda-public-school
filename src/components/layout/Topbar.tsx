@@ -114,7 +114,6 @@ const SEGMENT_LABELS: Record<string, string> = {
   permissions: "Permissions",
   logs: "Transaction Logs",
   settings: "Settings",
-  "firebase-sync": "Firebase Sync",
   profile: "My Profile",
   certificates: "Certificates",
   import: "Bulk Import",

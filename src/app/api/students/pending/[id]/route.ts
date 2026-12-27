@@ -34,24 +34,6 @@ export async function PUT(
         },
       });
 
-      // Firebase Trigger for Real-Time Update
-      try {
-        // Send a ping to Firebase to notify the mobile app
-        const firebaseSyncUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/firebase-sync/notify`;
-        await fetch(firebaseSyncUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            event: "STUDENT_APPROVED",
-            studentId: student.id,
-            registrationNo: student.registrationNo,
-          }),
-        });
-      } catch (err) {
-        console.error("Firebase sync failed:", err);
-        // Do not fail the request if firebase sync fails
-      }
-
       return NextResponse.json({ message: "Student approved successfully", data: student });
     } else if (action === "REJECT") {
       // Hard delete or change status to REJECTED?

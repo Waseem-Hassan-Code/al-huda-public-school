@@ -15,6 +15,13 @@ import {
   updateDoc,
 } from "firebase/firestore";
 
+/**
+ * The old Firebase sync (for the first mobile app) is no longer used: the Campusly
+ * app and desktop app talk to the Campusly API. Set FIREBASE_SYNC=1 to send changes
+ * to Firebase again.
+ */
+const FIREBASE_SYNC = process.env.FIREBASE_SYNC === "1";
+
 // Firebase configuration
 const firebaseConfig = {
   apiKey:
@@ -387,6 +394,8 @@ export async function syncClassesToFirebase(
   const now = Timestamp.now();
 
   for (const cls of classes) {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return { success: 0, failed: 0 };
     try {
       const classRef = doc(db, COLLECTIONS.CLASSES, cls.id);
       const firebaseClass: FirebaseClass = {
@@ -420,6 +429,8 @@ export async function syncSubjectsToFirebase(
 
   const batchSize = 500;
   for (let i = 0; i < subjects.length; i += batchSize) {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return { success: 0, failed: 0 };
     const batch = writeBatch(db);
     const now = Timestamp.now();
     const chunk = subjects.slice(i, i + batchSize);
@@ -995,6 +1006,8 @@ export interface FirebaseUserIdentity {
 // ─────────────────────────────────────────────────────────────
 
 export async function upsertStudentInFirebase(student: any): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   const now = Timestamp.now();
   const ref = doc(db, COLLECTIONS.STUDENTS, student.id);
@@ -1038,6 +1051,8 @@ export async function setStudentMobileAccess(studentId: string, allowed: boolean
 }
 
 export async function upsertTeacherInFirebase(teacher: any): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   const now = Timestamp.now();
   const ref = doc(db, COLLECTIONS.TEACHERS, teacher.id);
@@ -1076,6 +1091,8 @@ export async function upsertTeacherInFirebase(teacher: any): Promise<void> {
 }
 
 export async function upsertExamInFirebase(exam: any): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   const now = Timestamp.now();
   const ref = doc(db, COLLECTIONS.EXAMS, exam.id);
@@ -1102,6 +1119,8 @@ export async function upsertExamInFirebase(exam: any): Promise<void> {
 }
 
 export async function deleteExamFromFirebase(id: string): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   await deleteDoc(doc(db, COLLECTIONS.EXAMS, id));
 }
@@ -1109,6 +1128,8 @@ export async function deleteExamFromFirebase(id: string): Promise<void> {
 export async function syncTimetableEntriesToFirebase(
   entries: any[]
 ): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   const now = Timestamp.now();
 
@@ -1133,6 +1154,8 @@ export async function syncTimetableEntriesToFirebase(
 }
 
 export async function deleteTimetableEntryFromFirebase(id: string): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   await deleteDoc(doc(db, COLLECTIONS.TIMETABLE, id));
 }
@@ -1156,6 +1179,8 @@ export async function syncStudentMarksToFirebase(
     examDate?: string | null;
   }[]
 ): Promise<void> {
+  // The Firebase sync is switched off: the Campusly app reads the school directly
+  if (!FIREBASE_SYNC) return;
   const db = getFirestoreDb();
   const now = Timestamp.now();
 

@@ -133,13 +133,20 @@ export async function POST(request: NextRequest) {
     // Get default permissions for role or use custom permissions
     const userPermissions = permissions || rolePermissions[role] || [];
 
+    // The username (the part before @) must be free too: john.doe at two departments
+    let username = String(email).split("@")[0];
+    for (let n = 2; await prisma.user.findUnique({ where: { username }, select: { id: true } }); n++) {
+      username = `${String(email).split("@")[0]}${n}`;
+    }
+
     const user = await prisma.user.create({
       data: {
         email,
-        username: email.split("@")[0],
+        username,
         password: hashedPassword,
         name: `${firstName} ${lastName}`.trim(),
-        role,
+        // No role chosen: custom permissions only (the default role)
+        role: role || undefined,
         avatar: avatar || null,
         phone: phone || null,
         isActive: true,
