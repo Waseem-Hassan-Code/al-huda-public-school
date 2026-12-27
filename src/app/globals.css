@@ -411,3 +411,13 @@ body {
 .MuiTableRow-root:hover {
   background-color: rgba(21, 101, 192, 0.04) !important;
 }
+
+/* Urdu (right to left): the layout is mirrored by the theme. English words, numbers,
+   phone numbers and dates inside it keep their own reading direction, so a sentence
+   ends with its full stop and +92 300... stays in order, while still lining up on
+   the right. Plain CSS on purpose: the right-to-left style engine would flip it. */
+html[dir="rtl"] body { text-align: right; }
+html[dir="rtl"] :is(div, p, span, td, th, li, label, h1, h2, h3, h4, h5, h6, .MuiTypography-root, .MuiChip-label, .MuiInputBase-input, .MuiMenuItem-root) {
+  unicode-bidi: plaintext;
+}
+html[dir="rtl"] :is(input, textarea)::placeholder { unicode-bidi: plaintext; }

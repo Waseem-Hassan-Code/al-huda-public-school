@@ -337,9 +337,9 @@ export default function Topbar() {
   };
 
   const handleLanguageChange = (lang: "en" | "ur") => {
+    // The theme provider applies it: direction, translations, remembered on this computer
     dispatch(setLanguage(lang));
     i18n.changeLanguage(lang);
-    document.dir = lang === "ur" ? "rtl" : "ltr";
   };
 
   const currentDrawerWidth = sidebarCollapsed

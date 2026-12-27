@@ -8,6 +8,12 @@ import {
 } from "@mui/material/styles";
 import { APP_THEMES, THEME_CHANGED, storedTheme, themeById, themeVars, type AppTheme } from "@/lib/app-themes";
 import CssBaseline from "@mui/material/CssBaseline";
+import createCache from "@emotion/cache";
+import { CacheProvider } from "@emotion/react";
+import rtlPlugin from "stylis-plugin-rtl";
+import i18n from "@/lib/i18n";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { setLanguage } from "@/store/uiSlice";
 import { EmotionRegistry } from "./EmotionRegistry";
 import ThermalPrintPatch from "@/components/print/ThermalPrintPatch";
 
@@ -26,8 +32,15 @@ const GLASS = {
   boxShadow: SOFT,
 } as const;
 
-function makeTheme(t: AppTheme) {
+// Urdu: the whole app reads right to left. MUI mirrors its components (the menu
+// moves to the right) and this style cache flips every margin, padding and
+// position, so nothing hides under the menu.
+const rtlCache = typeof window !== "undefined" ? createCache({ key: "muirtl", stylisPlugins: [rtlPlugin] }) : null;
+const LANGUAGE_KEY = "campusly.language";
+
+function makeTheme(t: AppTheme, direction: "ltr" | "rtl" = "ltr") {
   return createTheme({
+  direction,
   palette: {
     primary: {
       main: t.primary,
@@ -408,14 +421,33 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     for (const [k, v] of Object.entries(themeVars(choice))) root.style.setProperty(k, v);
     root.dataset.appTheme = choice.id;
   }, [choice]);
-  const theme = useMemo(() => makeTheme(choice), [choice]);
-  return (
-    <EmotionRegistry>
-      <MUIThemeProvider theme={theme}>
-        <CssBaseline />
-        <ThermalPrintPatch />
-        {children}
-      </MUIThemeProvider>
-    </EmotionRegistry>
+  // The language chosen on this computer: remembered, and it sets the reading direction
+  const dispatch = useAppDispatch();
+  const language = useAppSelector((st) => (st.ui as { language: "en" | "ur" }).language);
+  useIsoLayoutEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(LANGUAGE_KEY);
+    } catch {}
+    if (saved === "ur" || saved === "en") dispatch(setLanguage(saved));
+  }, [dispatch]);
+  useIsoLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dir = language === "ur" ? "rtl" : "ltr";
+    root.lang = language === "ur" ? "ur" : "en";
+    if (i18n.language !== language) void i18n.changeLanguage(language);
+    try {
+      window.localStorage.setItem(LANGUAGE_KEY, language);
+    } catch {}
+  }, [language]);
+  const rtl = language === "ur";
+  const theme = useMemo(() => makeTheme(choice, rtl ? "rtl" : "ltr"), [choice, rtl]);
+  const content = (
+    <MUIThemeProvider theme={theme}>
+      <CssBaseline />
+      <ThermalPrintPatch />
+      {children}
+    </MUIThemeProvider>
   );
+  return <EmotionRegistry>{rtl && rtlCache ? <CacheProvider value={rtlCache}>{content}</CacheProvider> : content}</EmotionRegistry>;
 }
