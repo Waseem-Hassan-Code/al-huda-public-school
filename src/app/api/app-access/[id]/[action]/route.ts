@@ -25,12 +25,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as { reason?: string; registrationNo?: string; teacherCnic?: string };
+  const body = (await request.json().catch(() => ({}))) as { reason?: string; registrationNo?: string; teacherCnic?: string; exclude?: unknown };
+  // A parent's children the office took out of the request (their own request ids)
+  const exclude = Array.isArray(body.exclude) ? body.exclude.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 30) : undefined;
   const user = session.user as { id?: string; name?: string | null; email?: string | null };
   const actor = { actorId: user.id ?? user.email ?? "web", actorName: user.name || user.email || "School admin" };
   const payload =
     action === "approve"
-      ? { ...actor, registrationNo: body.registrationNo || undefined, teacherCnic: body.teacherCnic || undefined }
+      ? { ...actor, registrationNo: body.registrationNo || undefined, teacherCnic: body.teacherCnic || undefined, exclude }
       : action === "reset-password"
         ? actor
         : { ...actor, reason: (body.reason ?? "").slice(0, 300) };

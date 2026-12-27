@@ -9,6 +9,9 @@ import {
   Alert,
   Autocomplete,
   Avatar,
+  AvatarGroup,
+  Badge,
+  Checkbox,
   Box,
   Button,
   Chip,
@@ -33,6 +36,7 @@ import {
   Verified as MatchedIcon,
   ReportProblem as CheckIcon,
   ContentCopy as CopyIcon,
+  FamilyRestroom as FamilyIcon,
 } from "@mui/icons-material";
 import { toast } from "sonner";
 import MainLayout from "@/components/layout/MainLayout";
@@ -58,6 +62,15 @@ interface Item {
   decidedAt: string | null;
   rejectReason: string | null;
   createdAt: string;
+  /** A parent's request: every child they asked for (each has its own request id) */
+  children?: Child[];
+}
+
+interface Child {
+  id: string;
+  matched: boolean;
+  matchNote: string | null;
+  record: Item["record"];
 }
 
 interface StudentHit {
@@ -103,6 +116,8 @@ export default function AppAccessPage() {
 
   // Dialogs
   const [approving, setApproving] = useState<Item | null>(null);
+  /** Children kept in a parent's request (unticked ones are removed when approving) */
+  const [keep, setKeep] = useState<Set<string>>(new Set());
   const [linkTo, setLinkTo] = useState<StudentHit | null>(null);
   const [teacherCnic, setTeacherCnic] = useState("");
   const [hits, setHits] = useState<StudentHit[]>([]);
@@ -152,10 +167,10 @@ export default function AppAccessPage() {
     return () => clearTimeout(t);
   }, [query, approving]);
 
-  const act = async (item: Item, action: string, body: object = {}) => {
+  const act = async (item: Item, action: string, body: object = {}, target = item.id) => {
     setBusy(item.id);
     try {
-      const res = await fetch(`/api/app-access/${item.id}/${action}`, {
+      const res = await fetch(`/api/app-access/${target}/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -174,6 +189,7 @@ export default function AppAccessPage() {
 
   const openApprove = (item: Item) => {
     setApproving(item);
+    setKeep(new Set((item.children ?? []).map((c) => c.id)));
     setLinkTo(null);
     setQuery("");
     setTeacherCnic("");
@@ -181,13 +197,18 @@ export default function AppAccessPage() {
 
   const confirmApprove = async () => {
     if (!approving) return;
+    // A parent's request is approved through the first child kept; the rest come with it
+    const kids = approving.children ?? [];
+    const target = kids.length ? (kids.find((c) => keep.has(c.id))?.id ?? approving.id) : approving.id;
+    const exclude = kids.filter((c) => !keep.has(c.id)).map((c) => c.id);
     const body =
       approving.role === "TEACHER"
         ? { teacherCnic: teacherCnic.trim() || undefined }
-        : { registrationNo: linkTo?.registrationNo };
-    const ok = await act(approving, "approve", body);
+        : { registrationNo: linkTo?.registrationNo, ...(exclude.length ? { exclude } : {}) };
+    const ok = await act(approving, "approve", body, target);
     if (ok) {
-      toast.success(`${approving.user.name} can now use the app`);
+      const n = kids.length ? keep.size : 0;
+      toast.success(n > 1 ? `${approving.user.name} can now use the app for ${n} children` : `${approving.user.name} can now use the app`);
       setApproving(null);
       load();
     }
@@ -210,7 +231,9 @@ export default function AppAccessPage() {
   };
 
   const canDecide = (item: Item) => can(item.role === "TEACHER" ? Permission.UPDATE_TEACHER : Permission.UPDATE_STUDENT);
-  const approveNeedsLink = approving && !approving.record;
+  const kids = approving?.children ?? [];
+  const approveTarget = kids.length ? kids.find((c) => keep.has(c.id)) : approving;
+  const approveNeedsLink = approving && !approveTarget?.record;
 
   return (
     <MainLayout>
@@ -325,7 +348,14 @@ export default function AppAccessPage() {
                 >
                   {/* Person */}
                   <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", minWidth: 0 }}>
-                    <Avatar sx={{ bgcolor: meta.bg, color: meta.color, fontWeight: 800 }}>{item.user.name.charAt(0).toUpperCase()}</Avatar>
+                    <Badge
+                      overlap="circular"
+                      invisible={(item.children?.length ?? 0) < 2}
+                      badgeContent={item.children?.length}
+                      sx={{ "& .MuiBadge-badge": { bgcolor: "var(--accent)", color: "#1f2937", fontWeight: 900, border: "2px solid white", minWidth: 22, height: 22, borderRadius: "11px" } }}
+                    >
+                      <Avatar sx={{ bgcolor: meta.bg, color: meta.color, fontWeight: 800 }}>{item.user.name.charAt(0).toUpperCase()}</Avatar>
+                    </Badge>
                     <Box sx={{ minWidth: 0 }}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                         <Typography fontWeight={800} noWrap>
@@ -334,6 +364,12 @@ export default function AppAccessPage() {
                         <Box component="span" sx={{ px: 1, py: 0.2, borderRadius: "6px", fontSize: 11, fontWeight: 800, bgcolor: meta.bg, color: meta.color }}>
                           {meta.label.toUpperCase()}
                         </Box>
+                        {(item.children?.length ?? 0) > 1 && (
+                          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, px: 1, py: 0.2, borderRadius: "6px", fontSize: 11, fontWeight: 800, bgcolor: "#fff7e0", color: "#92400e" }}>
+                            <FamilyIcon sx={{ fontSize: 14 }} />
+                            {item.children!.length} CHILDREN
+                          </Box>
+                        )}
                       </Box>
                       <Typography variant="body2" color="text.secondary">
                         {item.user.phone || item.user.email} · asked {when(item.createdAt)}
@@ -353,6 +389,29 @@ export default function AppAccessPage() {
                         </Box>
                       ))}
                     </Box>
+                    {(item.children?.length ?? 0) > 1 ? (
+                      <Box sx={{ display: "grid", gap: 0.75 }}>
+                        {item.children!.map((c) => (
+                          <Box key={c.id} sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.25, py: 0.75, borderRadius: "12px", bgcolor: "#f6f8fc", border: "1px solid rgba(13,42,92,0.06)" }}>
+                            <Avatar sx={{ width: 28, height: 28, fontSize: 12, fontWeight: 800, bgcolor: c.matched ? "#dcfce7" : "#fef3c7", color: c.matched ? "#15803d" : "#b45309" }}>
+                              {(c.record?.name ?? "?").charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Box sx={{ minWidth: 0, flex: 1 }}>
+                              <Typography fontWeight={700} fontSize={13.5} noWrap>
+                                {c.record?.name ?? "Child not found in the records"}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" noWrap component="div">
+                                {c.record ? `${c.record.registrationNo}${c.record.detail ? ` · ${c.record.detail}` : ""}` : c.matchNote}
+                              </Typography>
+                            </Box>
+                            <Tooltip title={c.matchNote ?? (c.matched ? "Matches the school record" : "Check these details")}>
+                              {c.matched ? <MatchedIcon sx={{ fontSize: 18, color: "#16a34a" }} /> : <CheckIcon sx={{ fontSize: 18, color: "#d97706" }} />}
+                            </Tooltip>
+                          </Box>
+                        ))}
+                      </Box>
+                    ) : (
+                    <>
                     <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
                       {item.matched ? (
                         <MatchedIcon sx={{ fontSize: 18, color: "#16a34a", mt: "1px" }} />
@@ -368,6 +427,8 @@ export default function AppAccessPage() {
                         Linked to {item.record.name} · {item.record.registrationNo}
                         {item.record.detail ? ` · ${item.record.detail}` : ""}
                       </Typography>
+                    )}
+                    </>
                     )}
                     {item.status !== "PENDING" && item.decidedByName && (
                       <Typography variant="caption" color="text.secondary" component="div">
@@ -389,7 +450,7 @@ export default function AppAccessPage() {
                         onClick={() => openApprove(item)}
                         sx={{ borderRadius: "10px", fontWeight: 700, bgcolor: "#16a34a", "&:hover": { bgcolor: "#15803d" } }}
                       >
-                        {item.status === "PENDING" ? "Approve" : "Approve again"}
+                        {item.status === "PENDING" ? ((item.children?.length ?? 0) > 1 ? `Approve all ${item.children!.length}` : "Approve") : "Approve again"}
                       </Button>
                     )}
                     {canDecide(item) && item.status === "PENDING" && (
@@ -440,7 +501,71 @@ export default function AppAccessPage() {
       <Dialog open={!!approving} onClose={() => setApproving(null)} maxWidth="sm" fullWidth>
         <DialogTitle>Approve {approving?.user.name}</DialogTitle>
         <DialogContent>
-          {approving?.record && (
+          {kids.length > 1 && (
+            <Box sx={{ mb: 2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
+                <AvatarGroup max={4} sx={{ "& .MuiAvatar-root": { width: 32, height: 32, fontSize: 13, fontWeight: 800, border: "2px solid white" } }}>
+                  {kids.map((c, i) => (
+                    <Avatar key={c.id} sx={{ bgcolor: ["#6366f1", "#0ea5e9", "#f59e0b", "#10b981"][i % 4] }}>
+                      {(c.record?.name ?? "?").charAt(0).toUpperCase()}
+                    </Avatar>
+                  ))}
+                </AvatarGroup>
+                <Typography variant="body2" color="text.secondary">
+                  One request for <b>{kids.length} children</b>. Untick a child who is not theirs; the parent gets all the ticked children.
+                </Typography>
+              </Box>
+              <Box sx={{ display: "grid", gap: 1 }}>
+                {kids.map((c) => {
+                  const on = keep.has(c.id);
+                  return (
+                    <Box
+                      key={c.id}
+                      onClick={() =>
+                        setKeep((k) => {
+                          const n = new Set(k);
+                          if (n.has(c.id)) n.delete(c.id);
+                          else n.add(c.id);
+                          return n;
+                        })
+                      }
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        p: 1,
+                        pr: 1.5,
+                        borderRadius: "14px",
+                        cursor: "pointer",
+                        border: "1.5px solid",
+                        borderColor: on ? "rgba(22,163,74,0.45)" : "rgba(13,42,92,0.1)",
+                        bgcolor: on ? "rgba(22,163,74,0.06)" : "#fafbfd",
+                        opacity: on ? 1 : 0.6,
+                        transition: "all .15s ease",
+                      }}
+                    >
+                      <Checkbox checked={on} size="small" color="success" sx={{ p: 0.5 }} />
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography fontWeight={700} sx={{ textDecoration: on ? "none" : "line-through" }} noWrap>
+                          {c.record?.name ?? "Child not found in the records"}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                          {c.record ? `${c.record.registrationNo}${c.record.detail ? ` · ${c.record.detail}` : ""}` : c.matchNote}
+                        </Typography>
+                      </Box>
+                      {c.matched ? <MatchedIcon sx={{ fontSize: 18, color: "#16a34a" }} /> : <CheckIcon sx={{ fontSize: 18, color: "#d97706" }} />}
+                    </Box>
+                  );
+                })}
+              </Box>
+              {keep.size === 0 && (
+                <Alert severity="warning" sx={{ mt: 1.5, borderRadius: "12px" }}>
+                  Keep at least one child, or use Reject instead.
+                </Alert>
+              )}
+            </Box>
+          )}
+          {kids.length <= 1 && approving?.record && (
             <Alert severity={approving.matched ? "success" : "warning"} sx={{ mb: 2, borderRadius: "12px" }}>
               Will be linked to <b>{approving.record.name}</b> ({approving.record.registrationNo}
               {approving.record.detail ? `, ${approving.record.detail}` : ""}).
@@ -452,7 +577,7 @@ export default function AppAccessPage() {
               No school record is linked yet. Choose the right {approving?.role === "TEACHER" ? "teacher" : "student"} first.
             </Alert>
           )}
-          {approving && approving.role !== "TEACHER" && (
+          {approving && approving.role !== "TEACHER" && (kids.length <= 1 || approveNeedsLink) && (
             <Autocomplete
               options={hits}
               loading={searching}
@@ -498,10 +623,10 @@ export default function AppAccessPage() {
           <Button
             variant="contained"
             onClick={confirmApprove}
-            disabled={!!busy || (!!approveNeedsLink && (approving?.role === "TEACHER" ? !teacherCnic.trim() : !linkTo))}
+            disabled={!!busy || (kids.length > 1 && keep.size === 0) || (!!approveNeedsLink && (approving?.role === "TEACHER" ? !teacherCnic.trim() : !linkTo))}
             sx={{ bgcolor: "#16a34a", "&:hover": { bgcolor: "#15803d" } }}
           >
-            Approve
+            {kids.length > 1 ? `Approve ${keep.size} ${keep.size === 1 ? "child" : "children"}` : "Approve"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -512,7 +637,7 @@ export default function AppAccessPage() {
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {reasonFor?.action === "reject"
-              ? `${reasonFor?.item.user.name} will see this reason in the app and can ask again.`
+              ? `${reasonFor?.item.user.name} will see this reason in the app and can ask again.${(reasonFor?.item.children?.length ?? 0) > 1 ? ` This rejects the request for all ${reasonFor!.item.children!.length} children.` : ""}`
               : `${reasonFor?.item.user.name} is signed out of the app now and cannot use it until approved again.`}
           </Typography>
           <TextField
