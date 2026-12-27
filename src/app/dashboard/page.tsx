@@ -99,6 +99,9 @@ export default function DashboardPage() {
   const [chartData, setChartData] = useState<{ date: string; amount: number }[]>([]);
   const [attendance, setAttendance] = useState<Attendance | null>(null);
   const [strength, setStrength] = useState<{ name: string; students: number }[]>([]);
+  // Not an admin: the server sends only the graphs' shapes, and numbers show as ****
+  const [masked, setMasked] = useState(false);
+  const hide = (text: string) => (masked ? STARS : text);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -130,6 +133,7 @@ export default function DashboardPage() {
           setChartData(d.chartData ?? []);
           setAttendance(d.attendanceBreakdown ?? null);
           setStrength(d.classStrength ?? []);
+          setMasked(!!d.masked);
         }
       } catch (e) {
         console.error("Failed to fetch dashboard data:", e);
@@ -170,6 +174,8 @@ export default function DashboardPage() {
               <Typography sx={{ opacity: 0.85, mt: 0.5 }}>
                 {loading
                   ? "Getting today's summary..."
+                  : masked
+                  ? "Here is how the school is doing today."
                   : `${formatCurrency(stats?.todayRevenue ?? 0)} collected today${attendance?.total ? `, ${stats?.attendancePercentage ?? 0}% attendance` : ""}${stats?.pendingComplaints ? `, ${stats.pendingComplaints} complaint${stats.pendingComplaints === 1 ? "" : "s"} waiting` : ""}.`}
               </Typography>
             </Box>
@@ -210,8 +216,8 @@ export default function DashboardPage() {
             loading={loading}
             i={1}
             label="Collected today"
-            value={formatCurrency(stats?.todayRevenue ?? 0)}
-            sub={`${recentPayments.filter((p) => new Date(p.paymentDate).toDateString() === new Date().toDateString()).length} receipts so far`}
+            value={hide(formatCurrency(stats?.todayRevenue ?? 0))}
+            sub={masked ? "Fees received today" : `${recentPayments.filter((p) => new Date(p.paymentDate).toDateString() === new Date().toDateString()).length} receipts so far`}
             icon={<AccountBalanceWallet />}
             color="#2e7d32"
             onClick={() => router.push("/fees/payments")}
@@ -220,8 +226,8 @@ export default function DashboardPage() {
             loading={loading}
             i={2}
             label="This month"
-            value={formatCurrency(stats?.monthlyRevenue ?? 0)}
-            sub={trend === null ? "Fee collection" : `${trend >= 0 ? "+" : ""}${trend}% from last month`}
+            value={hide(formatCurrency(stats?.monthlyRevenue ?? 0))}
+            sub={trend === null ? "Fee collection" : masked ? `${trend >= 0 ? "Up" : "Down"} from last month` : `${trend >= 0 ? "+" : ""}${trend}% from last month`}
             subColor={trend === null ? undefined : trend >= 0 ? "#2e7d32" : "#c62828"}
             subIcon={trend === null ? undefined : trend >= 0 ? <TrendingUp sx={{ fontSize: 16 }} /> : <TrendingDown sx={{ fontSize: 16 }} />}
             icon={<TrendingUp />}
@@ -232,8 +238,8 @@ export default function DashboardPage() {
             loading={loading}
             i={3}
             label="Dues outstanding"
-            value={formatCurrency(stats?.pendingAmount ?? 0)}
-            sub={`${stats?.pendingFeeVouchers ?? 0} unpaid vouchers`}
+            value={hide(formatCurrency(stats?.pendingAmount ?? 0))}
+            sub={masked ? "Unpaid vouchers" : `${stats?.pendingFeeVouchers ?? 0} unpaid vouchers`}
             icon={<Receipt />}
             color="#ef6c00"
             onClick={() => router.push("/fees/vouchers")}
@@ -242,8 +248,8 @@ export default function DashboardPage() {
             loading={loading}
             i={4}
             label="Students"
-            value={(stats?.activeStudents ?? 0).toLocaleString()}
-            sub={stats?.newAdmissions ? `${stats.newAdmissions} new this month` : `${stats?.totalStudents ?? 0} on record`}
+            value={hide((stats?.activeStudents ?? 0).toLocaleString())}
+            sub={masked ? "Studying now" : stats?.newAdmissions ? `${stats.newAdmissions} new this month` : `${stats?.totalStudents ?? 0} on record`}
             icon={<Groups />}
             color="#6a1b9a"
             onClick={() => router.push("/students")}
@@ -257,7 +263,7 @@ export default function DashboardPage() {
           {/* Collection chart */}
           <Grid size={{ xs: 12, lg: 8 }} sx={enter(5, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
-              <Header title="Fee collection" sub="Last 12 months" action={trend !== null ? <TrendChip trend={trend} /> : undefined} />
+              <Header title="Fee collection" sub="Last 12 months" action={trend !== null ? <TrendChip trend={trend} masked={masked} /> : undefined} />
               <Box sx={{ height: 280, mt: 1 }}>
                 {loading ? (
                   <Skeleton variant="rounded" height={280} sx={{ borderRadius: "12px" }} />
@@ -272,9 +278,9 @@ export default function DashboardPage() {
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,.06)" />
                       <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(d: string) => d.split(" ")[0]} />
-                      <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(v: number) => (v >= 100_000 ? `${+(v / 100_000).toFixed(1)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+                      <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(v: number) => (masked ? "***" : v >= 100_000 ? `${+(v / 100_000).toFixed(1)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
                       <ChartTip
-                        formatter={(v) => [formatCurrency(Number(v)), "Collected"]}
+                        formatter={(v) => [hide(formatCurrency(Number(v))), "Collected"]}
                         contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 8px 24px rgba(0,0,0,.08)" }}
                       />
                       <Area type="monotone" dataKey="amount" stroke={BRAND.blue} strokeWidth={2.5} fill="url(#fill)" activeDot={{ r: 5 }} />
@@ -287,7 +293,7 @@ export default function DashboardPage() {
 
           {/* Attendance today */}
           <Grid size={{ xs: 12, md: 6, lg: 4 }} sx={enter(6, 70)}>
-            <AttendanceCard loading={loading} a={attendance} pct={stats?.attendancePercentage ?? 0} onOpen={() => router.push("/attendance")} />
+            <AttendanceCard loading={loading} a={attendance} pct={stats?.attendancePercentage ?? 0} masked={masked} onOpen={() => router.push("/attendance")} />
           </Grid>
 
           {/* Finance this month */}
@@ -296,13 +302,14 @@ export default function DashboardPage() {
               <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
                 <Header title="This month's money" sub="Fees in, spending out" onOpen={() => router.push("/finance")} />
                 <Stack spacing={1.75} sx={{ mt: 2 }}>
-                  <MoneyBar label="Fees collected" value={finance.income} max={Math.max(finance.income, finance.totalSpending, 1)} color="#2e7d32" />
+                  <MoneyBar label="Fees collected" value={finance.income} max={Math.max(finance.income, finance.totalSpending, 1)} color="#2e7d32" masked={masked} />
                   <MoneyBar
                     label="Spending"
                     value={finance.totalSpending}
                     max={Math.max(finance.income, finance.totalSpending, 1)}
                     color="#c62828"
-                    hint={finance.salaries > 0 ? `${formatCurrency(finance.expenses)} expenses + ${formatCurrency(finance.salaries)} salaries` : undefined}
+                    masked={masked}
+                    hint={finance.salaries > 0 ? (masked ? "Expenses and salaries" : `${formatCurrency(finance.expenses)} expenses + ${formatCurrency(finance.salaries)} salaries`) : undefined}
                   />
                 </Stack>
                 <Box
@@ -320,7 +327,7 @@ export default function DashboardPage() {
                     {finance.net >= 0 ? "Surplus" : "Deficit"}
                   </Typography>
                   <Typography variant="h6" fontWeight={800} sx={{ color: finance.net >= 0 ? "#1565c0" : "#e65100" }}>
-                    {formatCurrency(finance.net)}
+                    {hide(formatCurrency(finance.net))}
                   </Typography>
                 </Box>
               </Paper>
@@ -330,7 +337,7 @@ export default function DashboardPage() {
           {/* Class strength */}
           <Grid size={{ xs: 12, md: 6, lg: 8 }} sx={enter(8, 70)}>
             <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
-              <Header title="Students per class" sub={`${stats?.totalClasses ?? 0} classes, ${stats?.totalSections ?? 0} sections`} onOpen={() => router.push("/classes")} />
+              <Header title="Students per class" sub={masked ? "Students in each class" : `${stats?.totalClasses ?? 0} classes, ${stats?.totalSections ?? 0} sections`} onOpen={() => router.push("/classes")} />
               <Box sx={{ height: 240, mt: 1 }}>
                 {loading ? (
                   <Skeleton variant="rounded" height={240} sx={{ borderRadius: "12px" }} />
@@ -339,8 +346,8 @@ export default function DashboardPage() {
                     <BarChart data={strength} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,.06)" />
                       <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11, fill: "#64748b" }} tickFormatter={(n: string) => n.replace(/^Class\s+/i, "")} />
-                      <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} />
-                      <ChartTip cursor={{ fill: alpha(BRAND.blue, 0.06) }} formatter={(v) => [v, "Students"]} contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
+                      <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} tickFormatter={(v: number) => (masked ? "***" : String(v))} />
+                      <ChartTip cursor={{ fill: alpha(BRAND.blue, 0.06) }} formatter={(v) => [masked ? STARS : v, "Students"]} contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
                       <Bar dataKey="students" radius={[6, 6, 0, 0]} maxBarSize={36}>
                         {strength.map((_, i) => (
                           <Cell key={i} fill={i % 2 ? BRAND.sky : BRAND.blue} />
@@ -356,7 +363,7 @@ export default function DashboardPage() {
           {/* At a glance */}
           {!finance && (
             <Grid size={{ xs: 12, md: 6, lg: 4 }}>
-              <Glance stats={stats} loading={loading} go={(p) => router.push(p)} />
+              <Glance stats={stats} loading={loading} masked={masked} go={(p) => router.push(p)} />
             </Grid>
           )}
 
@@ -376,7 +383,7 @@ export default function DashboardPage() {
                           color={colorFor(name)}
                           title={name || "Student"}
                           sub={`${p.receiptNo} · ${new Date(p.paymentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
-                          right={<Typography fontWeight={800} color="success.main">{formatCurrency(p.amount)}</Typography>}
+                          right={<Typography fontWeight={800} color="success.main">{hide(formatCurrency(p.amount))}</Typography>}
                           onClick={() => p.student?.id && router.push(`/students/${p.student.id}`)}
                         />
                       );
@@ -402,7 +409,7 @@ export default function DashboardPage() {
                           avatar={initials(name)}
                           color={colorFor(name)}
                           title={name || "Student"}
-                          sub={`${v.voucherNo} · ${formatCurrency(v.totalAmount)}`}
+                          sub={`${v.voucherNo} · ${hide(formatCurrency(v.totalAmount))}`}
                           right={<Chip size="small" label={v.status === "PAID" ? "Paid" : v.status === "PARTIAL" ? "Partly paid" : "Unpaid"} sx={{ fontWeight: 700, bgcolor: alpha(col, 0.1), color: col }} />}
                           onClick={() => router.push(`/students/${v.studentId}`)}
                         />
@@ -416,7 +423,7 @@ export default function DashboardPage() {
           {/* At a glance (with finance shown, it goes here) */}
           {finance && (
             <Grid size={{ xs: 12, md: 6, lg: 4 }} sx={enter(11, 70)}>
-              <Glance stats={stats} loading={loading} go={(p) => router.push(p)} />
+              <Glance stats={stats} loading={loading} masked={masked} go={(p) => router.push(p)} />
             </Grid>
           )}
         </Grid>
@@ -426,6 +433,9 @@ export default function DashboardPage() {
 }
 
 // ---------------------------------------------------------------- pieces
+
+/** What non-admins see in place of a number */
+const STARS = "****";
 
 function Kpi(p: {
   loading: boolean;
@@ -508,20 +518,20 @@ function Header({ title, sub, onOpen, action }: { title: string; sub?: string; o
   );
 }
 
-function TrendChip({ trend }: { trend: number }) {
+function TrendChip({ trend, masked }: { trend: number; masked?: boolean }) {
   const up = trend >= 0;
   const col = up ? "#2e7d32" : "#c62828";
   return (
     <Chip
       size="small"
       icon={up ? <TrendingUp /> : <TrendingDown />}
-      label={`${up ? "+" : ""}${trend}% this month`}
+      label={masked ? `${up ? "Up" : "Down"} this month` : `${up ? "+" : ""}${trend}% this month`}
       sx={{ fontWeight: 700, bgcolor: alpha(col, 0.1), color: col, "& .MuiChip-icon": { color: col } }}
     />
   );
 }
 
-function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Attendance | null; pct: number; onOpen: () => void }) {
+function AttendanceCard({ loading, a, pct, masked, onOpen }: { loading: boolean; a: Attendance | null; pct: number; masked?: boolean; onOpen: () => void }) {
   const parts = useMemo(
     () =>
       a
@@ -537,7 +547,7 @@ function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Atte
   const marked = (a?.total ?? 0) > 0;
   return (
     <Paper elevation={0} sx={{ ...card, p: 2.5, height: "100%" }}>
-      <Header title="Attendance today" sub={marked ? `${a!.total} students marked` : "Not marked yet"} onOpen={onOpen} />
+      <Header title="Attendance today" sub={marked ? (masked ? "Marked today" : `${a!.total} students marked`) : "Not marked yet"} onOpen={onOpen} />
       {loading ? (
         <Skeleton variant="circular" width={180} height={180} sx={{ mx: "auto", mt: 3 }} />
       ) : marked ? (
@@ -550,13 +560,13 @@ function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Atte
                     <Cell key={p.name} fill={p.color} />
                   ))}
                 </Pie>
-                <ChartTip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
+                <ChartTip formatter={(v, n) => [masked ? STARS : v, n]} contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }} />
               </PieChart>
             </ResponsiveContainer>
             <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}>
               <Box sx={{ textAlign: "center" }}>
                 <Typography variant="h4" fontWeight={800}>
-                  {pct}%
+                  {masked ? STARS : `${pct}%`}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" fontWeight={700}>
                   present
@@ -573,7 +583,7 @@ function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Atte
                     {p.name}
                   </Typography>
                   <Typography variant="body2" fontWeight={800}>
-                    {p.value}
+                    {masked ? STARS : p.value}
                   </Typography>
                 </Box>
               </Grid>
@@ -597,7 +607,7 @@ function AttendanceCard({ loading, a, pct, onOpen }: { loading: boolean; a: Atte
   );
 }
 
-function MoneyBar({ label, value, max, color, hint }: { label: string; value: number; max: number; color: string; hint?: string }) {
+function MoneyBar({ label, value, max, color, hint, masked }: { label: string; value: number; max: number; color: string; hint?: string; masked?: boolean }) {
   return (
     <Box>
       <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.75 }}>
@@ -605,7 +615,7 @@ function MoneyBar({ label, value, max, color, hint }: { label: string; value: nu
           {label}
         </Typography>
         <Typography variant="body2" fontWeight={800}>
-          {formatCurrency(value)}
+          {masked ? STARS : formatCurrency(value)}
         </Typography>
       </Box>
       <Box sx={{ height: 10, borderRadius: "6px", bgcolor: alpha(color, 0.1), overflow: "hidden" }}>
@@ -620,11 +630,11 @@ function MoneyBar({ label, value, max, color, hint }: { label: string; value: nu
   );
 }
 
-function Glance({ stats, loading, go }: { stats: DashboardStats | null; loading: boolean; go: (p: string) => void }) {
+function Glance({ stats, loading, masked, go }: { stats: DashboardStats | null; loading: boolean; masked?: boolean; go: (p: string) => void }) {
   const items = [
     { label: "Teachers", value: stats?.totalTeachers ?? 0, icon: <School />, color: "#00897b", path: "/teachers" },
-    { label: "Classes", value: stats?.totalClasses ?? 0, sub: `${stats?.totalSections ?? 0} sections`, icon: <ClassIcon />, color: "#1565c0", path: "/classes" },
-    { label: "Complaints waiting", value: stats?.pendingComplaints ?? 0, icon: <ReportProblem />, color: stats?.pendingComplaints ? "#c62828" : "#2e7d32", path: "/complaints" },
+    { label: "Classes", value: stats?.totalClasses ?? 0, sub: masked ? undefined : `${stats?.totalSections ?? 0} sections`, icon: <ClassIcon />, color: "#1565c0", path: "/classes" },
+    { label: "Complaints waiting", value: stats?.pendingComplaints ?? 0, icon: <ReportProblem />, color: masked ? "#64748b" : stats?.pendingComplaints ? "#c62828" : "#2e7d32", path: "/complaints" },
     { label: "Unpaid vouchers", value: stats?.pendingFeeVouchers ?? 0, icon: <Receipt />, color: "#ef6c00", path: "/fees/vouchers" },
   ];
   return (
@@ -638,7 +648,7 @@ function Glance({ stats, loading, go }: { stats: DashboardStats | null; loading:
               sx={{ width: "100%", display: "block", textAlign: "left", p: 1.5, borderRadius: "16px", bgcolor: alpha(i.color, 0.07), border: `1px solid ${alpha(i.color, 0.1)}`, transition: "all .2s", "&:hover": { bgcolor: alpha(i.color, 0.12), transform: "translateY(-2px)" } }}
             >
               <Avatar sx={{ width: 34, height: 34, borderRadius: "10px", bgcolor: alpha(i.color, 0.14), color: i.color, mb: 1 }}>{i.icon}</Avatar>
-              {loading ? <Skeleton width={40} height={30} /> : <Typography variant="h6" fontWeight={800} lineHeight={1.2}>{i.value}</Typography>}
+              {loading ? <Skeleton width={40} height={30} /> : <Typography variant="h6" fontWeight={800} lineHeight={1.2}>{masked ? STARS : i.value}</Typography>}
               <Typography variant="caption" color="text.secondary" fontWeight={600}>
                 {i.label}
                 {i.sub ? ` · ${i.sub}` : ""}

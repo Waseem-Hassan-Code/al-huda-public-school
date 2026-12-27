@@ -260,6 +260,56 @@ export async function GET(request: NextRequest) {
         )
       : null;
 
+    // Only Admin and Super Admin see the numbers. Everyone else gets the graphs'
+    // shapes (values scaled to 0-100) and no amounts or counts; the page shows ****
+    const isAdmin = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
+    if (!isAdmin) {
+      const scale = <T,>(rows: T[], get: (r: T) => number, set: (r: T, v: number) => T) => {
+        const max = Math.max(0, ...rows.map(get));
+        return rows.map((r) => set(r, max > 0 ? Math.round((get(r) / max) * 100) : 0));
+      };
+      const a = attendanceBreakdown;
+      const pct = (n: number) => (a.total > 0 ? Math.round((n / a.total) * 100) : 0);
+      const moneyMax = finance ? Math.max(finance.income, finance.totalSpending, 1) : 1;
+      const rel = (n: number) => Math.round((n / moneyMax) * 100);
+      return NextResponse.json({
+        masked: true,
+        finance: finance
+          ? { income: rel(finance.income), totalSpending: rel(finance.totalSpending), expenses: rel(finance.expenses), salaries: rel(finance.salaries), net: Math.sign(finance.net) }
+          : null,
+        stats: {
+          totalStudents: 0,
+          activeStudents: 0,
+          totalTeachers: 0,
+          totalClasses: 0,
+          totalSections: 0,
+          pendingFeeVouchers: 0,
+          pendingAmount: 0,
+          monthlyRevenue: 0,
+          todayRevenue: 0,
+          attendancePercentage: 0,
+          pendingComplaints: 0,
+          newAdmissions: 0,
+          // Who and whether paid, no amounts
+          recentVouchers: (recentVouchers as any[]).map((v) => ({ id: v.id, voucherNo: v.voucherNo, status: v.status, studentId: v.studentId, student: v.student, totalAmount: 0 })),
+        },
+        attendanceBreakdown: a.total > 0
+          ? { present: pct(a.present), absent: pct(a.absent), late: pct(a.late), leave: pct(a.leave), halfDay: pct(a.halfDay), total: 100 }
+          : { present: 0, absent: 0, late: 0, leave: 0, halfDay: 0, total: 0 },
+        classStrength: scale(classStrength, (c) => c.students, (c, v) => ({ ...c, students: v })),
+        recentPayments: recentPayments.map((p: any) => ({
+          id: p.id,
+          amount: 0,
+          paymentDate: p.paymentDate,
+          paymentMethod: p.paymentMethod,
+          receiptNo: p.receiptNo,
+          student: p.student,
+          voucher: p.voucher,
+        })),
+        chartData: scale(chartData, (c) => c.amount, (c, v) => ({ ...c, amount: v })),
+      });
+    }
+
     return NextResponse.json({
       finance,
       stats: {
