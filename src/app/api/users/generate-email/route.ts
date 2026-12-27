@@ -23,7 +23,9 @@ export async function GET(request: NextRequest) {
   if (!base) return NextResponse.json({ error: "Enter the first and last name first" }, { status: 400 });
   if (!departmentPart(department)) return NextResponse.json({ error: "Choose a department" }, { status: 400 });
 
-  const code = (MULTI_SCHOOL ? await requestSchoolCode() : null) ?? CAMPUSLY_SCHOOL_CODE;
+  // String(): the desktop app fills the school code in at run time (an object with toString)
+  const code = (MULTI_SCHOOL ? await requestSchoolCode() : null) ?? String(CAMPUSLY_SCHOOL_CODE);
+  if (!code) return NextResponse.json({ error: "This app is not linked to a school yet. Link it in Settings, then try again." }, { status: 400 });
   const domain = staffEmailDomain(code, department);
   for (let n = 1; n < 500; n++) {
     const local = n === 1 ? base : `${base}${n}`;

@@ -27,7 +27,7 @@ export function departmentPart(department: string): string {
 }
 
 export function staffEmailDomain(schoolCode: string, department: string): string {
-  return `${schoolCode.toLowerCase()}.user.at.${departmentPart(department)}.campusly.app`;
+  return `${String(schoolCode).toLowerCase()}.user.at.${departmentPart(department)}.campusly.app`;
 }
 
 export const DEPARTMENTS = [

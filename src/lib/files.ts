@@ -27,7 +27,7 @@ export function bucket(): ObjectStore | null {
 
 /** The folder of the school on this request (online app) or of this web app (one school) */
 export async function schoolFolder(): Promise<string | null> {
-  const code = MULTI_SCHOOL ? await requestSchoolCode() : CAMPUSLY_SCHOOL_CODE;
+  const code = MULTI_SCHOOL ? await requestSchoolCode() : String(CAMPUSLY_SCHOOL_CODE);
   return code && /^[A-Z0-9_-]{2,40}$/i.test(code) ? `schools/${code.toUpperCase()}/` : null;
 }
 
