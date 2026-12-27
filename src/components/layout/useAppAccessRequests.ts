@@ -4,7 +4,7 @@
 // Checked every 30 seconds while the app is open; a new request shows a pop-up
 // in the app and a Windows notification. Shared by the top bar bell and the menu.
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { showAccessRequestToast } from "./AccessRequestToast";
 
 export interface AccessRequest {
   id: string;
@@ -26,7 +26,7 @@ function announce(fresh: AccessRequest[], open: () => void) {
   const one = fresh.length === 1 ? fresh[0] : null;
   const title = one ? "New app access request" : `${fresh.length} new app access requests`;
   const body = one ? `${one.user.name} (${ROLE[one.role] ?? one.role}) asked to use the mobile app.` : "Students, parents or teachers asked to use the mobile app.";
-  toast.info(title, { description: body, duration: 10000, action: { label: "Review", onClick: open } });
+  showAccessRequestToast(fresh, open);
   // Windows notification too, so it is seen when the app is in the background
   try {
     if (typeof Notification === "undefined") return;
