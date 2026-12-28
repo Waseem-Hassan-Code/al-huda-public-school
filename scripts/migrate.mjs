@@ -197,7 +197,51 @@ function migrationAlreadyInBaseline(name) {
   if (!existsSync(migrationPath) || !existsSync(baselineFile)) return false;
   const migrationSql = normalize(readFileSync(migrationPath, "utf8"));
   const baselineSql = normalize(readFileSync(baselineFile, "utf8"));
-  return migrationSql && baselineSql.includes(migrationSql);
+  if (!migrationSql) return false;
+  if (baselineSql.includes(migrationSql)) return true;
+  return objectsInBaseline(readFileSync(migrationPath, "utf8"), readFileSync(baselineFile, "utf8"));
+}
+
+/**
+ * Same question by what the migration makes, when the text differs (0_init was made
+ * from a database that already had it): every table, index and added column it
+ * creates is already in the baseline. Anything else in it (data changes) means no.
+ */
+function objectsInBaseline(migration, baselineText) {
+  const baseline = baselineText.replace(/\r\n/g, "\n");
+  const sql = migration.replace(/\r\n/g, "\n").replace(/--.*$/gm, "");
+  const tableBody = (t) => {
+    const m = baseline.match(new RegExp(`CREATE TABLE "${t}" \\(([\\s\\S]*?)\\n\\);`));
+    return m ? m[1] : null;
+  };
+  const statements = sql.split(";").map((x) => x.trim()).filter(Boolean);
+  if (!statements.length) return false;
+  for (const st of statements) {
+    let m;
+    if ((m = st.match(/^CREATE TABLE (?:IF NOT EXISTS )?"(\w+)"/i))) {
+      if (!tableBody(m[1])) return false;
+    } else if ((m = st.match(/^CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?"(\w+)"/i))) {
+      if (!baseline.includes(`"${m[1]}"`)) return false;
+    } else if ((m = st.match(/^ALTER TABLE "(\w+)"\s+([\s\S]*)$/i))) {
+      const body = tableBody(m[1]);
+      if (!body) return false;
+      const parts = m[2].split(/,\s*(?=ADD |ALTER )/i);
+      for (const part of parts) {
+        const col = part.match(/^ADD COLUMN (?:IF NOT EXISTS )?"(\w+)"/i);
+        const fk = part.match(/^ADD CONSTRAINT "(\w+)"/i);
+        const optional = part.match(/^ALTER COLUMN "(\w+)" DROP NOT NULL$/i);
+        if (col) {
+          if (!new RegExp(`^\\s*"${col[1]}"\\s`, "m").test(body)) return false;
+        } else if (optional) {
+          const line = body.match(new RegExp(`^\\s*"${optional[1]}"\\s.*$`, "m"));
+          if (!line || /NOT NULL/i.test(line[0])) return false;
+        } else if (fk) {
+          if (!baseline.includes(`"${fk[1]}"`)) return false;
+        } else return false;
+      }
+    } else return false;
+  }
+  return true;
 }
 
 // SQL needed to bring the database in line with schema.prisma ("" when in sync)
@@ -328,12 +372,14 @@ export async function runMigrations({ autoCreate = false } = {}) {
       .filter((name) => name !== BASELINE)
       .filter((name) => migrationAlreadyInBaseline(name));
 
-    if (alreadyApplied.length && /42P07|already exists/i.test(details)) {
+    // P3009: an earlier start stopped on the same thing and left it marked as failed
+    if (alreadyApplied.length && /42P07|already exists|P3009/i.test(details)) {
       for (const name of alreadyApplied) {
         log(`Migration ${name} is already included in ${BASELINE}. Marking it as applied.`);
         const resolve = prisma(["migrate", "resolve", "--applied", name], true);
         process.stdout.write(resolve.stdout ?? "");
-        if (resolve.status !== 0) {
+        // P3008: already recorded as applied, nothing to do
+        if (resolve.status !== 0 && !/P3008/.test(`${resolve.stdout}${resolve.stderr}`)) {
           process.stderr.write(resolve.stderr ?? "");
           throw new Error(`Could not resolve ${name} as already applied.`);
         }
