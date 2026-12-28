@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 # .env*
+# Copies of .env hold the same keys: never commit them
+.env.*
+!.env.example
 
 # vercel
 .vercel
