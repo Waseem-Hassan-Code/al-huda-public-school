@@ -31,12 +31,38 @@ const BASELINE = "0_init";
 const baselineFile = path.join(migrationsDir, BASELINE, "migration.sql");
 const prismaCli = path.join(root, "node_modules", "prisma", "build", "index.js");
 
-// Make DATABASE_URL from .env available to every Prisma call, including the
-// temporary schema copy used to create a missing database.
-if (!process.env.DATABASE_URL && existsSync(path.join(root, ".env"))) {
-  const m = readFileSync(path.join(root, ".env"), "utf8").match(/^\s*DATABASE_URL\s*=\s*(.*)\s*$/m);
-  if (m) process.env.DATABASE_URL = m[1].trim().replace(/^(['"])(.*)\1$/, "$2");
-}
+// Settings from .env this script needs (Prisma reads the rest itself)
+const envFile = existsSync(path.join(root, ".env")) ? readFileSync(path.join(root, ".env"), "utf8") : "";
+const fromEnv = (name) => {
+  if (process.env[name]) return process.env[name];
+  const m = envFile.match(new RegExp(`^\\s*${name}\\s*=\\s*(.*)\\s*$`, "m"));
+  return m ? m[1].trim().replace(/^(['"])(.*)\1$/, "$2") : undefined;
+};
+
+// Which database the school tables (schema.prisma) are migrated on:
+//   one school (old single-school install): DATABASE_URL, as always
+//   every school online (MULTI_SCHOOL=1):    never DATABASE_URL. There it is Campusly's
+//     main database, and each school's own database is created and updated by the
+//     Campusly API (it copies these migrations). Only SCHOOL_DEV_DATABASE_URL, a
+//     practice database on a developer's PC, so `npm run dev` still writes the new
+//     migration when schema.prisma changes. Not set (the server): nothing to do.
+const multiSchool = fromEnv("MULTI_SCHOOL")?.trim() === "1";
+const schoolDbUrl = multiSchool ? fromEnv("SCHOOL_DEV_DATABASE_URL") : fromEnv("DATABASE_URL");
+
+const dbName = (url) => {
+  try {
+    return decodeURIComponent(new URL(url).pathname.replace(/^\//, "")).toLowerCase();
+  } catch {
+    return "";
+  }
+};
+const platformDbs = new Set(
+  ["campusly_main", dbName(fromEnv("CAMPUSLY_PLATFORM_DATABASE_URL") ?? ""), ...(multiSchool ? [dbName(fromEnv("DATABASE_URL") ?? "")] : [])].filter(Boolean)
+);
+
+// Every Prisma call below (including the temporary schema copy used to create a
+// missing database) works on that database
+if (schoolDbUrl) process.env.DATABASE_URL = schoolDbUrl;
 
 function log(msg) {
   console.log(`[migrate] ${msg}`);
@@ -266,6 +292,20 @@ async function autoCreateMigration() {
 }
 
 export async function runMigrations({ autoCreate = false } = {}) {
+  if (!schoolDbUrl) {
+    log(
+      multiSchool
+        ? "Skipped: school databases are created and updated by the Campusly API. (On a developer PC, set SCHOOL_DEV_DATABASE_URL to a practice database so schema changes get a migration.)"
+        : "Skipped: DATABASE_URL is not set."
+    );
+    return;
+  }
+  // Never put school tables into Campusly's main database
+  if (platformDbs.has(dbName(schoolDbUrl))) {
+    log(`Skipped: "${dbName(schoolDbUrl)}" is Campusly's main database, which has no school tables. Use a practice database for SCHOOL_DEV_DATABASE_URL.`);
+    return;
+  }
+  log(`School tables: database "${dbName(schoolDbUrl)}"`);
   if (!existsSync(prismaCli)) {
     throw new Error("Prisma CLI not found in node_modules. Run `npm install` first.");
   }
