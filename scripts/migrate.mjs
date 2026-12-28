@@ -41,13 +41,15 @@ const fromEnv = (name) => {
 
 // Which database the school tables (schema.prisma) are migrated on:
 //   one school (old single-school install): DATABASE_URL, as always
-//   every school online (MULTI_SCHOOL=1):    never DATABASE_URL. There it is Campusly's
-//     main database, and each school's own database is created and updated by the
-//     Campusly API (it copies these migrations). Only SCHOOL_DEV_DATABASE_URL, a
-//     practice database on a developer's PC, so `npm run dev` still writes the new
-//     migration when schema.prisma changes. Not set (the server): nothing to do.
+//   every school online (MULTI_SCHOOL=1):    none. DATABASE_URL is Campusly's main
+//     database, and each school's own database is created and updated by the
+//     Campusly API (it copies these migrations). `npm run dev` only writes the new
+//     migration when schema.prisma changes, from the difference with the schema as
+//     it was at the last migration (no database needed).
 const multiSchool = fromEnv("MULTI_SCHOOL")?.trim() === "1";
-const schoolDbUrl = multiSchool ? fromEnv("SCHOOL_DEV_DATABASE_URL") : fromEnv("DATABASE_URL");
+const schoolDbUrl = multiSchool ? undefined : fromEnv("DATABASE_URL");
+// schema.prisma as it was when the newest migration was written
+const snapshotFile = path.join(migrationsDir, ".schema-at-last-migration.prisma");
 
 const dbName = (url) => {
   try {
@@ -294,11 +296,8 @@ async function confirm(question) {
   }
 }
 
-async function autoCreateMigration() {
-  const sql = pendingSchemaChanges();
-  if (!sql.trim()) return;
-
-  log("schema.prisma has changes that aren't in the database yet.");
+// Asks before a change that can lose data; throws if not confirmed
+async function confirmRisks(sql) {
   const risks = riskyChanges(sql);
   if (risks.length) {
     log("WARNING: this change can lose data or fail on existing rows:");
@@ -319,6 +318,43 @@ async function autoCreateMigration() {
       );
     }
   }
+}
+
+/**
+ * MULTI_SCHOOL: write the migration for what changed in schema.prisma since the
+ * last one, comparing the two schema files (no database). The Campusly API applies
+ * it to every school's database on its next start.
+ */
+async function migrationFromSnapshot() {
+  if (!existsSync(prismaCli)) throw new Error("Prisma CLI not found in node_modules. Run `npm install` first.");
+  if (!existsSync(snapshotFile)) {
+    mkdirSync(migrationsDir, { recursive: true });
+    copyFileSync(path.join(root, schemaPath), snapshotFile);
+    log("Saved schema.prisma as the starting point: the next change to it gets its own migration.");
+    return;
+  }
+  const r = prisma(["migrate", "diff", "--from-schema-datamodel", path.relative(root, snapshotFile), "--to-schema-datamodel", schemaPath, "--script"], true);
+  if (r.status !== 0) throw new Error(`Could not compare schema.prisma with the last migration:\n${r.stderr}`);
+  const sql = r.stdout ?? "";
+  if (!sql.replace(/--.*$/gm, "").trim()) {
+    log("School tables: no new changes in schema.prisma.");
+    return;
+  }
+  log("schema.prisma changed since the last migration.");
+  await confirmRisks(sql);
+  const name = migrationName(sql);
+  mkdirSync(path.join(migrationsDir, name), { recursive: true });
+  writeFileSync(path.join(migrationsDir, name, "migration.sql"), sql, "utf8");
+  copyFileSync(path.join(root, schemaPath), snapshotFile);
+  log(`Created migration prisma/migrations/${name}. The Campusly API applies it to every school's database when it next starts.`);
+}
+
+async function autoCreateMigration() {
+  const sql = pendingSchemaChanges();
+  if (!sql.trim()) return;
+
+  log("schema.prisma has changes that aren't in the database yet.");
+  await confirmRisks(sql);
 
   const name = migrationName(sql);
   mkdirSync(path.join(migrationsDir, name), { recursive: true });
@@ -336,17 +372,19 @@ async function autoCreateMigration() {
 }
 
 export async function runMigrations({ autoCreate = false } = {}) {
+  if (multiSchool) {
+    // No school database here: the Campusly API keeps every school's database up to date
+    if (autoCreate) await migrationFromSnapshot();
+    else log("Skipped: school databases are created and updated by the Campusly API.");
+    return;
+  }
   if (!schoolDbUrl) {
-    log(
-      multiSchool
-        ? "Skipped: school databases are created and updated by the Campusly API. (On a developer PC, set SCHOOL_DEV_DATABASE_URL to a practice database so schema changes get a migration.)"
-        : "Skipped: DATABASE_URL is not set."
-    );
+    log("Skipped: DATABASE_URL is not set.");
     return;
   }
   // Never put school tables into Campusly's main database
   if (platformDbs.has(dbName(schoolDbUrl))) {
-    log(`Skipped: "${dbName(schoolDbUrl)}" is Campusly's main database, which has no school tables. Use a practice database for SCHOOL_DEV_DATABASE_URL.`);
+    log(`Skipped: "${dbName(schoolDbUrl)}" is Campusly's main database, which has no school tables.`);
     return;
   }
   log(`School tables: database "${dbName(schoolDbUrl)}"`);
