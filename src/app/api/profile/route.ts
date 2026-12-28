@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { passwordProblem } from "@/lib/password-rules";
+import { afterPasswordChange, beforePasswordChange } from "@/lib/password-sync";
 
 // GET - Get current user profile
 export async function GET() {
@@ -110,12 +112,11 @@ export async function PUT(request: NextRequest) {
         );
       }
 
-      if (newPassword.length < 6) {
-        return NextResponse.json(
-          { error: "New password must be at least 6 characters" },
-          { status: 400 }
-        );
-      }
+      const problem = passwordProblem(newPassword);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+      // Desktop app: only while the cloud can be reached, so the new password works everywhere
+      const offline = await beforePasswordChange();
+      if (offline) return NextResponse.json({ error: offline }, { status: 503 });
 
       updateData.password = await bcrypt.hash(newPassword, 12);
     }
@@ -134,6 +135,8 @@ export async function PUT(request: NextRequest) {
         address: true,
       },
     });
+    // Saved here: sent to the cloud now (desktop app)
+    if (updateData.password) await afterPasswordChange();
 
     return NextResponse.json({
       message: "Profile updated successfully",

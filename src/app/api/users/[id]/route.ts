@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission, rolePermissions } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import bcrypt from "bcryptjs";
+import { passwordProblem } from "@/lib/password-rules";
+import { afterPasswordChange, beforePasswordChange } from "@/lib/password-sync";
 import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
 
 // GET - Get single user
@@ -121,8 +123,12 @@ export async function PUT(
     if (avatar !== undefined) updateData.avatar = avatar || null;
     if (phone !== undefined) updateData.phone = phone || null;
 
-    // Password change
+    // Password change: the rule, and (desktop app) only while the cloud can be reached
     if (password) {
+      const problem = passwordProblem(password);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+      const offline = await beforePasswordChange();
+      if (offline) return NextResponse.json({ error: offline }, { status: 503 });
       updateData.password = await bcrypt.hash(password, 10);
     }
 
@@ -150,6 +156,8 @@ export async function PUT(
         isActive: true,
       },
     });
+    // Saved here: sent to the cloud now (desktop app), so it works everywhere at once
+    if (updateData.password) await afterPasswordChange();
 
     await logTransaction({
       action: "UPDATE",

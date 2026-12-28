@@ -59,6 +59,8 @@ import ImageUpload from "@/components/common/ImageUpload";
 import { DEPARTMENTS } from "@/lib/staff-email";
 import { toast } from "sonner";
 import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
+import { passwordProblem } from "@/lib/password-rules";
+import PasswordRules from "@/components/common/PasswordRules";
 
 interface User {
   id: string;
@@ -102,7 +104,11 @@ const ago = (iso: string | null) => {
 function makePassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   const pick = (n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => chars[x % chars.length]).join("");
-  return `${pick(5)}-${pick(6)}`;
+  // Always with a number in it (the password rule)
+  for (;;) {
+    const p = `${pick(5)}-${pick(6)}`;
+    if (/\d/.test(p)) return p;
+  }
 }
 
 const copy = (text: string, what: string) => {
@@ -228,7 +234,7 @@ export default function UsersPage() {
     firstName: !form.firstName.trim() ? "Enter the first name" : form.firstName.length > 40 ? "Too long" : "",
     lastName: !form.lastName.trim() ? "Enter the last name" : form.lastName.length > 40 ? "Too long" : "",
     email: !form.email ? "Generate the sign-in email" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? "Not a valid email" : "",
-    password: !selectedUser && !form.password ? "Set a password" : form.password && form.password.length < 8 ? "At least 8 characters" : "",
+    password: !selectedUser && !form.password ? "Set a password" : form.password ? passwordProblem(form.password) ?? "" : "",
     phone: form.phone && !/^[0-9+\-\s()]{7,20}$/.test(form.phone) ? "Digits only, e.g. 0300 1234567" : "",
   };
   const valid = !Object.values(errors).some(Boolean);
@@ -613,7 +619,7 @@ export default function UsersPage() {
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               fullWidth
               error={!!show("password")}
-              helperText={show("password") ?? "At least 8 characters. Make one and pass it on; they can change it later."}
+              helperText={show("password") ?? "Make one with the key button and pass it on; they can change it later."}
               InputProps={{
                 endAdornment: (
                   <InputAdornment position="end">
@@ -642,6 +648,7 @@ export default function UsersPage() {
               }}
               sx={{ mb: 2.5 }}
             />
+            {(form.password || !selectedUser) && <PasswordRules value={form.password} />}
 
             <SectionLabel icon={<Security fontSize="small" />} text="Role" />
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1, mb: 2.5 }}>

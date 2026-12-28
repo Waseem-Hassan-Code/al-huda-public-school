@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission, rolePermissions } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import bcrypt from "bcryptjs";
+import { passwordProblem } from "@/lib/password-rules";
 
 // GET - List users with pagination
 export async function GET(request: NextRequest) {
@@ -126,6 +127,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const problem = passwordProblem(password);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);

@@ -43,6 +43,8 @@ import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAppDispatch } from "@/store";
 import { updateUserAvatar } from "@/store/authSlice";
+import { passwordProblem } from "@/lib/password-rules";
+import PasswordRules from "@/components/common/PasswordRules";
 
 interface UserProfile {
   id: string;
@@ -176,8 +178,9 @@ export default function ProfilePage() {
       return;
     }
 
-    if (passwordData.newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    const problem = passwordProblem(passwordData.newPassword);
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
@@ -789,6 +792,7 @@ export default function ProfilePage() {
                             ),
                           }}
                         />
+                        <PasswordRules value={passwordData.newPassword} />
                       </Grid>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
