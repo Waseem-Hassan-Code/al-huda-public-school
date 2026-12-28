@@ -110,7 +110,10 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 24 * 60 * 60, // 24 hours
+    // The desktop app is the school office's own computer: stay signed in for 30 days
+    // (counted from the last use, so a computer used every day never asks again).
+    // The website, which can be opened anywhere, keeps 24 hours.
+    maxAge: process.env.DESKTOP_APP ? 30 * 24 * 60 * 60 : 24 * 60 * 60,
   },
   secret: process.env.NEXTAUTH_SECRET,
 };
