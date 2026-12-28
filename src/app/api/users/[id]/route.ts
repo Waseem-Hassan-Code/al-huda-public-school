@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission, rolePermissions } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import bcrypt from "bcryptjs";
+import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
 
 // GET - Get single user
 export async function GET(
@@ -73,6 +74,11 @@ export async function PUT(
 
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // The app's built-in account (automatic work) is never changed
+    if (isSystemUser(id)) {
+      return NextResponse.json({ error: SYSTEM_USER_LOCKED }, { status: 403 });
     }
 
     // Users can update their own basic info, admins can update everything
@@ -174,6 +180,11 @@ export async function DELETE(
 
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // The app's built-in account (automatic work) is never changed
+    if (isSystemUser(id)) {
+      return NextResponse.json({ error: SYSTEM_USER_LOCKED }, { status: 403 });
     }
 
     if (!hasPermission(session.user.role, Permission.DELETE_USER)) {

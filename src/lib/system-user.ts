@@ -1,11 +1,13 @@
 import { prisma } from "./prisma";
+import { SYSTEM_USER_ID } from "./system-user-id";
+
+export { SYSTEM_USER_ID };
 
 /**
  * Well-known nil UUID used as the identity for all automated/system operations
  * (cron jobs, auto-generated vouchers, etc.).  Using a fixed UUID means the
  * row can be upserted safely across restarts and keeps audit logs coherent.
  */
-export const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 
 // Module-level flag so we only hit the DB once per server process.
 let _ensured = false;

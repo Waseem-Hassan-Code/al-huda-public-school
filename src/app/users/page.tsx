@@ -50,6 +50,7 @@ import {
   Login as LoginIcon,
   Apartment,
   Phone as PhoneIcon,
+  LockOutlined as LockIcon,
 } from "@mui/icons-material";
 import MainLayout from "@/components/layout/MainLayout";
 import PageHeader from "@/components/layout/PageHeader";
@@ -57,6 +58,7 @@ import UserAvatar from "@/components/common/UserAvatar";
 import ImageUpload from "@/components/common/ImageUpload";
 import { DEPARTMENTS } from "@/lib/staff-email";
 import { toast } from "sonner";
+import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
 
 interface User {
   id: string;
@@ -178,9 +180,10 @@ export default function UsersPage() {
 
   const stats = useMemo(
     () => ({
-      active: users.filter((u) => u.isActive).length,
-      admins: users.filter((u) => u.role === "ADMIN" || u.role === "SUPER_ADMIN").length,
-      never: users.filter((u) => !u.lastLogin).length,
+      // The built-in account is not a person: left out of the numbers
+      active: users.filter((u) => u.isActive && !isSystemUser(u.id)).length,
+      admins: users.filter((u) => (u.role === "ADMIN" || u.role === "SUPER_ADMIN") && !isSystemUser(u.id)).length,
+      never: users.filter((u) => !u.lastLogin && !isSystemUser(u.id)).length,
     }),
     [users]
   );
@@ -412,7 +415,7 @@ export default function UsersPage() {
                         {u.name}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap component="div">
-                        {u.isActive ? (u.phone ?? "Active") : "Inactive: cannot sign in"}
+                        {isSystemUser(u.id) ? "Built-in: automatic work, never signs in" : u.isActive ? (u.phone ?? "Active") : "Inactive: cannot sign in"}
                       </Typography>
                     </Box>
                   </Box>
@@ -427,26 +430,41 @@ export default function UsersPage() {
                     </IconButton>
                   </Box>
                   <Box sx={{ display: { xs: "none", md: "block" } }}>
-                    <Chip
-                      size="small"
-                      icon={<Box sx={{ display: "flex", color: `${r.color} !important`, "& svg": { fontSize: 16 } }}>{r.icon}</Box>}
-                      label={r.label}
-                      sx={{ fontWeight: 800, bgcolor: `${r.color}14`, color: r.color }}
-                    />
+                    {isSystemUser(u.id) ? (
+                      <Chip size="small" icon={<LockIcon sx={{ fontSize: 15 }} />} label="Built-in" sx={{ fontWeight: 800, bgcolor: "#64748b14", color: "#475569" }} />
+                    ) : (
+                      <Chip
+                        size="small"
+                        icon={<Box sx={{ display: "flex", color: `${r.color} !important`, "& svg": { fontSize: 16 } }}>{r.icon}</Box>}
+                        label={r.label}
+                        sx={{ fontWeight: 800, bgcolor: `${r.color}14`, color: r.color }}
+                      />
+                    )}
                   </Box>
                   <Box sx={{ display: { xs: "none", md: "block" } }}>
-                    <Chip
-                      size="small"
-                      icon={<Security sx={{ fontSize: 15 }} />}
-                      label={u.permissions?.length ? `${u.permissions.length} custom` : "From role"}
-                      variant="outlined"
-                      onClick={() => router.push(`/users/${u.id}/permissions`)}
-                      sx={{ fontWeight: 700 }}
-                    />
+                    {!isSystemUser(u.id) && (
+                      <Chip
+                        size="small"
+                        icon={<Security sx={{ fontSize: 15 }} />}
+                        label={u.permissions?.length ? `${u.permissions.length} custom` : "From role"}
+                        variant="outlined"
+                        onClick={() => router.push(`/users/${u.id}/permissions`)}
+                        sx={{ fontWeight: 700 }}
+                      />
+                    )}
                   </Box>
                   <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", md: "block" } }}>
                     {ago(u.lastLogin)}
                   </Typography>
+                  {isSystemUser(u.id) ? (
+                    <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                      <Tooltip title={SYSTEM_USER_LOCKED}>
+                        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, px: 1, py: 0.5, borderRadius: "8px", color: "#64748b", fontSize: 12, fontWeight: 700, cursor: "default" }}>
+                          <LockIcon sx={{ fontSize: 16 }} /> Locked
+                        </Box>
+                      </Tooltip>
+                    </Box>
+                  ) : (
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25 }}>
                     <Tooltip title="Permissions">
                       <IconButton size="small" onClick={() => router.push(`/users/${u.id}/permissions`)}>
@@ -471,6 +489,7 @@ export default function UsersPage() {
                       </IconButton>
                     </Tooltip>
                   </Box>
+                  )}
                 </Box>
               );
             })
