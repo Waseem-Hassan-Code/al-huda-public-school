@@ -65,6 +65,7 @@ import AppVersion from "./AppVersion";
 import { useLeaveRequests } from "./useLeaveRequests";
 import { useApplications } from "./useApplications";
 import { useNavBadges } from "./useNavBadges";
+import { useNewPages } from "./useNewPages";
 import { EventBusy as LeaveRequestsIcon, MarkEmailUnread as ApplicationsIcon, Sms as SmsCenterIcon } from "@mui/icons-material";
 import UserAvatar from "@/components/common/UserAvatar";
 
@@ -103,6 +104,8 @@ interface MenuItem {
   section?: string;
   /** Number shown next to the item (e.g. requests waiting) */
   badge?: number;
+  /** New in the last update and not opened yet: a NEW tag */
+  isNew?: boolean;
 }
 
 interface UIState {
@@ -136,6 +139,8 @@ export default function Sidebar() {
   const accessRequests = useAppAccessRequests(!!user?.role && hasPermission(user.role, Permission.UPDATE_STUDENT, user.permissions), () => router.push("/app-access"));
   // Everything else new or waiting (students who signed up, complaints, posts to approve, receipts, app payments)
   const nav = useNavBadges(user?.id, pathname ?? "");
+  // Pages from the last "What's new" not opened yet
+  const fresh = useNewPages(user?.id, pathname ?? "");
   const [animate] = React.useState(() => !introPlayed);
   // A new logo uploaded in Settings shows here at once
   const [logoVersion, setLogoVersion] = React.useState(0);
@@ -241,7 +246,11 @@ export default function Sidebar() {
 
   const filterMenuItems = (items: MenuItem[]): MenuItem[] =>
     items
-      .map((item) => (item.children ? { ...item, children: filterMenuItems(item.children) } : item.path && item.badge === undefined ? { ...item, badge: nav[item.path] ?? 0 } : item))
+      .map((item) =>
+        item.children
+          ? { ...item, children: filterMenuItems(item.children) }
+          : { ...item, badge: item.badge ?? (item.path ? nav[item.path] ?? 0 : 0), isNew: !!item.path && fresh.has(item.path) }
+      )
       .filter((item) => (item.children ? item.children.length > 0 : allowed(item)));
 
   // Section headings move to the first visible item of each group
@@ -336,6 +345,38 @@ export default function Sidebar() {
       </Box>
     ) : null;
 
+  // NEW tag: beside the name, or a small dot on the icon when the menu is narrow
+  const newTag = (on: boolean) =>
+    on ? (
+      sidebarCollapsed ? (
+        <Box
+          component="span"
+          sx={{ position: "absolute", left: 10, top: 8, width: 9, height: 9, borderRadius: "50%", background: "linear-gradient(135deg, #fbbf24, #f97316)", boxShadow: "0 0 0 2px var(--nav-mid, #123a85)" }}
+        />
+      ) : (
+        <Box
+          component="span"
+          sx={{
+            ml: 1,
+            px: 0.75,
+            height: 18,
+            borderRadius: "6px",
+            display: "inline-grid",
+            placeItems: "center",
+            flexShrink: 0,
+            fontSize: 9.5,
+            fontWeight: 900,
+            letterSpacing: ".7px",
+            color: "#1f1300",
+            background: "linear-gradient(135deg, #fcd34d, #fb923c)",
+            boxShadow: "0 2px 8px rgba(251, 146, 60, .35)",
+          }}
+        >
+          NEW
+        </Box>
+      )
+    ) : null;
+
   const renderMenuItem = (item: MenuItem, depth = 0): React.ReactNode => {
     const hasChildren = !!item.children?.length;
     const isActive = isPathActive(item.path);
@@ -343,6 +384,7 @@ export default function Sidebar() {
     const isOpen = expandedMenus[item.text] ?? hasActiveChild ?? false;
     // A closed group shows the total of what is new inside it
     const inside = hasChildren ? item.children!.reduce((sum, c) => sum + (c.badge ?? 0), 0) : 0;
+    const newInside = hasChildren && item.children!.some((c) => c.isNew);
 
     const heading =
       depth === 0 && item.section ? (
@@ -390,6 +432,7 @@ export default function Sidebar() {
                       primary={item.text}
                       primaryTypographyProps={{ fontSize: "0.92rem", fontWeight: hasActiveChild ? 600 : 500 }}
                     />
+                    {!isOpen && newTag(newInside)}
                     {!isOpen && countBadge(inside)}
                     <ExpandMore
                       sx={{
@@ -401,6 +444,7 @@ export default function Sidebar() {
                     />
                   </>
                 )}
+                {sidebarCollapsed && newTag(newInside)}
                 {sidebarCollapsed && countBadge(inside)}
               </ListItemButton>
             </Tooltip>
@@ -452,6 +496,7 @@ export default function Sidebar() {
                   }}
                 />
               )}
+              {newTag(!!item.isNew)}
               {countBadge(item.badge ?? 0)}
             </ListItemButton>
           </Tooltip>

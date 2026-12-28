@@ -14,6 +14,7 @@ import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import LicenseGate from "./LicenseGate";
 import PauseWatch from "./PauseWatch";
+import WhatsNew from "./WhatsNew";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 72;
@@ -65,6 +66,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <Box sx={show ? { display: "flex", minHeight: "100vh", backgroundColor: "var(--page-bg)" } : undefined}>
         {show ? <Sidebar /> : null}
         {show ? <Topbar /> : null}
+        {/* Once after each update: what changed (lib/whats-new.ts) */}
+        {show ? <WhatsNew /> : null}
         <Box
           sx={
             show
