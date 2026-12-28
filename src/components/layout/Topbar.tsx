@@ -29,6 +29,7 @@ import {
 import { keyframes } from "@mui/material/styles";
 import {
   Menu as MenuIcon,
+  ArrowBack as BackIcon,
   MenuOpen as MenuOpenIcon,
   Notifications as NotificationsIcon,
   Logout as LogoutIcon,
@@ -45,6 +46,7 @@ import {
 } from "@mui/icons-material";
 import { signOut } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
+import { backTarget } from "./backTo";
 import { useTranslation } from "react-i18next";
 import UserAvatar from "@/components/common/UserAvatar";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -184,6 +186,8 @@ export default function Topbar() {
   );
   const { user } = useAppSelector((state) => state.auth as AuthState);
   const pathname = usePathname();
+  // A page reached from another page: Back to it, in the same place on every page
+  const back = backTarget(pathname);
   const crumbs = pageCrumbs(pathname);
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 8 });
   const [today, setToday] = useState("");
@@ -374,6 +378,42 @@ export default function Topbar() {
                   sx={{ transition: "transform .35s ease", transform: sidebarCollapsed ? "rotate(180deg)" : "none" }}
                 />
               </IconButton>
+            </Tooltip>
+          )}
+          {back && (
+            <Tooltip title={`Back to ${back.label}`}>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => router.push(back.href)}
+                sx={{
+                  ml: 1,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  height: 38,
+                  px: { xs: 1.1, md: 1.6 },
+                  borderRadius: "12px",
+                  border: "1px solid rgba(255,255,255,0.22)",
+                  bgcolor: "rgba(255,255,255,0.12)",
+                  color: "#fff",
+                  font: "inherit",
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  transition: "background .2s, transform .2s",
+                  animation: `${fadeDown} .35s ease both`,
+                  "&:hover": { bgcolor: "rgba(255,255,255,0.2)", "& svg": { transform: "translateX(-2px)" } },
+                  "&:active": { transform: "scale(0.97)" },
+                  "& svg": { fontSize: 18, transition: "transform .2s" },
+                }}
+              >
+                <BackIcon />
+                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+                  Back to {back.label}
+                </Box>
+              </Box>
             </Tooltip>
           )}
           <Box sx={{ ml: 1.5, display: { xs: "none", sm: "block" }, minWidth: 0 }}>
