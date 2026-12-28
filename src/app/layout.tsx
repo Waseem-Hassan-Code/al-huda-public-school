@@ -8,7 +8,7 @@ import {
   AcademicSessionProvider,
 } from "@/components/providers";
 import { ReduxProvider } from "@/store/ReduxProvider";
-import { Toaster } from "sonner";
+import AppToaster from "@/components/common/AppToaster";
 import AppShell from "@/components/layout/AppShell";
 
 const inter = Inter({
@@ -46,30 +46,7 @@ export default function RootLayout({
                 <AcademicSessionProvider>
                   <AppShell>{children}</AppShell>
                 </AcademicSessionProvider>
-                <Toaster
-                  position="top-right"
-                  expand={true}
-                  richColors
-                  toastOptions={{
-                    duration: 4000,
-                    style: {
-                      fontFamily: "var(--font-inter)",
-                      padding: "16px",
-                      borderRadius: "12px",
-                      fontSize: "14px",
-                      boxShadow: "0 10px 40px rgba(0,0,0,0.15)",
-                    },
-                    classNames: {
-                      toast: "toast-custom",
-                      title: "toast-title",
-                      description: "toast-description",
-                      success: "toast-success",
-                      error: "toast-error",
-                      warning: "toast-warning",
-                      info: "toast-info",
-                    },
-                  }}
-                />
+                <AppToaster />
               </I18nProvider>
             </ThemeProvider>
           </ReduxProvider>
