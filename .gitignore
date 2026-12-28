@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Firebase service account for the super admin (secret)
 firebase-admin.json
+
+# Transfer files from Claude sessions (bundles, archives, screenshots)
+/Claude outputs/
