@@ -6,6 +6,7 @@ import { hasPermission, Permission, rolePermissions } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import bcrypt from "bcryptjs";
 import { passwordProblem } from "@/lib/password-rules";
+import { mainAdminId } from "@/lib/main-admin-server";
 
 // GET - List users with pagination
 export async function GET(request: NextRequest) {
@@ -73,8 +74,10 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where }),
     ]);
 
+    // The main admin is shown as such (it cannot be deleted or have its role changed)
+    const mainId = await mainAdminId();
     return NextResponse.json({
-      data: users,
+      data: users.map((u) => ({ ...u, isMainAdmin: u.id === mainId })),
       pagination: {
         page,
         limit,

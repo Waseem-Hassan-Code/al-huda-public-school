@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission, Permission, rolePermissions } from "@/lib/permissions";
 import { logTransaction } from "@/lib/transaction-log";
 import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
+import { MAIN_ADMIN_LOCKED } from "@/lib/main-admin";
+import { mainAdminId } from "@/lib/main-admin-server";
 
 // GET - Get user permissions or all available permissions
 export async function GET(
@@ -99,6 +101,10 @@ export async function PUT(
     // The app's built-in account (automatic work) is never changed
     if (isSystemUser(id)) {
       return NextResponse.json({ error: SYSTEM_USER_LOCKED }, { status: 403 });
+    }
+    // The main admin's access always comes from its Super admin role
+    if (id === (await mainAdminId())) {
+      return NextResponse.json({ error: MAIN_ADMIN_LOCKED }, { status: 403 });
     }
 
     if (!hasPermission(session.user.role, Permission.MANAGE_PERMISSIONS)) {

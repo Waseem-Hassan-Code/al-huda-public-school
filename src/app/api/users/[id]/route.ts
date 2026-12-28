@@ -8,6 +8,8 @@ import bcrypt from "bcryptjs";
 import { passwordProblem } from "@/lib/password-rules";
 import { afterPasswordChange, beforePasswordChange } from "@/lib/password-sync";
 import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
+import { MAIN_ADMIN_LOCKED } from "@/lib/main-admin";
+import { mainAdminId } from "@/lib/main-admin-server";
 
 // GET - Get single user
 export async function GET(
@@ -132,6 +134,11 @@ export async function PUT(
       updateData.password = await bcrypt.hash(password, 10);
     }
 
+    // The school's main admin always stays Super admin and active
+    if (id === (await mainAdminId()) && ((role && role !== "SUPER_ADMIN") || isActive === false)) {
+      return NextResponse.json({ error: MAIN_ADMIN_LOCKED }, { status: 403 });
+    }
+
     // Admin-only fields
     if (!isSelf && hasPermission(session.user.role, Permission.UPDATE_USER)) {
       if (role) updateData.role = role;
@@ -193,6 +200,10 @@ export async function DELETE(
     // The app's built-in account (automatic work) is never changed
     if (isSystemUser(id)) {
       return NextResponse.json({ error: SYSTEM_USER_LOCKED }, { status: 403 });
+    }
+    // The school's main admin is never deleted
+    if (id === (await mainAdminId())) {
+      return NextResponse.json({ error: MAIN_ADMIN_LOCKED }, { status: 403 });
     }
 
     if (!hasPermission(session.user.role, Permission.DELETE_USER)) {

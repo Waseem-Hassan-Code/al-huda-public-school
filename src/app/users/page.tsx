@@ -61,6 +61,7 @@ import { toast } from "sonner";
 import { isSystemUser, SYSTEM_USER_LOCKED } from "@/lib/system-user-id";
 import { passwordProblem } from "@/lib/password-rules";
 import PasswordRules from "@/components/common/PasswordRules";
+import { MAIN_ADMIN_LOCKED } from "@/lib/main-admin";
 
 interface User {
   id: string;
@@ -73,6 +74,8 @@ interface User {
   createdAt: string;
   lastLogin: string | null;
   permissions: { permission: string }[];
+  /** The school's first admin: always Super admin, never deleted */
+  isMainAdmin?: boolean;
 }
 
 const parseUserName = (name: string) => {
@@ -421,7 +424,7 @@ export default function UsersPage() {
                         {u.name}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap component="div">
-                        {isSystemUser(u.id) ? "Built-in: automatic work, never signs in" : u.isActive ? (u.phone ?? "Active") : "Inactive: cannot sign in"}
+                        {isSystemUser(u.id) ? "Built-in: automatic work, never signs in" : u.isMainAdmin ? "Main admin of the school" : u.isActive ? (u.phone ?? "Active") : "Inactive: cannot sign in"}
                       </Typography>
                     </Box>
                   </Box>
@@ -448,7 +451,11 @@ export default function UsersPage() {
                     )}
                   </Box>
                   <Box sx={{ display: { xs: "none", md: "block" } }}>
-                    {!isSystemUser(u.id) && (
+                    {u.isMainAdmin ? (
+                      <Tooltip title={MAIN_ADMIN_LOCKED}>
+                        <Chip size="small" icon={<LockIcon sx={{ fontSize: 15 }} />} label="Main admin" sx={{ fontWeight: 800, bgcolor: "#b4530914", color: "#b45309" }} />
+                      </Tooltip>
+                    ) : !isSystemUser(u.id) && (
                       <Chip
                         size="small"
                         icon={<Security sx={{ fontSize: 15 }} />}
@@ -472,16 +479,25 @@ export default function UsersPage() {
                     </Box>
                   ) : (
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25 }}>
+                    {!u.isMainAdmin && (
                     <Tooltip title="Permissions">
                       <IconButton size="small" onClick={() => router.push(`/users/${u.id}/permissions`)}>
                         <Security fontSize="small" />
                       </IconButton>
                     </Tooltip>
+                    )}
                     <Tooltip title="Edit">
                       <IconButton size="small" onClick={() => openDialog(u)}>
                         <Edit fontSize="small" />
                       </IconButton>
                     </Tooltip>
+                    {u.isMainAdmin ? (
+                      <Tooltip title={MAIN_ADMIN_LOCKED}>
+                        <Box component="span" sx={{ display: "inline-grid", placeItems: "center", width: 30, height: 30, color: "#94a3b8", cursor: "default" }}>
+                          <LockIcon sx={{ fontSize: 18 }} />
+                        </Box>
+                      </Tooltip>
+                    ) : (
                     <Tooltip title="Delete">
                       <IconButton
                         size="small"
@@ -494,6 +510,7 @@ export default function UsersPage() {
                         <Delete fontSize="small" />
                       </IconButton>
                     </Tooltip>
+                    )}
                   </Box>
                   )}
                 </Box>
@@ -651,7 +668,20 @@ export default function UsersPage() {
             {(form.password || !selectedUser) && <PasswordRules value={form.password} />}
 
             <SectionLabel icon={<Security fontSize="small" />} text="Role" />
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1, mb: 2.5 }}>
+            {selectedUser?.isMainAdmin && (
+              <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start", p: 1.5, mb: 2.5, borderRadius: "14px", bgcolor: "#fffbeb", color: "#92400e", border: "1px solid #fde68a" }}>
+                <LockIcon sx={{ fontSize: 20, mt: "1px" }} />
+                <Box>
+                  <Typography fontWeight={800} fontSize={14} sx={{ color: "#78350f" }}>
+                    Super admin · Main admin
+                  </Typography>
+                  <Typography variant="caption" sx={{ lineHeight: 1.45, fontWeight: 600, display: "block", mt: 0.25 }}>
+                    {MAIN_ADMIN_LOCKED}
+                  </Typography>
+                </Box>
+              </Box>
+            )}
+            <Box sx={{ display: selectedUser?.isMainAdmin ? "none" : "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1, mb: 2.5 }}>
               {ROLES.map((r) => {
                 const on = form.role === r.value;
                 return (
@@ -699,10 +729,10 @@ export default function UsersPage() {
                 fullWidth
               />
               <Box
-                onClick={() => setForm({ ...form, isActive: !form.isActive })}
-                sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 0.75, borderRadius: "14px", border: "1px solid rgba(13,42,92,0.1)", cursor: "pointer" }}
+                onClick={() => !selectedUser?.isMainAdmin && setForm({ ...form, isActive: !form.isActive })}
+                sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 0.75, borderRadius: "14px", border: "1px solid rgba(13,42,92,0.1)", cursor: selectedUser?.isMainAdmin ? "default" : "pointer", opacity: selectedUser?.isMainAdmin ? 0.6 : 1 }}
               >
-                <Switch checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} onClick={(e) => e.stopPropagation()} />
+                <Switch checked={form.isActive} disabled={!!selectedUser?.isMainAdmin} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} onClick={(e) => e.stopPropagation()} />
                 <Box>
                   <Typography fontWeight={800} fontSize={14}>
                     {form.isActive ? "Active" : "Inactive"}
