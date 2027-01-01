@@ -31,7 +31,7 @@ export async function smsCall<T>(path: string, init?: { method?: string; body?: 
 
 export const smsStatus = () => smsCall<SmsCloudStatus>("/status");
 
-export async function queueSms(session: Session, messages: { to: string; body: string; name?: string; ref?: string }[]) {
+export async function queueSms(session: Session, messages: { id?: string; to: string; body: string; name?: string; ref?: string }[]) {
   return smsCall<{ queued: number; results: { ref?: string; id: string; status: string; error?: string }[] }>("/send", {
     method: "POST",
     body: { ...actorOf(session), messages },

@@ -229,14 +229,19 @@ export async function POST(request: NextRequest) {
             sentById: session.user.id,
           },
         });
-        if (phone) prepared.push({ messageId: m.id, studentId: recipient.studentId, phone, text, name: recipient.guardianName });
+        if (phone) {
+          // Persist the ID before contacting the API so an interrupted response
+          // can be reconciled against the same message.
+          await prisma.message.update({ where: { id: m.id }, data: { externalId: m.id } });
+          prepared.push({ messageId: m.id, studentId: recipient.studentId, phone, text, name: recipient.guardianName });
+        }
         else results.push({ studentId: recipient.studentId, success: false, error: "No guardian phone number" });
       }
       if (prepared.length) {
         try {
           const r = await queueSms(
             session,
-            prepared.map((p) => ({ to: p.phone, body: p.text, name: p.name, ref: p.messageId }))
+            prepared.map((p) => ({ id: p.messageId, to: p.phone, body: p.text, name: p.name, ref: p.messageId }))
           );
           queued = r.queued;
           for (const q of r.results) {
@@ -249,10 +254,14 @@ export async function POST(request: NextRequest) {
             results.push({ studentId: p.studentId, success: q.status === "QUEUED", error: q.error });
           }
         } catch (e: any) {
-          await prisma.message.updateMany({
-            where: { id: { in: prepared.map((p) => p.messageId) } },
-            data: { status: "FAILED", errorMessage: e.message || "The SMS service could not be reached" },
-          });
+          // A timeout can occur after the API accepted the batch. Keep
+          // uncertain messages pending until their IDs can be reconciled.
+          if (e.status >= 400 && e.status < 500) {
+            await prisma.message.updateMany({
+              where: { id: { in: prepared.map((p) => p.messageId) } },
+              data: { status: "FAILED", errorMessage: e.message || "The SMS request was rejected" },
+            });
+          }
           return NextResponse.json({ error: e.message || "The SMS service could not be reached" }, { status: 503 });
         }
       }
