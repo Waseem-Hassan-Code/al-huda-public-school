@@ -5,6 +5,8 @@ import type { Session } from "next-auth";
 import { campusly, CAMPUSLY_SCHOOL_CODE } from "@/lib/campusly";
 import { actorOf } from "@/lib/campusly-actor";
 import { prisma } from "@/lib/prisma";
+import { randomUUID } from "node:crypto";
+import { stageSmsBackup, sendSmsBackup, finishSmsBackup } from "@/lib/sms-backup";
 
 export type SmsPhoneInfo = {
   id: string;
@@ -32,10 +34,29 @@ export async function smsCall<T>(path: string, init?: { method?: string; body?: 
 export const smsStatus = () => smsCall<SmsCloudStatus>("/status");
 
 export async function queueSms(session: Session, messages: { id?: string; to: string; body: string; name?: string; ref?: string }[]) {
-  return smsCall<{ queued: number; results: { ref?: string; id: string; status: string; error?: string }[] }>("/send", {
-    method: "POST",
-    body: { ...actorOf(session), messages },
+  type Reply = { queued: number; backup?: boolean; results: { ref?: string; id: string; status: string; error?: string }[] };
+  const batch = messages.map((m) => {
+    const id = m.id ?? randomUUID();
+    return { ...m, id, ref: m.ref ?? id, body: m.body.trim() };
   });
+  const actor = actorOf(session);
+  const staged = await stageSmsBackup(batch, actor).catch(() => false);
+  try {
+    const result = await smsCall<Reply>("/send", { method: "POST", body: { ...actor, messages: batch } });
+    if (staged) await finishSmsBackup(batch.map((m) => m.id)).catch(() => undefined);
+    return result;
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status !== undefined && status >= 400 && status < 500) {
+      if (staged) await finishSmsBackup(batch.map((m) => m.id));
+      throw e;
+    }
+    if (staged && status !== undefined && status >= 500) {
+      const backup = await sendSmsBackup<Reply>(batch);
+      if (backup) return backup;
+    }
+    throw e;
+  }
 }
 
 /**

@@ -288,6 +288,7 @@ export default function SmsCenter() {
           </Box>
         </Paper>
 
+        {status?.backup && <Alert severity="info">Server not reachable: sending through the backup connection</Alert>}
         {error && <AppServiceError error={error} onRetry={() => void Promise.all([loadStatus(), loadList()])} />}
         {banner && (
           <Alert severity={banner.tone} icon={!anyOnline && phones.length ? <OfflineIcon /> : banner.tone === "info" && status?.retrying ? <RetryIcon /> : undefined} sx={{ ...enter(1), mb: 2.5, borderRadius: "14px" }} action={!phones.length ? <Button onClick={() => setSetup(true)}>Set up</Button> : undefined}>

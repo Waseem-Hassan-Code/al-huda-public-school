@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queueSms, smsStatus } from "@/lib/sms-cloud";
+import { smsBackupReady } from "@/lib/sms-backup";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -130,8 +131,11 @@ export async function POST(request: NextRequest) {
       let phones = 0;
       try {
         phones = (await smsStatus()).phones.length;
-      } catch (e: any) {
-        return NextResponse.json({ error: e.message || "The SMS service could not be reached" }, { status: 503 });
+        } catch (e: any) {
+          if (!(e.status >= 500 && await smsBackupReady().catch(() => false))) {
+            return NextResponse.json({ error: e.message || "The SMS service could not be reached" }, { status: e.status ?? 503 });
+          }
+          phones = 1;
       }
       if (!phones) {
         return NextResponse.json(
@@ -211,6 +215,7 @@ export async function POST(request: NextRequest) {
     // them one by one and reports back (the Messaging page shows how they go)
     const results: any[] = [];
     let queued = 0;
+    let backup = false;
     if (type === "SMS") {
       const prepared: { messageId: string; studentId: string; phone: string; text: string; name: string }[] = [];
       for (const recipient of recipients) {
@@ -244,6 +249,7 @@ export async function POST(request: NextRequest) {
             prepared.map((p) => ({ id: p.messageId, to: p.phone, body: p.text, name: p.name, ref: p.messageId }))
           );
           queued = r.queued;
+          backup = !!r.backup;
           for (const q of r.results) {
             const p = prepared.find((x) => x.messageId === q.ref);
             if (!p) continue;
@@ -290,7 +296,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       message:
         type === "SMS"
-          ? `${queued} SMS sent to the school phone${failCount ? `, ${failCount} could not be sent (no or wrong number)` : ""}. They go out one by one.`
+          ? backup
+            ? `Server not reachable: sending through the backup connection. ${queued} SMS queued.`
+            : `${queued} SMS sent to the school phone${failCount ? `, ${failCount} could not be sent (no or wrong number)` : ""}. They go out one by one.`
           : `Sent ${successCount} messages successfully. ${failCount} failed.`,
       results,
     });

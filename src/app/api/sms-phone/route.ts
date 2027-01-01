@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { actorOf } from "@/lib/campusly-actor";
 import { queueSms, smsCall, smsStatus, syncSmsStatuses } from "@/lib/sms-cloud";
+import { smsBackupList, smsBackupStatus } from "@/lib/sms-backup";
 
 async function guard() {
   const session = await getServerSession(authOptions);
@@ -31,11 +32,23 @@ export async function GET(request: NextRequest) {
         if (v) qs.set(k, v.slice(0, 60));
       }
       await syncSmsStatuses().catch(() => 0);
-      return NextResponse.json(await smsCall(`/messages?${qs}`));
+      try {
+        return NextResponse.json(await smsCall(`/messages?${qs}`));
+      } catch (e) {
+        if (((e as { status?: number }).status ?? 0) >= 500) {
+          const backup = await smsBackupList(qs);
+          if (backup) return NextResponse.json(backup);
+        }
+        throw e;
+      }
     }
     const [status, updated] = await Promise.all([smsStatus(), syncSmsStatuses().catch(() => 0)]);
     return NextResponse.json({ ...status, updated });
   } catch (e) {
+    if (((e as { status?: number }).status ?? 0) >= 500) {
+      const backup = await smsBackupStatus();
+      if (backup) return NextResponse.json({ backup: true, phones: [], waiting: backup.pending, sending: 0, retrying: 0, today: {} });
+    }
     return fail(e);
   }
 }

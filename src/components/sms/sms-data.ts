@@ -16,7 +16,7 @@ export type SmsPhone = {
 };
 /** A phone removed lately: it can be restored with a new link code */
 export type RemovedPhone = { id: string; name: string; model: string | null; removedAt: string };
-export type SmsStatus = { phones: SmsPhone[]; removed?: RemovedPhone[]; waiting: number; retrying: number; sending: number; today: Record<string, number>; updated?: number };
+export type SmsStatus = { phones: SmsPhone[]; removed?: RemovedPhone[]; waiting: number; retrying: number; sending: number; today: Record<string, number>; updated?: number; backup?: boolean };
 export type SmsItem = {
   id: string;
   to: string;

@@ -50,13 +50,20 @@ export default function SmsPhonePanel({ onUpdated }: { onUpdated?: () => void })
 
   return (
     <Box sx={{ mb: 2 }}>
+      {status?.backup && (
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          Server not reachable: sending through the backup connection
+        </Alert>
+      )}
       {error && (
         <Alert severity="warning" sx={{ mb: 1.5 }} action={<Button onClick={() => void load()}>Retry</Button>}>
           {error}
         </Alert>
       )}
 
-      {status && !phones.length ? (
+      {status?.backup ? (
+        <Button variant="contained" onClick={() => router.push("/sms")}>Open SMS Center</Button>
+      ) : status && !phones.length ? (
         <Paper elevation={0} sx={{ p: 3, borderRadius: "18px", textAlign: "center", border: "1.5px dashed rgba(13,42,92,0.18)" }}>
           <Box sx={{ width: 64, height: 64, mx: "auto", borderRadius: "20px", display: "grid", placeItems: "center", bgcolor: "#e8f0fe" }}>
             <PhoneIcon sx={{ fontSize: 34, color: "#1a4a9c" }} />
