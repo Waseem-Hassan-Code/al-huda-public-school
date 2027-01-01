@@ -45,7 +45,10 @@ export async function queueSms(session: Session, messages: { id?: string; to: st
 export async function syncSmsStatuses(): Promise<number> {
   const open = await prisma.message.findMany({
     where: { type: "SMS", status: "PENDING", externalId: { not: null }, createdAt: { gt: new Date(Date.now() - 7 * 86_400_000) } },
-    select: { id: true, externalId: true },
+    select: {
+      id: true, externalId: true, content: true, recipientPhone: true, recipientName: true,
+      sentBy: { select: { id: true, name: true } },
+    },
     take: 2000,
   });
   if (!open.length) return 0;
@@ -53,6 +56,25 @@ export async function syncSmsStatuses(): Promise<number> {
     method: "POST",
     body: { ids: open.map((o) => o.externalId!) },
   });
+  // A previous submission may have timed out before the API stored it.
+  // Only replay records created with our stable ID. Legacy provider IDs differ.
+  const found = new Set(rows.map((r) => r.id));
+  const missing = open.filter((o) => o.externalId === o.id && !found.has(o.id));
+  const groups = new Map<string, typeof missing>();
+  for (const o of missing) {
+    const group = groups.get(o.sentBy.id) ?? [];
+    group.push(o);
+    groups.set(o.sentBy.id, group);
+  }
+  for (const group of groups.values()) {
+    await smsCall("/send", {
+      method: "POST",
+      body: {
+        actorId: group[0].sentBy.id, actorName: group[0].sentBy.name,
+        messages: group.map((o) => ({ id: o.id, ref: o.id, to: o.recipientPhone, body: o.content, name: o.recipientName })),
+      },
+    });
+  }
   const byExternal = new Map(open.map((o) => [o.externalId!, o.id]));
   let changed = 0;
   for (const r of rows) {
